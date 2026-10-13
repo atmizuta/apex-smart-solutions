@@ -50,6 +50,11 @@ export function parseDataHoraSP(v: unknown): string | null {
   if (m) return `${m[3]}-${m[2]}-${m[1]}T${m[4]}:${m[5]}:${m[6]}${FUSO_SP}`;
   m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
   if (m) return `${m[3]}-${m[2]}-${m[1]}T00:00:00${FUSO_SP}`;
+  // API nova (Xeotech v1): "yyyy-MM-dd" e "yyyy-MM-ddTHH:mm:ss[.fff]", também no horário de SP.
+  m = s.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})(\.\d+)?$/);
+  if (m) return `${m[1]}T${m[2]}${FUSO_SP}`;
+  m = s.match(/^(\d{4}-\d{2}-\d{2})$/);
+  if (m) return `${m[1]}T00:00:00${FUSO_SP}`;
   return null;
 }
 

@@ -4,7 +4,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { escolherCursor, executarSync } from "./sync.ts";
 import type { Deps } from "./sync.ts";
-import { criarBuscarNeo } from "./neosales.ts";
+import { criarBuscarNeo, criarBuscarXeo } from "./neosales.ts";
 import { formatoPainel, parseFormatoNeo } from "./windows.ts";
 import type { Modo } from "./windows.ts";
 
@@ -12,6 +12,7 @@ declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
 
 const MODOS: Modo[] = ["horario", "reconciliar", "backfill", "manual"];
 const LOTE = 500;
+const API_NOVA = (Deno.env.get("NEOSALES_API") ?? "").trim().toLowerCase() === "nova";
 
 function env(k: string): string {
   const v = Deno.env.get(k);
@@ -35,12 +36,20 @@ function lotes<T>(xs: T[]): T[][] {
 
 function criarDeps(): Deps {
   const sb = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
-  const buscarNeo = criarBuscarNeo({
-    url: Deno.env.get("NEOSALES_URL") ?? "https://apex.neosales.com.br/producao-painel-integration-v2",
-    tokenEstrutura: env("NEOSALES_TOKEN_ESTRUTURA"),
-    tokenUsuario: env("NEOSALES_TOKEN_USUARIO"),
-    painelId: env("NEOSALES_PAINEL_ID"),
-  });
+  // NEOSALES_API=nova liga a API de Carga da Produção da Xeotech (§80), com o token de integração do Proprietário
+  // (o mesmo da sync-exportacao). Sem a variável (ou com "antiga"), segue a API antiga — é o caminho de volta.
+  const buscarNeo = API_NOVA
+    ? criarBuscarXeo({
+      url: Deno.env.get("XEOTECH_CARGA_URL") ?? "https://api.xeotech.com.br/api/v1/producao/carga/",
+      token: env("NEO_EXPORT_TOKEN"),
+      painelId: env("NEOSALES_PAINEL_ID"),
+    })
+    : criarBuscarNeo({
+      url: Deno.env.get("NEOSALES_URL") ?? "https://apex.neosales.com.br/producao-painel-integration-v2",
+      tokenEstrutura: env("NEOSALES_TOKEN_ESTRUTURA"),
+      tokenUsuario: env("NEOSALES_TOKEN_USUARIO"),
+      painelId: env("NEOSALES_PAINEL_ID"),
+    });
   const falha = (ctx: string, error: { message: string } | null) => { if (error) throw new Error(`${ctx}: ${error.message}`); };
 
   return {
@@ -114,7 +123,7 @@ Deno.serve(async (req: Request) => {
   // Responde já (o pg_net não espera) e trabalha em background; o resultado fica em producao_sync_log.
   EdgeRuntime.waitUntil(
     executarSync(criarDeps(), { modo, inicio, fim })
-      .then((r) => console.log(JSON.stringify({ modo, ok: r.ok, linhasApi: r.linhasApi, gravadas: r.gravadas, removidas: r.removidas, erro: r.erro })))
+      .then((r) => console.log(JSON.stringify({ api: API_NOVA ? "nova" : "antiga", modo, ok: r.ok, linhasApi: r.linhasApi, gravadas: r.gravadas, removidas: r.removidas, erro: r.erro })))
       .catch((e) => console.error("sync-producao falhou fora do log:", e)),
   );
   return json({ aceito: true, modo }, 202);

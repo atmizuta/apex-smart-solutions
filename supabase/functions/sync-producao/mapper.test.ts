@@ -17,6 +17,11 @@ test("parseDataHoraSP: data+hora e só data ganham offset -03:00", () => {
   assert.equal(parseDataHoraSP("29/09/2026 15:30:56"), "2026-09-29T15:30:56-03:00");
   assert.equal(parseDataHoraSP("23/09/2026"), "2026-09-23T00:00:00-03:00");
 });
+test("parseDataHoraSP: formatos da API nova (Xeotech v1): data ISO e data-hora ISO, com ou sem fração", () => {
+  assert.equal(parseDataHoraSP("2026-10-13"), "2026-10-13T00:00:00-03:00");
+  assert.equal(parseDataHoraSP("2026-10-13T16:59:39"), "2026-10-13T16:59:39-03:00");
+  assert.equal(parseDataHoraSP("2026-10-13T16:59:39.123"), "2026-10-13T16:59:39-03:00");
+});
 test("parseDataHoraSP: vazio, nulo e lixo viram null", () => {
   assert.equal(parseDataHoraSP(""), null);
   assert.equal(parseDataHoraSP(null), null);
