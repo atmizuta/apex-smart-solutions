@@ -56,7 +56,7 @@ export function criarBuscarNeo(
   };
 }
 
-// ---------- API nova: Carga da Produção Xeotech v1 (REGRAS_NEGOCIO.md §80) ----------
+// ---------- API nova: Carga da Produção Xeotech v1 (REGRAS_NEGOCIO.md §81) ----------
 // POST {url}{token} com JSON; erros com HTTP de verdade (401/403/429 + Retry-After/504); resposta UTF-8 em
 // {meta, dados, totalRegistros}. Mesmas regras de janela (90 min de dia) e de intervalo (~2 min): sem retry.
 // Campos que mudaram de nome ganham o apelido antigo, porque o mapper, o gatilho producao_neo_raw_sync_usuario

@@ -36,7 +36,7 @@ function lotes<T>(xs: T[]): T[][] {
 
 function criarDeps(): Deps {
   const sb = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
-  // NEOSALES_API=nova liga a API de Carga da Produção da Xeotech (§80), com o token de integração do Proprietário
+  // NEOSALES_API=nova liga a API de Carga da Produção da Xeotech (§81), com o token de integração do Proprietário
   // (o mesmo da sync-exportacao). Sem a variável (ou com "antiga"), segue a API antiga — é o caminho de volta.
   const buscarNeo = API_NOVA
     ? criarBuscarXeo({
