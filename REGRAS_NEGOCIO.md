@@ -5544,3 +5544,14 @@ Pedido do Rafael: na hora de gerar a proposta, poder incluir ou não o Claro Mon
 - Passa a valer: **o repositório é a única fonte do painel**; não subir arquivo à mão pelo gerenciador (a próxima publicação sobrescreve). O banco (migrações) continua sendo aplicado à parte.
 - Envia só o `painel_clientes_apex.html` (não o `deploy.sh`, que envia tudo do `public_html`).
 
+
+## §172 Venda com fibra no Classificar (Meus leads) e no Vendi! (26/11/2026, pedido do Rafael)
+
+Pedido do Rafael: ao classificar um lead como venda, o seletor de plano só tinha planos móveis, sem opção de fibra/internet fixa.
+
+- **Onde:** `vdOfertas()`, a lista única que alimenta o seletor "Plano…" do Classificar (Meus leads) e do Vendi! (TV Vendas). As fibras entram no fim da lista.
+- **Planos:** vêm do `CLARO_FIBRA` (o mesmo catálogo do Gerar Proposta, preço "Combinado" do book): Fibra 400MEGA R$ 79,90, 600MEGA R$ 59,90 (promocional dos 3 primeiros meses; a receita registra esse valor), 800MEGA R$ 109,90 e 1GIGA R$ 149,90. Item: `plano_id` = `fibra-<MEGA>`, `gb` = null; cada fibra conta como 1 linha.
+- **Fora por enquanto:** 5GIGA (R$ 449,90) e 10GIGA (R$ 1.949,90). O `vendas_itens_normalizar()` no banco recusa valor por linha acima de R$ 400; liberar exige mudar essa função (escrita em produção, só com ok).
+- **Testes:** `test_tv_vendas_puro.js` (fibra no seletor sem GB, nada acima de R$ 400); os 9 de TV Vendas passam.
+- **Publicação:** primeiro envio à mão em 26/11 (painel `72195ab2`), mas a mudança ainda não estava na oficial e a publicação seguinte (§166/§170, painel `47f5b865`) tirou a fibra do ar. Em 30/11 entrou na oficial e foi publicada pelo push na `main` (§171).
+- **Reverter:** reverter o commit e dar push (o Actions republica).

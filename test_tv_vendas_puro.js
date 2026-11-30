@@ -3,7 +3,10 @@
 const { rodar } = require('./tv_vendas_harness.js');
 rodar(`
   const ofs = vdOfertas();
-  eq(ofs.length, OFFERS_MOBILE.length, 'uma opção por oferta do Gerar Proposta');
+  eq(ofs.length, OFFERS_MOBILE.length + CLARO_FIBRA.filter(f => f.valor <= 400).length, 'uma opção por oferta do Gerar Proposta + fibras até R$ 400');
+  const f400 = ofs.find(o => o.id === 'fibra-400MEGA');
+  assert(f400 && f400.gb === null && f400.rotulo === 'Fibra 400MEGA · ' + fmtBRL(f400.valor), 'fibra no seletor, sem GB');
+  assert(!ofs.some(o => o.valor > 400), 'nada acima do teto do banco (R$ 400)');
   const o100 = ofs.find(o => o.id === 'p57-100');
   eq(o100.valor, OFFERS_MOBILE.find(o => o.id === 'p57-100').valor, 'valor já com o Monitor incluso');
   assert(o100.rotulo.indexOf('100GB · ') === 0 && o100.rotulo.includes(fmtBRL(o100.valor)), 'rótulo: GB e preço');
