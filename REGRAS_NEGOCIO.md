@@ -3105,6 +3105,7 @@ Spec: `docs/superpowers/specs/2026-10-09-operacao-campinas-design.md`. Pedido do
 - **Teste:** comparação lado a lado (Edge `comparar-carga-v1`, cron 16) em 13–19/10: 0 divergência em 14 campos. Testes: `neosales.test.ts`, `mapper.test.ts`, `sync.test.ts`, `windows.test.ts` (56 ok).
 - **Limite dividido com a exportação:** na API nova a carga e a `sync-exportacao` (minuto :41) dividem o mesmo limite ("Aguarde entre exportações"). Os crons de dia já pulam o :39 (§107); à noite o job 13 rodava às 23:40 UTC, um minuto antes da exportação das 23:41, e passou para **23:45**. As APIs de pedidos (§166/§170) têm guarda própria.
 - **Código:** `criarBuscarXeo`, `compatV1` em `supabase/functions/sync-producao/neosales.ts`; chave em `index.ts`. No ar desde 19/10 (v22) atrás da chave.
+- **NO AR em 30/11/2026, 16:49 (horário de SP):** secret `NEOSALES_API=nova` gravado pelo Rafael. A primeira rodada pela API nova (`producao_sync_log` 4025, log da função `"api":"nova"`) deu ok: 44 linhas, 32 gravadas, 12 GROSS descartados e todos os campos preenchidos. As Edge `comparar-carga-v1` e `teste-carga-v1` e o cron 16 foram apagados no mesmo dia.
 
 ## 82. Etapa TERRITÓRIO deduzida pela exportação (14/10/2026)
 O job temporário `comparar-carga-v1-temp` (pg_cron, job 16; chamava a Edge `comparar-carga-v1` de hora em hora para comparar a API antiga com a Xeotech v1, sem gravar nada) foi **desligado em 19/11/2026** a pedido do Rafael (auditoria A-002): `active = false`, definição mantida. **Apagado em 30/11/2026** com o fim da §81 (`cron.unschedule(16)`).
