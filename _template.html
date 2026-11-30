@@ -7246,8 +7246,8 @@ const TV_TEMPOS = Object.assign({}, TV_TEMPOS_PADRAO);
 function vdOfertas(){
   return OFFERS_MOBILE.map(o => ({ id: o.id, gb: o.gb, valor: o.valor,
     rotulo: `${o.gb}GB · ${fmtBRL(o.valor)}${o.origem === 'Nacional' ? '' : ' · ' + o.origem}` }))
-    // §172: fibra no Vendi!/Classificar. Só até R$ 400 porque vendas_itens_normalizar() recusa acima (5GIGA/10GIGA ficam fora).
-    .concat(CLARO_FIBRA.filter(f => f.valor <= 400).map(f => ({ id: 'fibra-' + f.mega, gb: null, valor: f.valor,
+    // §172: fibra no Vendi!/Classificar. O banco (vendas_itens_normalizar) aceita até R$ 2.000 por linha, cobre o 10GIGA.
+    .concat(CLARO_FIBRA.map(f => ({ id: 'fibra-' + f.mega, gb: null, valor: f.valor,
       rotulo: `Fibra ${f.mega} · ${fmtBRL(f.valor)}` })));
 }
 function vdReceita(itens){
