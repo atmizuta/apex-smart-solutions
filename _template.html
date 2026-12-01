@@ -1200,6 +1200,10 @@
   /* Funil */
   .kanbanCard.kcRenovacao{cursor:pointer;}
   .rnKanban{display:grid;grid-template-columns:repeat(9,minmax(230px,1fr));gap:var(--space-3);overflow-x:auto;padding-bottom:var(--space-3);}
+  .rnOutros{background:var(--ml-surface);border:1px solid var(--c-linha-forte);border-left:4px solid var(--c-sinal);border-radius:var(--radius-lg);padding:var(--space-3);margin:var(--space-3) 0;display:grid;gap:6px;}
+  .rnOutros[hidden]{display:none;}
+  .rnOutroItem{display:flex;gap:var(--space-3);align-items:center;flex-wrap:wrap;text-align:left;border:1px solid var(--c-linha-forte);background:var(--c-branco);border-radius:var(--radius-lg);padding:8px 12px;cursor:pointer;font:inherit;color:var(--c-grafite);}
+  .rnOutroItem:hover{border-color:var(--c-grafite);}
   .rnCnpjBt{border:1px solid var(--ml-surface-3);background:var(--ml-surface);border-radius:var(--radius-pill,999px);padding:0 8px;font-size:11px;font-weight:600;cursor:pointer;color:var(--ml-ink-2);}.rnCnpjBt:hover{background:var(--ml-surface-2);}
   .rnCnpjLinha{display:flex;align-items:center;gap:6px;}
   #rnKbKpis[hidden]{display:none;}
@@ -2044,6 +2048,7 @@
         <select id="rnFConsultor" class="rnSel" aria-label="Consultor" style="display:none"></select>
         <span class="kbStatusLinha" id="rnStatus"></span>
       </div>
+      <div id="rnOutros" class="rnOutros" hidden></div>
       <div id="rnHoje" class="rnVisao" hidden>
         <div class="rnKpis" id="rnKpis"></div>
         <div class="rnHojeGrade">
@@ -4679,7 +4684,7 @@ document.getElementById('rnThead').addEventListener('change', (e) => {
     .forEach(r => { if(e.target.checked) rnEstado.selecionados.add(r.id); else rnEstado.selecionados.delete(r.id); });
   rnRenderCarteira();
 });
-document.getElementById('rnBusca').addEventListener('input', (e) => { rnEstado.filtros.busca = e.target.value; rnEstado.pagina = 1; rnRenderCarteira(); });
+document.getElementById('rnBusca').addEventListener('input', (e) => { rnEstado.filtros.busca = e.target.value; rnEstado.pagina = 1; rnRenderCarteira(); rnOutrosAgendar(e.target.value); });
 // um só ouvinte para todos os filtros do Funil e da Lista (data-rn-f = nome do filtro); atalhos e "limpar" também
 document.getElementById('panel-renovacao').addEventListener('change', (e) => {
   const el = e.target.closest('[data-rn-f]');
@@ -5682,7 +5687,7 @@ function rnRenderKanban(){
       ${col.itens.length > lim ? `<button type="button" class="kbBtn kbBtnQ kbBtnSm" data-rn-kb-mais="${col.status}">Mostrar mais (${col.itens.length - lim})</button>` : ''}
     </div>`; }).join('') + '</div>';
 }
-document.getElementById('rnKanban').addEventListener('input', (e) => { if(e.target.id === 'rnKbBusca'){ rnEstado.filtros.busca = e.target.value; rnRenderKanban(); } });
+document.getElementById('rnKanban').addEventListener('input', (e) => { if(e.target.id === 'rnKbBusca'){ rnEstado.filtros.busca = e.target.value; rnRenderKanban(); rnOutrosAgendar(e.target.value); } });
 document.getElementById('rnKanban').addEventListener('click', (e) => {
   if(e.target.closest('[data-rn-kb-kpis]')){ rnPrefSet('rn_kb_kpis_oculto', rnPrefGet('rn_kb_kpis_oculto') === '1' ? '0' : '1'); rnRenderKanban(); return; }
   const ch = e.target.closest('[data-rn-kb-chip]');
@@ -5716,6 +5721,47 @@ document.getElementById('rnKanban').addEventListener('click', (e) => {
   const a = e.target.closest('[data-rn-abrir]');
   if(a) rnAbrirFicha(Number(a.dataset.rnAbrir));
 });
+// ---- Cliente de outro consultor: o consultor pesquisa e VÊ (somente leitura); mexer e transferir só com admin/supervisor ----
+const rnOutrosEstado = { timer: null, termo: '', itens: [], aberto: null };
+function rnOutrosAgendar(texto){
+  clearTimeout(rnOutrosEstado.timer);
+  const t = String(texto || '').trim();
+  if(rnGestor() || t.length < 3){ rnOutrosEstado.termo = ''; rnOutrosEstado.itens = []; rnOutrosRender(); return; }
+  rnOutrosEstado.timer = setTimeout(() => rnOutrosBuscar(t), 350);
+}
+async function rnOutrosBuscar(t){
+  rnOutrosEstado.termo = t;
+  const r = await ppSeguro(() => sb.rpc('renovacao_buscar_outros', { p_busca: t }));
+  if(rnOutrosEstado.termo !== t) return;
+  rnOutrosEstado.itens = (!r.error && Array.isArray(r.data) ? r.data : []).filter(x => !x.meu);
+  rnOutrosRender();
+}
+function rnOutrosRender(){
+  const el = document.getElementById('rnOutros'); if(!el) return;
+  const it = rnOutrosEstado.itens;
+  el.hidden = !it.length;
+  el.innerHTML = it.length ? `<p class="rnOutrosT"><strong>Também encontrado na carteira de outros consultores</strong> <span class="kbMeta">somente leitura · para atender, peça a transferência a um admin/supervisor</span></p>`
+    + it.map((x, i) => `<button type="button" class="rnOutroItem" data-rn-outro="${i}"><b class="rnNome">${escapeHtml(x.razao_social || '')}</b>`
+      + `<span>${escapeHtml(String(x.cnpj_digits || ''))}</span><span>${escapeHtml(x.cidade || '')}</span><span>${x.linhas_voz || 0} linha${x.linhas_voz === 1 ? '' : 's'}</span>`
+      + `<span class="rnTag">${escapeHtml(x.consultor || 'Sem consultor')}</span></button>`).join('') : '';
+}
+function rnOutrosAbrir(i){
+  const x = rnOutrosEstado.itens[i]; if(!x) return;
+  let ov = document.getElementById('rnOutroFicha');
+  if(!ov){ ov = document.createElement('div'); ov.className = 'overlay'; ov.id = 'rnOutroFicha'; document.body.appendChild(ov); }
+  const li = (k, v) => v === null || v === undefined || v === '' ? '' : `<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(String(v))}</dd>`;
+  ov.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="rnOutroT">
+    <div class="mHead"><button type="button" class="mClose" data-rn-outro-fechar aria-label="Fechar">&times;</button><h2 id="rnOutroT">${escapeHtml(x.razao_social || '')}</h2>
+      <div class="mCnpj">${escapeHtml(String(x.cnpj_digits || ''))} · carteira de ${escapeHtml(x.consultor || 'sem consultor')}</div></div>
+    <div class="mBody"><p class="kbMeta rnVencido">Somente leitura. Este cliente é de ${escapeHtml(x.consultor || 'outro consultor')}: só ele atende. A transferência de carteira é feita por admin ou supervisor.</p>
+      <dl>${li('Etapa', rnStatusRotulo(Number(x.status) || 0))}${li('Prioridade', x.prioridade)}${li('Aptidão', x.apto)}${li('Linhas de voz', x.linhas_voz)}${li('Cidade', x.cidade)}${li('Responsável (ADM)', x.nome_adm)}
+      ${li('Último contato', x.data_contato ? String(x.data_contato).split('-').reverse().join('/') : '')}${li('Próxima ação', x.prox_acao)}${li('Retorno', x.prox_retorno ? String(x.prox_retorno).split('-').reverse().join('/') : '')}
+      ${li('Canal', x.canal)}${li('Tentativas', x.tentativas)}${li('Produto ofertado', x.produto_ofertado)}${li('Concorrente', x.concorrente)}${li('Observação', x.observacoes)}</dl>
+    </div></div>`;
+  ov.classList.add('active');
+  ov.onclick = (e) => { if(e.target === ov || e.target.closest('[data-rn-outro-fechar]')) fecharOverlay(ov); };
+}
+document.getElementById('rnOutros').addEventListener('click', (e) => { const b = e.target.closest('[data-rn-outro]'); if(b) rnOutrosAbrir(Number(b.dataset.rnOutro)); });
 // ---- Portabilidade: controle do SMS da Anatel (RPCs portabilidade_*; consultor vê só os seus, gestor vê todos) ----
 const PB_COLUNAS = [['aguardando_sms', 'Aguardando SMS'], ['sms_reenviado', 'SMS reenviado'], ['sem_resposta', 'Cliente sem resposta'], ['confirmou', 'Confirmou (aguardando portar)'], ['portado', 'Portado'], ['desistiu', 'Desistiu / Perdida']];
 const PB_MOTIVOS = ['Não recebeu o SMS', 'Ignorou o SMS e não atende mais', 'Quer ficar na operadora atual', 'Multa ou fidelidade', 'Número errado ou não é o titular', 'Sem contato após várias tentativas', 'Outro (descrever na observação)'];
