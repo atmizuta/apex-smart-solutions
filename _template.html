@@ -2044,6 +2044,7 @@
           <button type="button" data-rn-aba="carteira">Lista</button>
           <button type="button" data-rn-aba="hoje">Fila de hoje <span class="kbBadge" id="rnBadgeRetornos"></span></button>
           <button type="button" data-rn-aba="resumo">Painel</button>
+          <button type="button" data-rn-aba="futura" id="rnAbaFutura">Base futura</button>
           <button type="button" data-rn-aba="proposta">Proposta e fatura</button>
           <button type="button" data-rn-aba="atividade" id="rnAbaAtividade" style="display:none">Atividade do time</button>
         </nav>
@@ -2093,6 +2094,7 @@
       </div>
       <div id="rnKanban" class="rnVisao"></div>
       <div id="rnResumo" class="rnVisao" hidden></div>
+      <div id="rnFutura" class="rnVisao" hidden></div>
       <div id="rnProposta" class="rnVisao" hidden></div>
       <div id="rnAtividade" class="rnVisao" hidden></div>
       <aside class="kbFicha" id="rnFicha" aria-label="Ficha do cliente"><div class="kbFichaCorpo" id="rnFichaCorpo"></div></aside>
@@ -4359,6 +4361,7 @@ function rnPodeVer(){
 }
 function rnSoRenovacao(){ return !!currentUser && currentUser.role === 'consultor' && currentUser.equipe === 'renovacao'; }
 function rnAplicarPermissao(){
+  if(typeof rnFutEstado !== 'undefined'){ rnFutEstado.carregado = false; rnFutEstado.itens = []; }
   pbAplicarPermissao();
   document.getElementById('tabBtnRenovacao').style.display = rnPodeVer() ? 'inline-block' : 'none';
   const abaAtv = document.getElementById('rnAbaAtividade'); if(abaAtv) abaAtv.style.display = rnGestor() ? '' : 'none';   // §165: só admin/supervisor
@@ -4430,7 +4433,7 @@ async function rnCarregar(){
   const geracao = ++rnEstado.geracao;
   rnStatus('Carregando a carteira…');
   const [car, pf] = await Promise.all([
-    fetchAllRows(() => sb.from('renovacao_carteira').select(RN_COLS_LISTA).order('id')),
+    fetchAllRows(() => sb.from('renovacao_carteira').select(RN_COLS_LISTA).is('base_futura', false).order('id')),
     rnGestor()
       ? ppSeguro(() => sb.from('profiles').select('id,nome,equipe').order('nome'))
       : Promise.resolve({ data: [{ id: currentUser.id, nome: currentUser.nome, equipe: 'renovacao' }], error: null }),
@@ -4448,7 +4451,7 @@ async function rnCarregar(){
   rnAtualizarBadge();
   rnRender();
 }
-const RN_VISAO_ID = { hoje: 'rnHoje', carteira: 'rnCarteira', kanban: 'rnKanban', resumo: 'rnResumo', proposta: 'rnProposta', atividade: 'rnAtividade' };
+const RN_VISAO_ID = { hoje: 'rnHoje', carteira: 'rnCarteira', kanban: 'rnKanban', resumo: 'rnResumo', proposta: 'rnProposta', atividade: 'rnAtividade', futura: 'rnFutura' };
 function rnMostrarAba(aba){
   document.querySelectorAll('#rnAbas [data-rn-aba]').forEach(b => b.classList.toggle('active', b.dataset.rnAba === aba));
   Object.entries(RN_VISAO_ID).forEach(([k, id]) => { const el = document.getElementById(id); if(el) el.hidden = k !== aba; });
@@ -4479,6 +4482,7 @@ function rnRender(){
   if(rnEstado.aba === 'resumo' && typeof rnRenderResumo === 'function') rnRenderResumo();
   if(rnEstado.aba === 'proposta') rnMoverProposta(true);
   if(rnEstado.aba === 'atividade' && typeof rnRenderAtividade === 'function') rnRenderAtividade();
+  if(rnEstado.aba === 'futura' && typeof rnFuturaAbrir === 'function') rnFuturaAbrir();
 }
 // ---- Carteira ----
 function rnNorm(s){ return String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim(); }
@@ -5522,7 +5526,7 @@ async function rnPrepararImportacao(arquivo){
   const pf = await ppSeguro(() => sb.from('profiles').select('id,nome,equipe').eq('equipe', 'renovacao'));
   const lido = rnLerArquivo(wb, (pf && !pf.error && pf.data) || []);
   if(lido.erros.length){ box.innerHTML = `<div class="kbAviso">${lido.erros.slice(0, 10).map(escapeHtml).join('<br>')}</div>`; return; }
-  const ex = await fetchAllRows(() => sb.from('renovacao_carteira').select('cnpj_digits,na_base').order('id'));
+  const ex = await fetchAllRows(() => sb.from('renovacao_carteira').select('cnpj_digits,na_base,consultor_id').order('id'));
   if(ex.error){ box.innerHTML = '<p class="kbMeta">Não foi possível conferir a carteira atual.</p>'; return; }
   const p = rnPrevia(lido.linhas, ex.data || []);
   rnEstado.importacao = lido;
@@ -5537,8 +5541,142 @@ async function rnPrepararImportacao(arquivo){
     + (porStatus ? `<p class="kbMeta">Por status: ${porStatus}</p>` : '')
     + `<p class="kbMeta">Por consultor: ${porConsultor}</p>`
     + (p.ignorados ? `<div class="kbAviso">O atendimento da planilha só vale para quem ainda está em "0-Não trabalhado" e sem contato; nos demais (${p.ignorados} no arquivo já existem), o painel prevalece e nada é sobrescrito.</div>` : '')
-    + '<button type="button" class="btn btn-sm" data-rn-importar>Importar</button>';
+    + '<button type="button" class="btn btn-sm" data-rn-importar>Importar</button>'
+    + rnFuturaImportHtml(lido, ex.data || [], (pf && pf.data) || []);
 }
+// ---- Base futura: clientes da base da Claro que ficam fora da carteira (guardados já divididos por consultor, para um funil futuro) ----
+const RN_FUT_MESES_APTO = 16;   // só fica apto a renovar ao completar 16 meses de base
+function rnFuturaMotivo(d){
+  d = d || {};
+  if(String(d['APTO RENOVAÇÃO'] || '').toUpperCase() === 'INATIVO') return 'Inativo';
+  if(String(d['FOI OU É CLIENTE FIXA?'] || '').toUpperCase() === 'TEM FIXA') return 'Já tem fixa';
+  if(d['HP CABEADO'] !== 'HP CABEADO') return 'Sem cabeamento';
+  if(String(d['HP LIVRE VENDA'] || '').toUpperCase() !== 'SIM') return 'Cabeado, sem HP livre para venda';
+  return 'Outros';
+}
+// Candidatos: CNPJ da base que ainda não existe na carteira e que não está apto (apto/1-2 meses de um CNPJ novo seriam carteira, não futuro).
+function rnFuturaCandidatos(linhas, existentes){
+  const ja = new Set((existentes || []).map(e => e.cnpj_digits));
+  return (linhas || []).filter(l => !ja.has(l.cnpj_digits) && ['NÃO APTO', 'INATIVO'].includes(String(l.apto || '').toUpperCase()));
+}
+// Reparte os ativos entre os consultores escolhidos, sempre para quem tem menos linhas (empate: menos clientes); inativos ficam sem consultor.
+function rnFuturaDividir(cands, consultorIds){
+  const ids = consultorIds || [], tot = ids.map(() => ({ linhas: 0, n: 0 }));
+  const motivo = l => rnFuturaMotivo(l.dados_claro);
+  const ord = cands.slice().sort((a, b) => (Number(b.linhas_voz) || 0) - (Number(a.linhas_voz) || 0) || String(a.cnpj_digits).localeCompare(String(b.cnpj_digits)));
+  return ord.map(l => {
+    const m = motivo(l); let cid = null;
+    if(m !== 'Inativo' && ids.length){
+      let k = 0; tot.forEach((t, i) => { if(t.linhas < tot[k].linhas || (t.linhas === tot[k].linhas && t.n < tot[k].n)) k = i; });
+      tot[k].linhas += Number(l.linhas_voz) || 0; tot[k].n++; cid = ids[k];
+    }
+    return Object.assign({}, l, { consultor_id: cid, motivo_fora: m, fixa_viavel: false, tem_fixa: m === 'Já tem fixa' });
+  });
+}
+function rnFuturaImportHtml(lido, existentes, perfis){
+  if(!lido || lido.formato !== 'base') return '';
+  const cands = rnFuturaCandidatos(lido.linhas, existentes);
+  if(!cands.length) return '';
+  rnEstado.futuraImp = { cands };
+  const porM = {}; cands.forEach(l => { const m = rnFuturaMotivo(l.dados_claro); porM[m] = (porM[m] || 0) + 1; });
+  const conta = {}; (existentes || []).forEach(e => { if(e.na_base && e.consultor_id) conta[e.consultor_id] = (conta[e.consultor_id] || 0) + 1; });
+  const times = (perfis || []).filter(x => x.equipe === 'renovacao');
+  const linhas = cands.reduce((t, l) => t + (Number(l.linhas_voz) || 0), 0);
+  return `<hr><h4>Base futura</h4><p class="kbMeta"><b>${cands.length}</b> clientes da base ficam <b>fora da carteira</b> (${linhas} linhas): ${Object.entries(porM).map(([m, n]) => escapeHtml(m) + ' ' + n).join(' · ')}. `
+    + `Podem ser guardados, divididos por consultor, para um funil futuro (não entram no funil de hoje). O cliente fica apto ao completar ${RN_FUT_MESES_APTO} meses de base.</p>`
+    + `<p class="kbMeta">Dividir entre:</p><div class="rnFutCons">${times.map(x => `<label class="rnCheck"><input type="checkbox" data-rn-fut-cons value="${escapeHtml(x.id)}"${conta[x.id] ? ' checked' : ''}> ${escapeHtml(x.nome)}${conta[x.id] ? ` <span class="kbMeta">(${conta[x.id]} na carteira)</span>` : ''}</label>`).join('')}</div>`
+    + `<button type="button" class="btn btn-sm btn-outline" data-rn-futura-importar style="width:auto">Guardar ${cands.length} como Base futura</button>`;
+}
+async function rnExecutarFutura(btn){
+  const imp = rnEstado.futuraImp; if(!imp) return;
+  const ids = [...document.querySelectorAll('[data-rn-fut-cons]:checked')].map(x => x.value);
+  if(!ids.length){ mostrarAviso('Marque ao menos um consultor para dividir a base futura.', 'info'); return; }
+  const lista = rnFuturaDividir(imp.cands, ids);
+  btn.disabled = true; let novos = 0;
+  for(let i = 0; i < lista.length; i += 100){
+    btn.textContent = `Guardando ${Math.min(i + 100, lista.length)} de ${lista.length}…`;
+    const r = await ppSeguro(() => sb.rpc('renovacao_importar_futura', { p_linhas: lista.slice(i, i + 100) }));
+    if(!r || r.error){ mostrarAviso('Parou no meio (' + ((r && r.error && r.error.message) || 'erro') + '). O que já entrou está salvo; repita o mesmo arquivo para terminar.', 'erro'); btn.disabled = false; return; }
+    novos += (r.data && r.data.novos) || 0;
+  }
+  rnEstado.futuraImp = null; rnFutEstado.carregado = false;
+  mostrarAviso(`Base futura: ${novos} clientes guardados e divididos.`, 'ok');
+  btn.textContent = `Guardados: ${novos}`;
+}
+document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-rn-futura-importar]'); if(b) rnExecutarFutura(b); });
+// ---- Aba "Base futura": quem fica apto quando (meses de base → 16) ----
+const rnFutEstado = { itens: [], carregado: false, erro: '', f: { busca: '', motivo: '', consultor: '', faixa: '', inativos: false }, lim: 100 };
+const RN_FUT_FAIXAS = [['0', 'Já tem 16+ meses de base'], ['1a3', 'Apto em até 3 meses'], ['4a6', 'Apto em 4 a 6 meses'], ['7a12', 'Apto em 7 a 12 meses'], ['13', 'Apto em mais de 12 meses']];
+function rnFutFalta(r){ return Math.max(0, RN_FUT_MESES_APTO - (Number(r.tempo_contrato_voz) || 0)); }
+function rnFutFaixa(n){ return n <= 0 ? '0' : n <= 3 ? '1a3' : n <= 6 ? '4a6' : n <= 12 ? '7a12' : '13'; }
+function rnFutPrevisao(falta){
+  if(falta <= 0) return '—';
+  const [a, m] = hojeSP().split('-').map(Number);
+  return new Date(a, m - 1 + falta, 1).toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' }).replace('.', '');
+}
+function rnFutFiltrar(itens, f){
+  const q = rnNorm(f.busca || ''), qd = onlyDigits(f.busca || '');
+  return itens.filter(r => {
+    if(!f.inativos && r.motivo_fora === 'Inativo') return false;
+    if(f.motivo && r.motivo_fora !== f.motivo) return false;
+    if(f.consultor && String(r.consultor_id || '') !== f.consultor) return false;
+    if(f.faixa && rnFutFaixa(rnFutFalta(r)) !== f.faixa) return false;
+    if(!q) return true;
+    return rnNorm(r.razao_social).includes(q) || rnNorm(r.nome_adm).includes(q) || (qd.length >= 4 && (String(r.cnpj_digits).includes(qd) || onlyDigits(r.telefone).includes(qd)));
+  }).sort((a, b) => rnFutFalta(a) - rnFutFalta(b) || (Number(b.linhas_voz) || 0) - (Number(a.linhas_voz) || 0));
+}
+async function rnFuturaAbrir(){
+  if(rnFutEstado.carregado){ rnFuturaRender(); return; }
+  const el = document.getElementById('rnFutura'); if(el && !el.firstChild) el.innerHTML = '<p class="kbMeta">Carregando…</p>';
+  const r = await ppSeguro(() => fetchAllRows(() => sb.from('renovacao_carteira').select('id,cnpj_digits,razao_social,telefone,nome_adm,linhas_voz,cidade,ddd,tempo_contrato_voz,motivo_fora,consultor_id,email:dados_claro->>email').is('base_futura', true).order('id')));
+  if(r.error){ rnFutEstado.erro = 'Não foi possível carregar a base futura agora.'; console.error(r.error); }
+  else { rnFutEstado.erro = ''; rnFutEstado.itens = r.data || []; rnFutEstado.carregado = true; }
+  rnFuturaRender();
+}
+function rnFuturaRender(){
+  const el = document.getElementById('rnFutura'); if(!el) return;
+  if(rnFutEstado.erro){ el.innerHTML = `<p class="kbMeta rnVencido" role="alert">${escapeHtml(rnFutEstado.erro)}</p>`; return; }
+  const f = rnFutEstado.f, todos = rnFutEstado.itens, lista = rnFutFiltrar(todos, f);
+  const motivos = [...new Set(todos.map(r => r.motivo_fora).filter(Boolean))].sort();
+  const cons = [...new Set(todos.map(r => r.consultor_id).filter(Boolean))];
+  const nome = id => (rnEstado.nomes && rnEstado.nomes[id]) || (currentUser && id === currentUser.id ? currentUser.nome : 'Consultor');
+  const linhas = lista.reduce((t, r) => t + (Number(r.linhas_voz) || 0), 0), ate3 = lista.filter(r => { const n = rnFutFalta(r); return n >= 1 && n <= 3; }).length;
+  const sel = (id, rot, ops, v) => `<label class="rnFiltroF"><span class="rnFiltroT">${rot}</span><select class="rnSel" id="${id}">${ops}</select></label>`;
+  const opt = (v, t, cur) => `<option value="${escapeHtml(v)}"${v === cur ? ' selected' : ''}>${escapeHtml(t)}</option>`;
+  const vis = lista.slice(0, rnFutEstado.lim);
+  el.innerHTML = `<div class="card"><h3>Base futura</h3><p class="kbMeta">Clientes fora da carteira de hoje, guardados para um funil futuro. O cliente só fica apto a renovar ao completar <b>${RN_FUT_MESES_APTO} meses de base</b>; a coluna "Faltam" mostra quantos meses restam e "Previsão", o mês em que completa.</p>
+    <div class="rnKpis"><div class="rnKpi"><b class="rnN">${lista.length}</b><span>clientes</span></div><div class="rnKpi"><b class="rnN">${linhas}</b><span>linhas de voz</span></div><div class="rnKpi"><b class="rnN">${ate3}</b><span>ficam aptos em até 3 meses</span></div></div>
+    <div class="rnMaisFiltros">
+      <label class="rnFiltroF"><span class="rnFiltroT">Buscar</span><input type="search" class="kbBusca" id="rnFutBusca" placeholder="Empresa, CNPJ, ADM ou telefone" value="${escapeHtml(f.busca)}"></label>
+      ${sel('rnFutMotivo', 'Motivo de estar fora', opt('', 'Todos', f.motivo) + motivos.filter(m => m !== 'Inativo' || f.inativos).map(m => opt(m, m, f.motivo)).join(''))}
+      ${sel('rnFutFaixa', 'Fica apto em', opt('', 'Qualquer prazo', f.faixa) + RN_FUT_FAIXAS.map(([v, t]) => opt(v, t, f.faixa)).join(''))}
+      ${rnGestor() ? sel('rnFutConsultor', 'Consultor', opt('', 'Todos', f.consultor) + cons.map(id => opt(id, nome(id), f.consultor)).join('')) : ''}
+      ${rnGestor() && todos.some(r => r.motivo_fora === 'Inativo') ? `<label class="rnCheck"><input type="checkbox" id="rnFutInativos"${f.inativos ? ' checked' : ''}> mostrar inativos</label>` : ''}
+      <button type="button" class="btn btn-sm btn-outline" data-rn-fut-excel style="width:auto;align-self:end">Exportar Excel</button>
+    </div>
+    <div class="rnTabelaRolar"><table class="tbl"><thead><tr><th>Cliente</th>${rnGestor() ? '<th>Consultor</th>' : ''}<th class="num">Linhas</th><th class="num">Meses de base</th><th class="num">Faltam</th><th>Previsão</th><th>Motivo de estar fora</th><th>Cidade</th><th>Telefone</th><th>E-mail</th></tr></thead><tbody>
+    ${vis.map(r => { const fa = rnFutFalta(r); return `<tr><td>${escapeHtml(r.razao_social || '')}<br><small class="rnMuted">${escapeHtml(String(r.cnpj_digits))}</small></td>${rnGestor() ? `<td>${escapeHtml(r.consultor_id ? nome(r.consultor_id) : '—')}</td>` : ''}<td class="num">${r.linhas_voz || 0}</td><td class="num">${r.tempo_contrato_voz ?? '—'}</td><td class="num">${fa ? fa + (fa === 1 ? ' mês' : ' meses') : '—'}</td><td>${fa ? escapeHtml(rnFutPrevisao(fa)) : '16+ meses'}</td><td><span class="rnTag">${escapeHtml(r.motivo_fora || '')}</span></td><td>${escapeHtml(r.cidade || '')}</td><td>${escapeHtml(r.telefone ? rnFoneFmt(r.telefone) : '')}</td><td>${escapeHtml(r.email || '')}</td></tr>`; }).join('') || '<tr><td colspan="10">Nenhum cliente.</td></tr>'}
+    </tbody></table></div>
+    ${lista.length > vis.length ? `<button type="button" class="kbBtn kbBtnQ rnMaisBt" data-rn-fut-mais>Mostrar mais (${lista.length - vis.length})</button>` : ''}</div>`;
+}
+function rnFuturaExcel(){
+  const lista = rnFutFiltrar(rnFutEstado.itens, rnFutEstado.f);
+  if(!lista.length){ mostrarAviso('Nada para exportar.', 'info'); return; }
+  const nome = id => (rnEstado.nomes && rnEstado.nomes[id]) || '';
+  const rows = lista.map(r => { const fa = rnFutFalta(r); return { Cliente: r.razao_social, CNPJ: r.cnpj_digits, Consultor: r.consultor_id ? nome(r.consultor_id) : '', Linhas: r.linhas_voz || 0, 'Meses de base': r.tempo_contrato_voz ?? '', 'Faltam p/ 16 meses': fa, Previsão: fa ? rnFutPrevisao(fa) : '16+ meses', 'Motivo de estar fora': r.motivo_fora || '', Cidade: r.cidade || '', DDD: r.ddd || '', Telefone: r.telefone || '', 'E-mail': r.email || '' }; });
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Base futura');
+  XLSX.writeFile(wb, 'base_futura_renovacao.xlsx');
+}
+document.getElementById('rnFutura').addEventListener('input', (e) => { if(e.target.id === 'rnFutBusca'){ rnFutEstado.f.busca = e.target.value; rnFutEstado.lim = 100; const pos = e.target.selectionStart; rnFuturaRender(); const n = document.getElementById('rnFutBusca'); n.focus(); n.setSelectionRange(pos, pos); } });
+document.getElementById('rnFutura').addEventListener('change', (e) => {
+  const m = { rnFutMotivo: 'motivo', rnFutFaixa: 'faixa', rnFutConsultor: 'consultor' }[e.target.id];
+  if(m){ rnFutEstado.f[m] = e.target.value; rnFutEstado.lim = 100; rnFuturaRender(); }
+  if(e.target.id === 'rnFutInativos'){ rnFutEstado.f.inativos = e.target.checked; rnFuturaRender(); }
+});
+document.getElementById('rnFutura').addEventListener('click', (e) => {
+  if(e.target.closest('[data-rn-fut-mais]')){ rnFutEstado.lim += 100; rnFuturaRender(); }
+  if(e.target.closest('[data-rn-fut-excel]')) rnFuturaExcel();
+});
 async function rnExecutarImportacao(){
   const lido = rnEstado.importacao;
   if(!lido) return;
