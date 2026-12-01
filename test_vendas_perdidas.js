@@ -357,6 +357,26 @@ const FIXTURE = [
   assert(pedidosTabela(w).length === total0 && w.eval('PERD_FILTRO.grupos.length') === 0, 'Todos os tipos limpa a seleção');
   w.limparFiltrosPerdidas();
 
+  // vários consultores e vários motivos
+  const cs = [...$(w, '#perdMultis').querySelectorAll('input[data-perd-multi="consultores"]')];
+  assert(cs.length >= 2, 'lista de consultores para marcar');
+  const totalM = pedidosTabela(w).length;
+  cs[0].checked = true; cs[0].click(); cs[0].checked = true;
+  w.eval("PERD_FILTRO.consultores = [" + JSON.stringify(cs[0].value) + "]; renderVendasPerdidas()");
+  const nC1 = pedidosTabela(w).length;
+  assert(nC1 > 0 && nC1 < totalM, 'um consultor marcado filtra');
+  w.eval("PERD_FILTRO.consultores = [" + JSON.stringify(cs[0].value) + "," + JSON.stringify(cs[1].value) + "]; renderVendasPerdidas()");
+  assert(pedidosTabela(w).length > nC1, 'dois consultores somam');
+  const ms = [...$(w, '#perdMultis').querySelectorAll('input[data-perd-multi="motivos"]')];
+  assert(ms.length >= 2, 'lista de motivos para marcar');
+  w.eval("PERD_FILTRO.motivos = [" + JSON.stringify(ms[0].value) + "]; renderVendasPerdidas()");
+  assert(pedidosTabela(w).length < totalM && /Consultores: /.test(w.eval('perdFiltroTexto(PERD_FILTRO)')) && /Motivos: /.test(w.eval('perdFiltroTexto(PERD_FILTRO)')), 'motivo marcado soma ao filtro e aparece no texto');
+  w.limparFiltrosPerdidas();
+  assert(pedidosTabela(w).length === totalM, 'limpar volta ao total');
+  const caixa = $(w, '#perdMultis input[data-perd-multi="consultores"]');
+  caixa.click();
+  assert(w.eval('PERD_FILTRO.consultores.length') === 1 && pedidosTabela(w).length < totalM && $(w, '#perdMultis input[data-perd-multi="consultores"]').checked, 'clicar na caixa marca o consultor e mantém marcada');
+  w.limparFiltrosPerdidas();
   // exportar só o analítico
   const nArq = w.__arquivos.length;
   w.exportarPerdidasAnalitico();
