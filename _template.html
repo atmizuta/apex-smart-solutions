@@ -321,6 +321,8 @@
   /* modal */
   .overlay{display:none;position:fixed;inset:0;background:rgba(29,31,32,.55);align-items:center;justify-content:center;z-index:50;padding:var(--space-5);backdrop-filter:blur(2px);}
   .overlay.active{display:flex;}
+  /* janelas abertas a partir da ficha da Renovação (z-index 60) ficam por cima dela, sem fechá-la */
+  #proposalOverlay,#rnFechamento,#rnOutroFicha,#pbFicha{z-index:70;}
   .modal{background:var(--c-branco);border-radius:var(--radius-lg);max-width:560px;width:100%;max-height:88vh;overflow-y:auto;padding:0;position:relative;box-shadow:var(--shadow-lg);}
   .modal .mHead{padding:var(--space-6) var(--space-6) var(--space-4);border-bottom:1px solid var(--c-linha);position:sticky;top:0;background:var(--c-branco);border-radius:var(--radius-lg) var(--radius-lg) 0 0;z-index:1;}
   .modal .mHead::after{content:"";position:absolute;left:var(--space-6);right:var(--space-6);bottom:-1px;height:3px;background:var(--signal-strip);}
