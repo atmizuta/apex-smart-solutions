@@ -8286,6 +8286,7 @@ function kbWaFichaHtml(w){
   if(vel) linhas.push(linha('Internet fixa', vel));
   if(f.cep || f.numero_endereco) linhas.push(linha('Endereço', `CEP ${f.cep || '?'}, nº ${f.numero_endereco || '?'}`));
   if(f.outro) linhas.push(linha('Interesse', f.outro));
+  if(f.plano) linhas.push(linha('Plano escolhido', f.plano));
   const docs = (w.documentos || []).map(d => `<button type="button" class="btn btn-sm btn-outline" data-kb-wa-doc="${escapeHtml(d.caminho)}">${escapeHtml(WA_DOC[d.tipo] || 'Documento')}</button>`).join(' ');
   const alertas = [].concat(w.alertas || [], w.estado === 'precisa_humano' && w.motivo ? ['Precisa de humano: ' + w.motivo] : []);
   return `<h5>Ficha do WhatsApp ${kbWaSeloHtml(w.estado)}</h5>${linhas.join('')}`

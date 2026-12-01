@@ -5456,6 +5456,18 @@ Pedido do Rafael: o agente deve agir como consultor de vendas (apresentar a Apex
 - **Roteiros (`cenarios.ts`):** "falou preço" virou "preço fora da tabela" (todo `R$` citado tem de estar em `VALORES_TABELA`), mais "deu desconto" e "pressão falsa"; roteiros novos "está caro", "pede desconto" e "tem loja". Rodar com o Claude real antes de ligar o agente.
 - **Publicar:** só a função `whatsapp-webhook` (com ok do Rafael); painel não muda.
 
+### §167.2 Ordem da oferta, DDD regional, Monitor e plano escolhido (01/12/2026, pedido do Rafael)
+
+Ajustes do Rafael sobre o §167.1:
+
+- **Ordem:** enquanto houver Black Friday na tabela, a primeira oferta é a Black Friday (destaque: 80GB por R$ 59,99); depois a escada 100GB → 80GB → 30GB → 20GB.
+- **DDD regional:** `estadoTexto` passa ao agente o DDD do WhatsApp (`chaveTelefone`) e se ele é de 12 a 19. Nesse caso o agente conta logo que há oferta específica para o DDD: 60GB de portabilidade por R$ 59,99 e combo 1 Giga + 15GB por R$ 199,89 (Monitor incluso). Compara com honestidade (se outro plano dá mais pelo mesmo valor, diz) e o consultor confirma pelo endereço da empresa. O 15GB regional só se o cliente pedir.
+- **Claro Monitor:** incluso em todas as linhas de todo pedido; o resumo final da ficha sempre lembra.
+- **Plano escolhido:** campo novo `plano` na ficha (`ficha.ts`, texto de 3 a 300 caracteres, ferramenta `salvar_ficha`), com quantidade e valor. Aparece na ficha do WhatsApp no painel ("Plano escolhido", `kbWaFichaHtml`). Não entra em `faltando()`: a ficha fica pronta mesmo sem plano.
+- **Combo:** o texto deixa de dizer "mais barato que contratar separado" (o preço é a soma exata fibra + plano); a vantagem é o Mega Bônus de 50GB.
+- **Roteiros:** "DDD regional" (telefone 19) e "fecha plano" (confere `ficha.plano`); `199,89` entra em `VALORES_TABELA`.
+- **Publicar:** a função `whatsapp-webhook` e o painel (linha "Plano escolhido"), cada um com ok do Rafael.
+
 ## §168 Gerar Proposta: Claro Monitor opcional — todas, nenhuma ou só as linhas escolhidas (26/11/2026, pedido do Rafael)
 
 Pedido do Rafael: na hora de gerar a proposta, poder incluir ou não o Claro Monitor e escolher se ele vale para todas as linhas ou só para as que o consultor escolher. Ajusta o §145, onde o Monitor estava sempre embutido no preço.
