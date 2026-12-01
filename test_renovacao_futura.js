@@ -45,6 +45,17 @@ require('./renovacao_test_harness.js').rodar(`
   let saida = null; XLSX.writeFile = (wb, n) => { saida = { wb, n }; };
   document.querySelector('[data-rn-fut-excel]').click(); const ex = XLSX.utils.sheet_to_json(saida.wb.Sheets['Base futura']);
   eq([saida.n, ex.length, ex[0]['Faltam p/ 16 meses']], ['base_futura_renovacao.xlsx', 1, 8], 'exporta o filtro atual');
+  currentUser = { id: 'u-adm', nome: 'Zzadm', role: 'admin', operacao: 'apex' }; rnFutEstado.f = { busca: '', motivo: '', consultor: '', faixa: '', inativos: false };
+  // admin: levar ao funil quem tem 16+ meses (simula, mostra antes/depois e só aplica ao confirmar)
+  rnEstado.lista = [{ id: 1, na_base: true, consultor_id: 'u-a' }, { id: 2, na_base: true, consultor_id: 'u-b' }]; rnEstado.perfis = [{ id: 'u-a', nome: 'Zza' }, { id: 'u-b', nome: 'Zzb' }];
+  rnFuturaRender();
+  assert(document.getElementById('rnFutura').textContent.includes('1 cliente já tem 16+ meses') || document.getElementById('rnFutura').textContent.includes('já tem 16+ meses'), 'aviso de quem já tem 16+ meses (o inativo não conta)');
+  const chamadasP = []; window.__rpcRespostas.renovacao_promover_futura = (a) => { chamadasP.push(a); return { data: { candidatos: 2, aplicado: !!a.p_aplicar, antes: [{ consultor: 'u-a', clientes: 1, linhas: 2 }, { consultor: 'u-b', clientes: 1, linhas: 2 }], depois: [{ consultor: 'u-a', clientes: 2, linhas: 4 }, { consultor: 'u-b', clientes: 2, linhas: 4 }] }, error: null }; };
+  document.querySelector('[data-rn-fut-promover]').click(); await espera(30);
+  eq([chamadasP.length, chamadasP[0].p_aplicar, chamadasP[0].p_consultores], [1, false, ['u-a', 'u-b']], 'simula primeiro, com quem tem carteira');
+  assert(document.getElementById('rnFutura').textContent.includes('1 → 2') && !!document.querySelector('[data-rn-fut-promover-ok]'), 'mostra antes e depois e pede confirmação');
+  document.querySelector('[data-rn-fut-promover-ok]').click(); await espera(60);
+  eq([chamadasP.length, chamadasP[1].p_aplicar], [2, true], 'confirmar aplica');
   // importador: bloco aparece só para base da Claro e para quem ainda não está na carteira
   const html = rnFuturaImportHtml({ formato: 'base', linhas }, [{ cnpj_digits: '00000000000003', na_base: true, consultor_id: 'u-a' }], [{ id: 'u-a', nome: 'Zza', equipe: 'renovacao' }, { id: 'u-b', nome: 'Zzb', equipe: 'renovacao' }]);
   assert(html.includes('Guardar 4 como Base futura') && html.includes('16 meses de base') && /value="u-a" checked/.test(html) && !/value="u-b" checked/.test(html), 'bloco de importação: candidatos, 16 meses e consultores com carteira marcados');

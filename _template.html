@@ -1202,6 +1202,7 @@
   /* Funil */
   .kanbanCard.kcRenovacao{cursor:pointer;}
   .rnKanban{display:grid;grid-template-columns:repeat(9,minmax(230px,1fr));gap:var(--space-3);overflow-x:auto;padding-bottom:var(--space-3);}
+  .rnFutPromo{background:var(--ml-surface);border:1px solid var(--c-linha-forte);border-left:4px solid var(--st-ganho);border-radius:var(--radius-lg);padding:var(--space-3);margin:var(--space-3) 0;}
   .rnOutros{background:var(--ml-surface);border:1px solid var(--c-linha-forte);border-left:4px solid var(--c-sinal);border-radius:var(--radius-lg);padding:var(--space-3);margin:var(--space-3) 0;display:grid;gap:6px;}
   .rnOutros[hidden]{display:none;}
   .rnOutroItem{display:flex;gap:var(--space-3);align-items:center;flex-wrap:wrap;text-align:left;border:1px solid var(--c-linha-forte);background:var(--c-branco);border-radius:var(--radius-lg);padding:8px 12px;cursor:pointer;font:inherit;color:var(--c-grafite);}
@@ -5605,7 +5606,7 @@ async function rnExecutarFutura(btn){
 }
 document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-rn-futura-importar]'); if(b) rnExecutarFutura(b); });
 // ---- Aba "Base futura": quem fica apto quando (meses de base → 16) ----
-const rnFutEstado = { itens: [], carregado: false, erro: '', f: { busca: '', motivo: '', consultor: '', faixa: '', inativos: false }, lim: 100 };
+const rnFutEstado = { promo: null, itens: [], carregado: false, erro: '', f: { busca: '', motivo: '', consultor: '', faixa: '', inativos: false }, lim: 100 };
 const RN_FUT_FAIXAS = [['0', 'Já tem 16+ meses de base'], ['1a3', 'Apto em até 3 meses'], ['4a6', 'Apto em 4 a 6 meses'], ['7a12', 'Apto em 7 a 12 meses'], ['13', 'Apto em mais de 12 meses']];
 function rnFutFalta(r){ return Math.max(0, RN_FUT_MESES_APTO - (Number(r.tempo_contrato_voz) || 0)); }
 function rnFutFaixa(n){ return n <= 0 ? '0' : n <= 3 ? '1a3' : n <= 6 ? '4a6' : n <= 12 ? '7a12' : '13'; }
@@ -5645,6 +5646,7 @@ function rnFuturaRender(){
   const opt = (v, t, cur) => `<option value="${escapeHtml(v)}"${v === cur ? ' selected' : ''}>${escapeHtml(t)}</option>`;
   const vis = lista.slice(0, rnFutEstado.lim);
   el.innerHTML = `<div class="card"><h3>Base futura</h3><p class="kbMeta">Clientes fora da carteira de hoje, guardados para um funil futuro. O cliente só fica apto a renovar ao completar <b>${RN_FUT_MESES_APTO} meses de base</b>; a coluna "Faltam" mostra quantos meses restam e "Previsão", o mês em que completa.</p>
+    ${rnFuturaPromoHtml(todos)}
     <div class="rnKpis"><div class="rnKpi"><b class="rnN">${lista.length}</b><span>clientes</span></div><div class="rnKpi"><b class="rnN">${linhas}</b><span>linhas de voz</span></div><div class="rnKpi"><b class="rnN">${ate3}</b><span>ficam aptos em até 3 meses</span></div></div>
     <div class="rnMaisFiltros">
       <label class="rnFiltroF"><span class="rnFiltroT">Buscar</span><input type="search" class="kbBusca" id="rnFutBusca" placeholder="Empresa, CNPJ, ADM ou telefone" value="${escapeHtml(f.busca)}"></label>
@@ -5658,6 +5660,30 @@ function rnFuturaRender(){
     ${vis.map(r => { const fa = rnFutFalta(r); return `<tr><td>${escapeHtml(r.razao_social || '')}<br><small class="rnMuted">${escapeHtml(String(r.cnpj_digits))}</small></td>${rnGestor() ? `<td>${escapeHtml(r.consultor_id ? nome(r.consultor_id) : '—')}</td>` : ''}<td class="num">${r.linhas_voz || 0}</td><td class="num">${r.tempo_contrato_voz ?? '—'}</td><td class="num">${fa ? fa + (fa === 1 ? ' mês' : ' meses') : '—'}</td><td>${fa ? escapeHtml(rnFutPrevisao(fa)) : '16+ meses'}</td><td><span class="rnTag">${escapeHtml(r.motivo_fora || '')}</span></td><td>${escapeHtml(r.cidade || '')}</td><td>${escapeHtml(r.telefone ? rnFoneFmt(r.telefone) : '')}</td><td>${escapeHtml(r.email || '')}</td></tr>`; }).join('') || '<tr><td colspan="10">Nenhum cliente.</td></tr>'}
     </tbody></table></div>
     ${lista.length > vis.length ? `<button type="button" class="kbBtn kbBtnQ rnMaisBt" data-rn-fut-mais>Mostrar mais (${lista.length - vis.length})</button>` : ''}</div>`;
+}
+// Quem já completou 16 meses de base vai para o funil (admin): simula, mostra antes/depois por consultor e só aplica ao confirmar.
+function rnFuturaElegiveis(itens){ return (itens || []).filter(r => (Number(r.tempo_contrato_voz) || 0) >= RN_FUT_MESES_APTO && r.motivo_fora !== 'Inativo'); }
+function rnFuturaDonos(){
+  const conta = {}; (rnEstado.lista || []).forEach(r => { if(r.na_base && r.consultor_id) conta[r.consultor_id] = (conta[r.consultor_id] || 0) + 1; });
+  return (rnEstado.perfis || []).filter(x => conta[x.id]);
+}
+function rnFuturaPromoHtml(itens){
+  if(currentUser && currentUser.role !== 'admin') return '';
+  const n = rnFuturaElegiveis(itens).length, sim = rnFutEstado.promo;
+  if(!n && !sim) return '';
+  if(sim && sim.antes) return `<div class="rnFutPromo"><p><b>Levar ${sim.candidatos} clientes ao funil</b> (16+ meses de base), divididos para fechar iguais:</p><ul>${sim.antes.map((a, i) => { const d = sim.depois[i]; return `<li>${escapeHtml((rnEstado.nomes && rnEstado.nomes[a.consultor]) || 'Consultor')}: ${a.clientes} → <b>${d.clientes}</b> clientes · ${a.linhas} → <b>${d.linhas}</b> linhas</li>`; }).join('')}</ul>`
+    + `<button type="button" class="btn btn-sm" data-rn-fut-promover-ok style="width:auto">Confirmar e levar ao funil</button> <button type="button" class="btn btn-sm btn-outline" data-rn-fut-promover-cancelar style="width:auto">Cancelar</button></div>`;
+  return `<div class="rnFutPromo"><p><b>${n}</b> cliente${n === 1 ? '' : 's'} já ${n === 1 ? 'tem' : 'têm'} <b>${RN_FUT_MESES_APTO}+ meses de base</b> e pode${n === 1 ? '' : 'm'} ir para o funil, divididos igualmente entre quem tem carteira.</p><button type="button" class="btn btn-sm" data-rn-fut-promover style="width:auto">Simular divisão</button></div>`;
+}
+async function rnFuturaPromover(aplicar){
+  const ids = rnFuturaDonos().map(x => x.id);
+  if(!ids.length){ mostrarAviso('Não achei consultores com carteira para dividir.', 'erro'); return; }
+  const r = await ppSeguro(() => sb.rpc('renovacao_promover_futura', { p_consultores: ids, p_aplicar: aplicar }));
+  if(!r || r.error || !r.data){ mostrarAviso('Não foi possível agora: ' + ((r && r.error && r.error.message) || 'sem resposta'), 'erro'); return; }
+  if(!aplicar){ rnFutEstado.promo = r.data; rnFuturaRender(); return; }
+  rnFutEstado.promo = null; rnFutEstado.carregado = false; rnEstado.carregado = false;
+  mostrarAviso(`${r.data.candidatos} clientes foram para o funil.`, 'ok');
+  await rnCarregar(); await rnFuturaAbrir();
 }
 function rnFuturaExcel(){
   const lista = rnFutFiltrar(rnFutEstado.itens, rnFutEstado.f);
@@ -5676,6 +5702,9 @@ document.getElementById('rnFutura').addEventListener('change', (e) => {
 document.getElementById('rnFutura').addEventListener('click', (e) => {
   if(e.target.closest('[data-rn-fut-mais]')){ rnFutEstado.lim += 100; rnFuturaRender(); }
   if(e.target.closest('[data-rn-fut-excel]')) rnFuturaExcel();
+  if(e.target.closest('[data-rn-fut-promover]')) rnFuturaPromover(false);
+  if(e.target.closest('[data-rn-fut-promover-ok]')) rnFuturaPromover(true);
+  if(e.target.closest('[data-rn-fut-promover-cancelar]')){ rnFutEstado.promo = null; rnFuturaRender(); }
 });
 async function rnExecutarImportacao(){
   const lido = rnEstado.importacao;
