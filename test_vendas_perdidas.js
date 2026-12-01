@@ -357,6 +357,11 @@ const FIXTURE = [
   assert(pedidosTabela(w).length === total0 && w.eval('PERD_FILTRO.grupos.length') === 0, 'Todos os tipos limpa a seleção');
   w.limparFiltrosPerdidas();
 
+  // exportar só o analítico
+  const nArq = w.__arquivos.length;
+  w.exportarPerdidasAnalitico();
+  const an = w.__arquivos[w.__arquivos.length - 1];
+  assert(w.__arquivos.length === nArq + 1 && /Analitico/.test(an.nome || an.name || '') && an.wb.SheetNames.join() === 'Pedidos', 'analítico: arquivo só com a aba Pedidos');
   // escape de HTML
   const painel = $(w, '#tabPerdidas');
   assert(painel.querySelectorAll('img').length === 0 && painel.querySelectorAll('script').length === 0 && painel.querySelectorAll('b').length === 0, 'nome/cliente/cidade maliciosos não viram elementos HTML');
