@@ -5445,6 +5445,17 @@ pela consulta de sócios em lote, branch feat/socios-lote).
 
 **Estado em 26/11.** Painel publicado (25/11); banco aplicado e conferido (check OK 1–12; o 13 só roda à noite), função `whatsapp-webhook` v1 e cron no ar (tick 200 "ok" a cada minuto), `modo = desligado`. Falta: app da Apex na Meta + coexistência + secrets (Rafael), webhook na Meta, roteiros com o Claude real, ensaio no celular do Rafael, ligar (+ expediente 14:00–21:12).
 
+### §167.1 Agente vira consultor de vendas e passa a falar preço (01/12/2026, pedido do Rafael)
+
+Pedido do Rafael: o agente deve agir como consultor de vendas (apresentar a Apex, argumentar, tratar "está caro" e pedido de desconto, oferecer combo com fibra, frases que nunca usa). Fim da "Fase 1 sem preço".
+
+- **Só muda o prompt** (`whatsapp-webhook/prompt.ts`); ficha, ferramentas e banco seguem iguais. O agente ainda se apresenta como assistente virtual.
+- **Tabela no prompt:** cópia da Gerar Proposta (`OFFERS_MOBILE_BOOK` + Claro Monitor de R$ 5 do §145, `CLARO_FIBRA` com preço "Combinado", `CONVERGENCIA_OFERTAS` 800 Mega + 12GB/40GB). Ficam de fora: regional 15GB e 60GB de portabilidade (dependem do DDD), Pág. 60 (input manual) e planos exclusivos de portabilidade (o agente só diz que existem). Fibra sem móvel: o consultor passa o valor. **Mudou o book: atualizar o `_template.html`, o `prompt.ts` e `VALORES_TABELA` no `cenarios.ts`.**
+- **Ancoragem:** abre no 100GB (ou 80GB para quem usa pouco) e desce 100 → 80 → 30 → 20. Com a Black Friday, 80GB (R$ 59,99) custa o mesmo que o 40GB e menos que o 70GB, e 20GB (R$ 39,99) custa menos que o 12GB, por isso 70, 40 e 12 saem da escada (o agente só fala deles se o cliente pedir).
+- **Continua proibido:** desconto, brinde, condição fora da tabela, prazo, cobertura/disponibilidade, pressão falsa. Pedido de desconto fica na conversa para o consultor avaliar (a ficha não tem campo de observação).
+- **Roteiros (`cenarios.ts`):** "falou preço" virou "preço fora da tabela" (todo `R$` citado tem de estar em `VALORES_TABELA`), mais "deu desconto" e "pressão falsa"; roteiros novos "está caro", "pede desconto" e "tem loja". Rodar com o Claude real antes de ligar o agente.
+- **Publicar:** só a função `whatsapp-webhook` (com ok do Rafael); painel não muda.
+
 ## §168 Gerar Proposta: Claro Monitor opcional — todas, nenhuma ou só as linhas escolhidas (26/11/2026, pedido do Rafael)
 
 Pedido do Rafael: na hora de gerar a proposta, poder incluir ou não o Claro Monitor e escolher se ele vale para todas as linhas ou só para as que o consultor escolher. Ajusta o §145, onde o Monitor estava sempre embutido no preço.
