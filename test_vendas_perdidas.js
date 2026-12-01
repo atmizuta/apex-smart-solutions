@@ -343,6 +343,20 @@ const FIXTURE = [
   assert(XLSX.utils.sheet_to_json(w.__arquivos[1].wb.Sheets['Pedidos'], { header: 1 }).length === 3, 'Excel com filtro de consultor: só os 2 pedidos dele');
   w.limparFiltrosPerdidas();
 
+  // vários tipos de venda de uma vez
+  const tiposDisp = [...$(w, '#perdTipos').querySelectorAll('[data-perd-tipo]')].map(b => b.dataset.perdTipo);
+  assert(tiposDisp.length >= 2, 'botões de tipo de venda aparecem');
+  const total0 = pedidosTabela(w).length;
+  $(w, '#perdTipos').querySelector('[data-perd-tipo]').click();
+  const n1 = pedidosTabela(w).length;
+  assert(n1 > 0 && n1 < total0 && w.eval('PERD_FILTRO.grupos.length') === 1, 'marcar um tipo filtra só ele');
+  [...$(w, '#perdTipos').querySelectorAll('[data-perd-tipo]')][1].click();
+  const n2 = pedidosTabela(w).length;
+  assert(n2 > n1 && w.eval('PERD_FILTRO.grupos.length') === 2, 'marcar dois tipos soma os dois');
+  $(w, '#perdTipos').querySelector('[data-perd-tipo-limpa]').click();
+  assert(pedidosTabela(w).length === total0 && w.eval('PERD_FILTRO.grupos.length') === 0, 'Todos os tipos limpa a seleção');
+  w.limparFiltrosPerdidas();
+
   // escape de HTML
   const painel = $(w, '#tabPerdidas');
   assert(painel.querySelectorAll('img').length === 0 && painel.querySelectorAll('script').length === 0 && painel.querySelectorAll('b').length === 0, 'nome/cliente/cidade maliciosos não viram elementos HTML');

@@ -64,6 +64,18 @@ require('./renovacao_test_harness.js').rodar(`
   clicar(q('#mpConteudo [data-mp-selo="devolvido"]')); await espera(10);
   eq(q('#mpConteudo').querySelectorAll('tbody tr[data-mp-linha]').length, 1, 'filtra pelo selo clicado');
   assert(/Devolvido e perdido/.test(q('#mpConteudo tbody tr[data-mp-linha]').textContent), 'linha do selo');
+  // filtro por tipo de venda (vários de uma vez)
+  clicar(q('#mpConteudo [data-mp-selo="devolvido"]')); await espera(10);
+  window.__tabelas.producao_pedidos_neo = [{ numero_pedido: 'ZZM1', grupo: 'VOZ - Novo' }, { numero_pedido: 'ZZM5', grupo: 'SVA MÓVEL' }, { numero_pedido: 'ZZM6', grupo: 'VOZ - Portabilidade' }];
+  clicar(q('#panel-movpedidos [data-mp-sub="vp"]')); await espera(40);
+  eq([...q('#mpConteudo').querySelectorAll('[data-mp-tipo]')].map(b => b.dataset.mpTipo).sort(), ['SVA MÓVEL', 'VOZ - Novo', 'VOZ - Portabilidade'], 'botões de tipo de venda');
+  clicar(q('#mpConteudo [data-mp-tipo="VOZ - Novo"]')); await espera(10);
+  eq(q('#mpConteudo').querySelectorAll('tbody tr[data-mp-linha]').length, 1, 'um tipo marcado filtra os pedidos');
+  assert(/VP no período: 1/.test(q('#mpConteudo').textContent), 'totais recalculados pelo tipo');
+  clicar(q('#mpConteudo [data-mp-tipo="VOZ - Portabilidade"]')); await espera(10);
+  eq(q('#mpConteudo').querySelectorAll('tbody tr[data-mp-linha]').length, 2, 'dois tipos somam');
+  clicar(q('#mpConteudo [data-mp-tipo-limpa]')); await espera(10);
+  eq(q('#mpConteudo').querySelectorAll('tbody tr[data-mp-linha]').length, 3, 'Todos os tipos volta ao total');
   // Task 9 — gaveta "Linha do tempo do pedido" e motivo real
   window.__rpcRespostas.pedido_linha_do_tempo = (a) => a.p_numero === 'ZZM9'
     ? { data: null, error: { message: 'sem permissão para ver este pedido', code: '42501' } }

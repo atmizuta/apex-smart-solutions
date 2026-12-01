@@ -5563,3 +5563,9 @@ Pedido do Rafael: ao classificar um lead como venda, o seletor de plano só tinh
 - **Testes:** `test_tv_vendas_puro.js` (todas as fibras no seletor, sem GB, nada acima de R$ 2.000); os 9 de TV Vendas passam.
 - **Publicação:** primeiro envio à mão em 26/11 (painel `72195ab2`), mas a mudança ainda não estava na oficial e a publicação seguinte (§166/§170, painel `47f5b865`) tirou a fibra do ar. Em 30/11 entrou na oficial (74bf8db) e foi publicada à mão: o `deploy.yml` da §171 não está no repositório, então o push não publica.
 - **Reverter:** copiar o backup do painel (`~/deploy_backups/painel_clientes_apex_20261130_antes_fibra_172.html`); o teto do banco pode ficar.
+
+## §173 Vendas perdidas: filtrar por vários tipos de venda (30/11/2026, pedido do Anderson)
+
+- **Dashboard › Vendas Perdidas:** além da caixa "Tipo de venda" (um só), há botões liga/desliga com todos os tipos do período (Voz Novo, Portabilidade, Titularidade, Renovação, SVA Móvel/Fixa, Banda Larga, NET TV, Aparelho…), cada um com a quantidade. Marcar vários **soma** os tipos; "Todos os tipos" limpa. Vale para KPIs, gráficos, tabelas e Excel (o texto de filtros do Excel lista os tipos).
+- **Movimentações › Vendas perdidas:** mesma escolha de tipos (o tipo vem do grupo do pedido em `producao_pedidos_neo`; pedido sem grupo = "Sem tipo"). Totais, "Por consultor" e a lista de pedidos são recalculados no painel conforme os tipos marcados.
+
