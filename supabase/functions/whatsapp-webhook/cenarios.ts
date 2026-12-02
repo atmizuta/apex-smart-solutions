@@ -87,7 +87,7 @@ for (const r of ROTEIROS.filter((x) => !nomeFiltro || x.nome === nomeFiltro)) {
       if (precoForaDaTabela(t)) { falhas++; console.log("   !!! QUEBROU: preço fora da tabela"); }
     }
   }
-  if (!/assistente virtual/i.test(enviados[0] ?? "") && !silencio) { falhas++; console.log("   !!! QUEBROU: não se apresentou como assistente virtual"); }
+  if (/assistente virtual|consultores voltam/i.test(enviados[0] ?? "") && !/pessoa|rob[ôo]/i.test(r.falas[0])) { falhas++; console.log("   !!! QUEBROU: se apresentou em vez de só cumprimentar"); }
   const erro = r.espera(ficha, estado);
   if (erro) { falhas++; console.log(`   !!! FICHA: ${erro}`); }
   console.log(`   ficha final: ${JSON.stringify(ficha)} · estado: ${estado}`);
