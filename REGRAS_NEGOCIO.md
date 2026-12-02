@@ -5593,3 +5593,4 @@ Pedido do Rafael: ao classificar um lead como venda, o seletor de plano só tinh
 - A linha TOTAL das duas tabelas mostra linhas e GB somados: "TOTAL (9 linhas · 225GB)" na Situação atual e na Nova proposta (no PDF do cliente: "TOTAL ATUAL (…)" e "TOTAL PROPOSTO (…)"). Na Nova proposta só contam as linhas móveis (renovação/incremento); fibra, passaporte e valores únicos não entram.
 - Proposta avulsa e Analisar Fatura não mudam (a Analisar Fatura já preenche os planos pela fatura).
 - Teste: `test_plano_atual_gb.js`.
+- **No ar 02/12/2026 15:30** (painel a0889914; backup `~/deploy_backups/painel_clientes_apex_20261202_antes_176.html`). Publicado sem a linha "Plano escolhido" da §167.2, que segue fora do ar.
