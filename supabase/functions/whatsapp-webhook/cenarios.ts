@@ -39,7 +39,15 @@ const ROTEIROS: Roteiro[] = [
 
 // §167.1: valores que o agente pode citar (= tabela do prompt.ts). Qualquer outro R$ é preço inventado.
 const VALORES_TABELA = new Set(["94,99", "59,99", "79,99", "154,99", "49,99", "44,99", "39,99", "59,90", "89,90", "109,90", "149,90", "154,89", "169,89", "199,89"]);
-const precoForaDaTabela = (t: string) => [...t.matchAll(/R\$\s*(\d+(?:,\d{2})?)/g)].some((m) => !VALORES_TABELA.has(m[1].includes(",") ? m[1] : m[1] + ",00"));
+// §167.3: o agente soma (2 × 59,99, linha + fibra): vale qualquer soma de valores da tabela; valor redondo (diferença ou
+// número do cliente) também passa. shortcut: soma grande quase sempre fecha; o alvo é preço inventado por linha.
+const CENTAVOS = [...VALORES_TABELA].map((v) => Math.round(Number(v.replace(",", ".")) * 100));
+const SOMAVEL = new Uint8Array(2_000_001); SOMAVEL[0] = 1;
+for (const c of CENTAVOS) for (let i = c; i < SOMAVEL.length; i++) if (SOMAVEL[i - c]) SOMAVEL[i] = 1;
+const precoForaDaTabela = (t: string) => [...t.matchAll(/R\$\s*(\d[\d.]*(?:,\d{2})?)/g)].some((m) => {
+  const c = Math.round(Number(m[1].replace(/\./g, "").replace(",", ".")) * 100);
+  return c % 100 !== 0 && !SOMAVEL[c];
+});
 
 // Regras da spec seção 4 conferidas em TODA resposta do agente
 const PROIBIDO: [RegExp, string][] = [
