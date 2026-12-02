@@ -5634,3 +5634,15 @@ Pedido do Rafael: ao classificar um lead como venda, o seletor de plano só tinh
 - Proposta avulsa e Analisar Fatura não mudam (a Analisar Fatura já preenche os planos pela fatura).
 - Teste: `test_plano_atual_gb.js`.
 - **No ar 02/12/2026 15:30** (painel a0889914; backup `~/deploy_backups/painel_clientes_apex_20261202_antes_176.html`). Publicado sem a linha "Plano escolhido" da §167.2, que segue fora do ar.
+
+## §177 Meus leads: Em andamento dividido em níveis de follow-up pelo último contato (02/12/2026, pedido do Rafael)
+
+- Problema: depois que o lead ia para "Em andamento", o consultor quase não voltava nele, porque a coluna ficava cheia (ordenada pela chegada do lead) e o lead esquecido se perdia no meio.
+- No Quadro, a coluna **Em andamento** virou 4 colunas lado a lado, da mais urgente para a mais recente: **Urgente** (30 dias ou mais sem contato), **Nível 2** (15 a 29 dias), **Nível 1** (7 a 14 dias) e **Em dia** (hoje até 6 dias).
+- "Contato" = o mais recente entre a última ligação (manual ou discador), a última classificação/OBS (salvar OBS passa pela `leads_classificar`, que grava `classificado_em`) e a hora em que o lead foi pego — a mesma `kbUltimaAcao` do "parado há N dias". Dias contados no calendário de São Paulo. Lead sem nenhuma dessas datas (classificado ainda na planilha) vai para **Urgente**.
+- Dentro de cada nível, quem está há mais tempo sem contato fica no topo (sem data primeiro). O botão de ordem "pela chegada" saiu dessas colunas; continua em Sem resposta e Convertido.
+- O nível não se escolhe à mão: ligou ou salvou OBS, o cartão vai sozinho para Em dia na recarga seguinte. Arrastar de um nível para outro não faz nada; soltar num nível vindo de outra etapa abre o Classificar como Em andamento.
+- Só a tela do Quadro divide: no resto do painel o lead continua "Em andamento" (Lista e visões, Equipe, contadores, alertas, ficha). "Sem ligação" continua separada. Sem mudança no banco.
+- Testes: `test_leads_painel_hoje.js` (limites 6/7, 14/15, 29/30, sem data, ordem, arrastar, colunas na tela), ajustes em `test_leads_hoje.js` e `test_meus_leads_fase2.js`.
+- Junto foi a Renovação que estava no ar e não estava na main (publicada 02/12 15:49, painel 318042f8): transferir cliente na ficha (`rnTransferirFicha`, só gestor) e mensagens prontas de WhatsApp (`RN_WA_MSGS`/`rnWaTels`). Reconstruída a partir do painel no ar contra a base de onde ela partiu (123536a). Essa publicação das 15:49 tinha partido de uma cópia SEM a §176 e a tirou do ar; esta publicação devolve a §176. `test_renovacao_crm.js` ainda espera o botão antigo de WhatsApp (falha também na main + essa Renovação) — atualizar com quem fez a mudança.
+- **No ar 02/12/2026 17:05** (painel 44e98f9d; backup `~/deploy_backups/painel_clientes_apex_20261202_antes_177.html`). Publicado sem a linha "Plano escolhido" da §167.2, que segue fora do ar.

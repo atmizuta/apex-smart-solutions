@@ -871,6 +871,10 @@
   .kbCol[data-kb-col="semlig"]{--kb-cor:var(--c-bordo);}
   .kbCol[data-kb-col="novos"]{--kb-cor:var(--c-sinal);}
   .kbCol[data-kb-col="andamento"]{--kb-cor:var(--st-andamento);}
+  .kbCol[data-kb-col="and3"]{--kb-cor:var(--ml-late);}   /* §177 níveis de follow-up */
+  .kbCol[data-kb-col="and2"]{--kb-cor:var(--st-devolvido);}
+  .kbCol[data-kb-col="and1"]{--kb-cor:var(--st-andamento);}
+  .kbCol[data-kb-col="and0"]{--kb-cor:var(--st-ganho);}
   .kbCol[data-kb-col="convertido"]{--kb-cor:var(--st-ganho);}
   .kbCol[data-kb-col="perdido"]{--kb-cor:var(--st-perdido);}
   .kbOrdem{margin-left:auto;margin-right:var(--space-2);padding:2px 6px;border:0;background:none;font:inherit;font-size:var(--fs-xs);font-weight:600;color:var(--muted);cursor:pointer;white-space:nowrap;}
@@ -1063,6 +1067,9 @@
   .rnTelMenu[hidden]{display:none;}
   .rnTelOp{display:flex;flex-direction:column;padding:8px 10px;border-radius:var(--radius);color:var(--ml-ink);text-decoration:none;}
   .rnTelOp:hover,.rnTelOp:focus-visible{background:var(--c-papel);}
+  .rnWaTels{display:grid;gap:2px;padding:4px 6px 8px;border-bottom:1px solid var(--c-linha);}.rnWaT{font-size:11px;font-weight:700;text-transform:uppercase;color:var(--ml-ink-2);padding:4px 10px 0;}
+  .rnWaTels .rnWaT{padding:0 0 2px;}
+  .rnTransf{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin:8px 0;}
   .rnTelOp small{color:var(--ml-ink-3);font-size:var(--fs-xs);}
   .rnAtvBarra{display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:flex-end;margin-bottom:var(--space-3);}
   .rnAtvBarra label{display:flex;flex-direction:column;gap:4px;font-size:var(--fs-xs);font-weight:600;color:var(--ml-ink-3);}
@@ -4662,6 +4669,19 @@ function rnAbrirFechamento(id, status){
     if(await rnSalvar(id, patch)) fecharOverlay(ov);
   };
 }
+// Transferência de UM cliente (ficha) — só admin/supervisor; a RLS e o gatilho do banco também exigem isso, e o histórico registra a troca.
+async function rnTransferirFicha(){
+  const id = rnEstado.fichaId, sel = document.getElementById('rnTransfPara'), para = sel && sel.value;
+  const r = rnEstado.lista.find(x => x.id === id);
+  if(!rnGestor() || !r) return;
+  if(!para){ mostrarAviso('Escolha para qual consultor transferir.', 'info'); return; }
+  if(para === r.consultor_id){ mostrarAviso('O cliente já está com este consultor.', 'info'); return; }
+  const res = await ppSeguro(() => sb.from('renovacao_carteira').update({ consultor_id: para }).eq('id', id));
+  if(!res || res.error){ mostrarAviso('Não foi possível transferir agora.', 'erro'); return; }
+  r.consultor_id = para;
+  mostrarAviso(`${r.razao_social || 'Cliente'} transferido para ${rnNomeConsultor(para)}.`, 'ok');
+  rnRender(); rnRenderFicha();
+}
 async function rnRedistribuir(){
   const para = document.getElementById('rnPassarPara').value;
   const noFiltro = new Set(rnFiltrar(rnEstado.lista, rnEstado.filtros, rnAgora()).map(r => r.id));
@@ -5004,19 +5024,52 @@ function rnTelefonesFicha(r){
   ((rnEstado.ficha && rnEstado.ficha.contatos) || []).forEach(c => add(c.telefone, c.nome || 'Contato do consultor', [c.cargo, c.principal ? 'principal' : '', c.decisor ? 'decisor' : ''].filter(Boolean).join(' · ')));
   return lista;
 }
-function rnTelBotaoHtml(tels, canal){
+// Mensagens prontas do WhatsApp (Renovação). Campos: {nome} contato, {vendedor} consultor logado, {sua empresa}, {empresa do cliente}, {data} fim da fidelidade.
+const RN_WA_EMPRESA = 'Apex Smart Solutions';
+const RN_WA_MSGS = [
+  ['Aviso antecipado', 'Olá, {nome}! Tudo bem? Aqui é {vendedor}, da {sua empresa}, agente autorizado Claro Empresas. 😊\n\nPassando para avisar que o período de fidelidade das linhas da {empresa do cliente} termina em {data}.\n\nDepois dessa data, as condições promocionais do plano podem deixar de valer e a fatura pode ficar mais cara.\n\nPosso te enviar uma proposta de renovação com valores atualizados? É rapidinho.'],
+  ['Fidelidade já vencida', 'Olá, {nome}! Aqui é {vendedor}, agente autorizado Claro Empresas.\n\nVerifiquei que a fidelidade das linhas da {empresa do cliente} já terminou. Com isso, o plano pode perder as condições promocionais e ter aumento nas próximas faturas.\n\nJá deixei separada uma proposta de renovação com valores mais competitivos. Prefere que eu envie por aqui ou fazemos uma ligação rápida?'],
+  ['Foco em economia', 'Oi, {nome}! Tenho uma boa notícia para a {empresa do cliente}. 📲\n\nComo a fidelidade das suas linhas Claro termina em {data}, esse é o momento ideal para renovar com condições melhores que as atuais.\n\nQuer que eu faça uma simulação sem compromisso? Te mando aqui mesmo.'],
+  ['Lembrete (follow-up)', 'Oi, {nome}! Retomando o assunto da renovação das linhas Claro da {empresa do cliente}.\n\nComo a fidelidade termina em {data}, quanto antes resolvermos, menor o risco de aumento na fatura.\n\nPosso te ligar hoje ou amanhã? Qual horário fica melhor?'],
+];
+function rnTitulo(t){
+  const minus = ['de', 'da', 'do', 'das', 'dos', 'e'], sigla = ['ltda', 'me', 'epp', 'eireli', 'mei', 'sa', 's/a', 'cia'];
+  return String(t || '').trim().toLowerCase().split(/\s+/).filter(Boolean).map((w, i) => sigla.includes(w) ? w.toUpperCase() : (i && minus.includes(w) ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
+}
+function rnWaData(r){
+  const t = Number(r && r.tempo_contrato_voz), falta = Number.isFinite(t) ? Math.max(0, RN_FUT_MESES_APTO - t) : 0;
+  if(!falta) return 'breve';
+  const [a, m] = hojeSP().split('-').map(Number);
+  return new Date(a, m - 1 + falta, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+}
+function rnWaTexto(i, r){
+  const nome = rnTitulo(String((r && r.nome_adm) || '').trim().split(/\s+/)[0]);
+  let txt = RN_WA_MSGS[i][1];
+  if(!nome) txt = txt.replace(/,\s*\{nome\}/g, '').replace(/\s*\{nome\}/g, '');
+  return txt.replace(/\{nome\}/g, nome).replace(/\{vendedor\}/g, rnTitulo((currentUser && currentUser.nome) || '')).replace(/\{sua empresa\}/g, RN_WA_EMPRESA)
+    .replace(/\{empresa do cliente\}/g, rnTitulo((r && r.razao_social) || 'sua empresa')).replace(/\{data\}/g, rnWaData(r));
+}
+function rnWaHref(d, i, r){ return 'https://wa.me/55' + d + (i >= 0 ? '?text=' + encodeURIComponent(rnWaTexto(i, r)) : ''); }
+function rnWaSugerida(r){ const a = String((r && r.apto) || '').toUpperCase(); return a === 'APTO' ? 1 : /PARA APTO/.test(a) ? 0 : -1; }
+function rnTelBotaoHtml(tels, canal, r){
   const wa = canal === 'WhatsApp';
-  const href = (t) => (wa ? 'https://wa.me/55' + escapeHtml(t.d) : 'tel:' + escapeHtml(t.d));
-  const alvo = wa ? ' target="_blank" rel="noopener"' : '';
-  if(tels.length === 1) return `<a class="kbBtn ${wa ? 'kbBtnP' : 'kbBtnQ'}" data-rn-canal="${canal}"${alvo} href="${href(tels[0])}">${wa ? 'WhatsApp' : 'Ligar'}</a>`;
-  return `<span class="rnTelWrap"><button type="button" class="kbBtn ${wa ? 'kbBtnP' : 'kbBtnQ'}" data-rn-tel-menu aria-haspopup="true" aria-expanded="false">${wa ? 'WhatsApp' : 'Ligar'} ▾</button>
-    <span class="rnTelMenu" hidden>${tels.map(t => `<a class="rnTelOp" data-rn-canal="${canal}"${alvo} href="${href(t)}"><b>${escapeHtml(rnFoneFmt(t.d))}</b><small>${escapeHtml([t.rotulo, t.tag].filter(Boolean).join(' · '))}</small></a>`).join('')}</span></span>`;
+  if(wa){
+    const sug = rnWaSugerida(r);
+    const ops = RN_WA_MSGS.map((m, i) => ({ i, t: m[0] })).concat([{ i: -1, t: 'Abrir sem mensagem' }]);
+    return `<span class="rnTelWrap"><button type="button" class="kbBtn kbBtnP" data-rn-tel-menu aria-haspopup="true" aria-expanded="false">WhatsApp ▾</button>
+    <span class="rnTelMenu" hidden>${tels.length > 1 ? `<span class="rnWaTels"><small class="rnWaT">Enviar para</small>${tels.map((t, k) => `<label class="rnCheck"><input type="radio" name="rnWaTel" data-rn-wa-tel value="${escapeHtml(t.d)}"${k === 0 ? ' checked' : ''}> <b>${escapeHtml(rnFoneFmt(t.d))}</b> <small>${escapeHtml([t.rotulo, t.tag].filter(Boolean).join(' · '))}</small></label>`).join('')}</span>` : ''}
+      <small class="rnWaT">Mensagem</small>${ops.map(o => `<a class="rnTelOp" data-rn-canal="WhatsApp" data-rn-wa="${o.i}" target="_blank" rel="noopener" href="${escapeHtml(rnWaHref(tels[0].d, o.i, r))}" title="${escapeHtml(o.i >= 0 ? rnWaTexto(o.i, r) : 'Abre o WhatsApp com a conversa vazia')}"><b>${escapeHtml(o.t)}${o.i === sug ? ' ★' : ''}</b><small>${o.i >= 0 ? escapeHtml(rnWaTexto(o.i, r).split('\n')[0].slice(0, 70)) : 'só abre a conversa'}</small></a>`).join('')}</span></span>`;
+  }
+  const href = (t) => 'tel:' + escapeHtml(t.d);
+  if(tels.length === 1) return `<a class="kbBtn kbBtnQ" data-rn-canal="${canal}" href="${href(tels[0])}">Ligar</a>`;
+  return `<span class="rnTelWrap"><button type="button" class="kbBtn kbBtnQ" data-rn-tel-menu aria-haspopup="true" aria-expanded="false">Ligar ▾</button>
+    <span class="rnTelMenu" hidden>${tels.map(t => `<a class="rnTelOp" data-rn-canal="${canal}" href="${href(t)}"><b>${escapeHtml(rnFoneFmt(t.d))}</b><small>${escapeHtml([t.rotulo, t.tag].filter(Boolean).join(' · '))}</small></a>`).join('')}</span></span>`;
 }
 function rnFichaAcoesHtml(r){
   const tels = rnTelefonesFicha(r);
   const cont = ((rnEstado.ficha && rnEstado.ficha.contatos) || []);
   const pc = cont.find(c => c.principal && c.email) || cont.find(c => c.email) || null;
-  return (tels.length ? rnTelBotaoHtml(tels, 'WhatsApp') + rnTelBotaoHtml(tels, 'Ligação') : '<span class="kbMeta">Sem telefone.</span>')
+  return (tels.length ? rnTelBotaoHtml(tels, 'WhatsApp', r) + rnTelBotaoHtml(tels, 'Ligação', r) : '<span class="kbMeta">Sem telefone.</span>')
     + (pc ? `<a class="kbBtn kbBtnQ" href="mailto:${escapeHtml(pc.email)}">E-mail</a>` : '')
     + (rnEncerrado(r.status) ? '<span class="kbMeta">Reabra a etapa para gerar proposta.</span>' : `<button type="button" class="kbBtn kbBtnQ" data-rn-gerar="${r.id}">Gerar proposta</button>`);
 }
@@ -5102,8 +5155,14 @@ function rnTelAlternar(btn){
   rnTelFechar(m); m.hidden = !m.hidden; btn.setAttribute('aria-expanded', m.hidden ? 'false' : 'true');
 }
 document.addEventListener('click', (e) => { if(!e.target.closest('.rnTelWrap') || e.target.closest('.rnTelOp')) rnTelFechar(null); });
+document.getElementById('rnFicha').addEventListener('change', (e) => {
+  const t = e.target.closest && e.target.closest('[data-rn-wa-tel]'); if(!t) return;
+  const r = (rnEstado.lista || []).find(x => x.id === rnEstado.fichaId) || {};
+  t.closest('.rnTelMenu').querySelectorAll('a[data-rn-wa]').forEach(a => { a.setAttribute('href', rnWaHref(t.value, Number(a.dataset.rnWa), r)); });
+});
 document.getElementById('rnFicha').addEventListener('click', (e) => {
   const g = (sel) => e.target.closest(sel);
+  if(g('[data-rn-transferir]')){ rnTransferirFicha(); return; }
   let x;
   if((x = g('[data-rn-tel-menu]'))){ rnTelAlternar(x); return; }
   if(g('[data-rn-nota-add]')) rnNotaAdicionar();
@@ -5169,6 +5228,7 @@ function rnRenderFicha(){
     <p class="kbMeta rnFichaOport">${escapeHtml([r.oportunidade, r.fatura != null ? 'fatura ' + fmtBRL(r.fatura) + '/mês' : '', r.fixa_viavel ? 'fixa viável' : '', r.movimentacao,
       r.consultor_anterior && r.consultor_anterior !== rnNomeConsultor(r.consultor_id).split(' ')[0] ? 'antes: ' + r.consultor_anterior : ''].filter(Boolean).join(' · '))}</p>
     <div class="rnFichaAcoes">${rnFichaAcoesHtml(r)}</div>
+    ${rnGestor() ? `<div class="rnTransf"><label class="rnFiltroF"><span class="rnFiltroT">Transferir para outro consultor</span><select id="rnTransfPara" class="rnSel" aria-label="Transferir para">${rnOpcoes((rnEstado.perfis || []).filter(p => p.id !== r.consultor_id).map(p => [p.id, p.nome]), '', 'Escolha o consultor…')}</select></label><button type="button" class="kbBtn kbBtnP kbBtnSm" data-rn-transferir>Transferir</button></div>` : ''}
     ${(r.etiquetas || []).length ? `<p class="kbMeta">${r.etiquetas.map(t => `<span class="rnTag">${escapeHtml(t)}</span>`).join(' ')}</p>` : ''}
     <p class="rnProxCard"><b>Próximo passo:</b> ${rnProximoPassoHtml(r, rnAgora())}</p>
     </div>
@@ -6695,7 +6755,17 @@ function kbColunaDoLead(l){
 function kbMs(v){ const t = v ? Date.parse(v) : NaN; return isNaN(t) ? null : t; }
 // Pedido 28/10: Em andamento, Sem resposta e Convertido ordenam pela CHEGADA do lead (o "há N dias" do cartão), do mais antigo
 // ao mais novo ou ao contrário. A chegada não muda ao classificar, então o cartão fica parado no lugar.
-const KB_COL_ORDEM = ['andamento', 'semresp', 'convertido'];
+// §177: Em andamento saiu desta lista — as colunas dos níveis ordenam pelo último contato.
+const KB_COL_ORDEM = ['semresp', 'convertido'];
+// §177 (02/12, Rafael): no Quadro, Em andamento vira 4 colunas de follow-up pelo tempo desde o último contato
+// (ligação, OBS/classificação ou pego — kbUltimaAcao). O lead continua "andamento" no resto do painel; só a tela divide.
+const KB_NIVEIS = ['and3', 'and2', 'and1', 'and0'];   // Urgente 30+ d · Nível 2 15–29 · Nível 1 7–14 · Em dia 0–6
+const KB_QUADRO_COLUNAS = ['livres', 'semlig', 'novos', ...KB_NIVEIS, 'semresp', 'convertido', 'perdido'];
+function kbNivelFollowup(l, agoraMs){
+  const d = kbDiasParado(l, agoraMs);
+  return d === null || d >= 30 ? 'and3' : d >= 15 ? 'and2' : d >= 7 ? 'and1' : 'and0';   // sem nenhuma data = urgente
+}
+function kbColBase(col){ return KB_NIVEIS.includes(col) ? 'andamento' : col; }
 function kbPorChegada(ordem){
   return (a, b) => { const d = ((kbMs(a.criado_em_lead) || 0) - (kbMs(b.criado_em_lead) || 0)) || String(a.lead_id).localeCompare(String(b.lead_id)); return ordem === 'novo' ? -d : d; };
 }
@@ -6704,8 +6774,8 @@ function kbLerOrdens(){
   try { const v = JSON.parse(window.localStorage.getItem('kbOrdens') || '{}'); return Object.assign(pad, v && typeof v === 'object' ? v : {}); } catch(_e) { return pad; }
 }
 function kbSalvarOrdens(){ try { window.localStorage.setItem('kbOrdens', JSON.stringify(kbEstado.ordens || {})); } catch(_e) {} }
-function kbMontar(leads, ordens){
-  const c = { livres: [], semlig: [], novos: [], andamento: [], semresp: [], convertido: [], perdido: [] };
+function kbMontar(leads, ordens, agoraMs){
+  const c = { livres: [], semlig: [], novos: [], andamento: [], semresp: [], convertido: [], perdido: [], and3: [], and2: [], and1: [], and0: [] };
   (leads || []).forEach(l => c[kbColunaDoLead(l)].push(l));
   const desc = (a, b) => (kbMs(b.classificado_em || b.criado_em_lead) || 0) - (kbMs(a.classificado_em || a.criado_em_lead) || 0);
   c.livres.sort((a, b) => (kbMs(b.criado_em_lead) || 0) - (kbMs(a.criado_em_lead) || 0));
@@ -6716,6 +6786,10 @@ function kbMontar(leads, ordens){
   c.convertido.sort(desc);
   c.perdido.sort(desc);
   if(ordens) KB_COL_ORDEM.forEach(col => c[col].sort(kbPorChegada(ordens[col])));
+  // §177: cada nível com quem está há mais tempo sem contato no topo (sem data primeiro)
+  const agora = agoraMs || Date.now();
+  c.andamento.forEach(l => c[kbNivelFollowup(l, agora)].push(l));
+  KB_NIVEIS.forEach(n => c[n].sort((a, b) => ((kbUltimaAcao(a) || 0) - (kbUltimaAcao(b) || 0)) || String(a.lead_id).localeCompare(String(b.lead_id))));
   return c;
 }
 function kbDivergencia(l){
@@ -6724,7 +6798,7 @@ function kbDivergencia(l){
   if(l.converteu && !l.venda_neo) return 'Marcado como venda, mas o NEO ainda não tem pedido neste CNPJ';
   return null;
 }
-function kbGrupoDaColuna(col){ return col === 'semresp' ? 'perdido' : ['andamento', 'convertido', 'perdido'].includes(col) ? col : null; }
+function kbGrupoDaColuna(col){ col = kbColBase(col); return col === 'semresp' ? 'perdido' : ['andamento', 'convertido', 'perdido'].includes(col) ? col : null; }
 function kbOpcoesDoGrupo(opcoes, grupo){
   return (opcoes || []).filter(o => !grupo || o.grupo === grupo).slice().sort((a, b) => a.ordem - b.ordem);
 }
@@ -6762,7 +6836,7 @@ function kbTempoDesde(iso, agoraMs){
 // Ajuste de design (26/10 noite): o que acontece ao soltar um cartão. Livres → Meus novos = pegar;
 // lead que já é meu → outra etapa (Em andamento/Convertido/Perdido) = classificar; o resto não aceita.
 function kbAcaoDoArraste(origem, destino){
-  if(!origem || !destino || origem === destino) return null;
+  if(!origem || !destino || kbColBase(origem) === kbColBase(destino)) return null;   // §177: trocar de nível não classifica
   if(origem === 'livres') return destino === 'novos' ? 'pegar' : null;
   return kbGrupoDaColuna(destino) ? 'classificar' : null;
 }
@@ -8259,7 +8333,8 @@ async function kbCarregar(){
   if(!kbEstado.aba){ kbTrocarAba(kbAbaPadrao(kbGestor())); if(kbEstado.aba !== 'equipe') kbCarregarAlertas(false); }
   else if(kbEstado.aba === 'hoje') await kbCarregarHoje();
 }
-const KB_TITULOS = { livres: 'Livres', semlig: 'Sem ligação', novos: 'Meus novos', andamento: 'Em andamento', semresp: 'Sem resposta', convertido: 'Convertido', perdido: 'Perdido' };
+const KB_TITULOS = { livres: 'Livres', semlig: 'Sem ligação', novos: 'Meus novos', andamento: 'Em andamento', semresp: 'Sem resposta', convertido: 'Convertido', perdido: 'Perdido',
+  and3: 'Urgente', and2: 'Nível 2', and1: 'Nível 1', and0: 'Em dia' };   // §177
 const KB_ICONE_TEL = '<svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>';
 const KB_ICONE_WHATS = '<svg viewBox="0 0 24 24"><path d="M3 21l1.7-5A8.5 8.5 0 1 1 8 19.3z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1.5-1.5-2-1-1 1a4 4 0 0 1-2.5-2.5l1-1-1-2z"/></svg>';
 // §126.2: cartão novo em três níveis — nome; cidade · linhas e STATUS (ponto); OBS, retorno, última ligação e chegada.
@@ -8354,10 +8429,11 @@ function kbListaHtml(col, todos, agoraMs){
 }
 // §126.2: cabeçalho das colunas (marcador de cor, nome, contagem, subtítulo, ações) e a faixa das recolhíveis.
 const KB_COL_SUB = { livres: 'Arraste para "Meus novos" ou clique em Pegar', semlig: 'Classificados, mas ninguém ligou ainda', novos: 'Pegos por você, ainda sem status',
-  andamento: 'Pela chegada do lead', semresp: 'Todos os meses · pela chegada do lead', convertido: 'Vendas do mês · pela chegada do lead', perdido: 'Perdidos do mês' };
+  andamento: 'Pela chegada do lead', semresp: 'Todos os meses · pela chegada do lead', convertido: 'Vendas do mês · pela chegada do lead', perdido: 'Perdidos do mês',
+  and3: 'Sem contato há 30+ dias', and2: 'Sem contato há 15 a 29 dias', and1: 'Sem contato há 7 a 14 dias', and0: 'Contato nos últimos 6 dias' };
 function kbGarantirColunas(board){
   if(board.querySelector('.kbColLista')) return;
-  board.innerHTML = KB_COLUNAS.map(col => {
+  board.innerHTML = KB_QUADRO_COLUNAS.map(col => {
     const acoes = (col === 'livres' ? `<button type="button" class="kbBtn kbBtnP kbBtnSm" data-kb-pegar-proximo>${KB_ICO.mao}Pegar próximo</button>` : '')
       + (KB_COL_ORDEM.includes(col) ? `<button type="button" class="kbOrdem" data-kb-ordem="${col}" title="Ordem pela chegada do lead"></button>` : '')
       + (KB_COL_RECOLHIVEIS.includes(col) ? `<button type="button" class="kbBtn kbBtnG kbBtnSm" data-kb-recolher="${col}" title="Recolher a coluna">Recolher</button>` : '');
@@ -8383,12 +8459,12 @@ function kbRender(){
   let leads = kbEstado.leads;
   if(kbEstado.soDivergencias) leads = leads.filter(l => kbDivergencia(l));
   kbEstado.ordens = kbEstado.ordens || kbLerOrdens();
-  const c = kbMontar(kbFiltrar(leads, kbEstado.filtros, agoraMs), kbEstado.ordens);
+  const c = kbMontar(kbFiltrar(leads, kbEstado.filtros, agoraMs), kbEstado.ordens, agoraMs);
   const board = document.getElementById('kbBoard');
   kbGarantirColunas(board);
   board.classList.toggle('kbCompacto', kbEstado.densidade === 'compacto');
   kbEstado.colHtml = kbEstado.colHtml || {};
-  KB_COLUNAS.forEach(col => {
+  KB_QUADRO_COLUNAS.forEach(col => {
     const el = board.querySelector(`.kbCol[data-kb-col="${col}"]`);
     el.style.display = col === 'livres' && !kbVeLivres() ? 'none' : '';
     el.querySelector('.kbConta').textContent = c[col].length;
