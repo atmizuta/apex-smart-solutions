@@ -11069,7 +11069,11 @@ function openProposal(client, opts){
     // quando a proposta vem de "Analisar Fatura", os grupos já chegam prontos — extraídos direto do
     // plano/valor de cada linha da fatura (ver gerarPropostaDaFatura()), sem precisar digitar nada;
     // o consultor ainda pode editar/remover na tela. Pra base/avulsa sem override, continua vazio.
-    situacaoAtualGrupos: opts.situacaoAtualGruposOverride || [],
+    // 02/12/2026: cliente da base já abre com 1 plano atual (linhas × valor médio do contrato) pra a
+    // Situação Atual sair em tabela igual à Nova Proposta; a base não traz GB, o consultor digita.
+    situacaoAtualGrupos: opts.situacaoAtualGruposOverride || (!opts.avulsa && client.linhas_voz > 0
+      ? [{ qtd: client.linhas_voz, gb: 0, valorUnit: Math.round((client.valor_contrato || 0) / client.linhas_voz * 100) / 100 }]
+      : []),
     // vendedorNome (23/09/2026, pedido do usuário): nome exibido como "Consultor" no PDF — começa
     // com o nome do usuário logado, mas pode ser editado (ex.: admin gerando proposta em nome de
     // outro vendedor).
@@ -12868,13 +12872,13 @@ function renderProposalBody(){
     ${!proposalState.modoManual ? `
     <div style="border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:10px">
       <div class="grpTitle" style="margin:0 0 8px">Detalhar plano atual por linha (opcional)</div>
-      <div style="font-size:11px;color:var(--muted);margin:0 0 10px">Preenchendo, a Situação Atual do documento vira uma tabela por plano (quantidade de linhas, GB e valor unitário/total), igual ao modelo da Nova Proposta. Sem preencher, o documento mostra só o resumo (linhas, total da fatura, valor médio).</div>
+      <div style="font-size:11px;color:var(--muted);margin:0 0 10px">A Situação Atual do documento sai em tabela por plano, igual à Nova Proposta, com o total de linhas e GB. Informe o GB de cada plano (a base não traz) e divida em mais planos se o cliente tiver franquias diferentes. Sem nenhum plano, o documento mostra só o resumo (linhas, total da fatura, valor médio).</div>
       ${(proposalState.situacaoAtualGrupos || []).map((g, idx) => `
       <div class="field" style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:8px">
         <div style="width:90px;margin:0"><label>Qtde. linhas</label>
           <input type="number" class="propSitAtualQtd" data-idx="${idx}" min="1" step="1" value="${g.qtd}"></div>
         <div style="width:80px;margin:0"><label>GB</label>
-          <input type="number" class="propSitAtualGb" data-idx="${idx}" min="0" step="1" value="${g.gb}"></div>
+          <input type="number" class="propSitAtualGb" data-idx="${idx}" min="0" step="1" value="${g.gb || ''}" placeholder="digite"></div>
         <div style="width:130px;margin:0"><label>Valor/linha (R$)</label>
           <input type="number" class="propSitAtualValor" data-idx="${idx}" min="0" step="0.01" value="${g.valorUnit}"></div>
         <button type="button" class="btnRemoveSitAtual" data-idx="${idx}" style="background:none;border:1px solid var(--red);color:var(--red);border-radius:6px;padding:8px 10px;cursor:pointer;height:38px">Remover</button>
@@ -14077,15 +14081,24 @@ function buildPropostaDocModel(){
   // quando o consultor detalha o plano atual por linha (situacaoAtualGrupos), vira uma tabela
   // itemizada (mesmo formato da Nova Proposta); sem grupos preenchidos, resumo simples de sempre.
   const situacaoGrupos = (proposalState.situacaoAtualGrupos || []).filter(g => g.qtd > 0);
+  // " (9 linhas · 225GB)" na linha TOTAL das tabelas (02/12/2026): grupos {qtd, gb}
+  const resumoLinhasGb = (grupos) => {
+    const l = grupos.reduce((s, g) => s + (g.qtd || 0), 0);
+    const gb = grupos.reduce((s, g) => s + (g.qtd || 0) * (g.gb || 0), 0);
+    return l ? ` (${l} ${l === 1 ? 'linha' : 'linhas'}${gb ? ' · ' + gb + 'GB' : ''})` : '';
+  };
   let situacaoAtual;
   if(situacaoGrupos.length){
     situacaoAtual = {
       tipo: 'tabela',
       itens: situacaoGrupos.map(g => ({
         item: 'Plano atual',
-        desc: `${g.qtd}× ${g.gb || 0}GB — ${fmtBRL(g.valorUnit || 0)}/linha`,
+        desc: g.gb
+          ? `${g.qtd}× ${g.gb}GB — ${fmtBRL(g.valorUnit || 0)}/linha`
+          : `${g.qtd} ${g.qtd === 1 ? 'linha' : 'linhas'} — ${fmtBRL(g.valorUnit || 0)}/linha`,
         subtotal: (g.valorUnit || 0) * g.qtd,
       })),
+      totalSufixo: resumoLinhasGb(situacaoGrupos),
       nota: 'Valor aproximado, pode conter variações devido a utilização ou encargos financeiros do período',
     };
   } else {
@@ -14217,6 +14230,7 @@ function buildPropostaDocModel(){
     novaProposta: {
       consolidado: !!proposalState.consolidarValores,
       itens: itensNovaProposta,
+      totalSufixo: resumoLinhasGb(itensMoveis.filter(it => it.subtotal !== null)),
       notaFibra,
       total: totalNovaProposta,
       valorMonitor,
@@ -14294,7 +14308,7 @@ async function montarDocxProposta(modelo){
   // tabelaItens: mesmo desenho (cabeçalho vermelho ITEM/DESCRIÇÃO/SUBTOTAL, linhas alternadas, linha
   // de TOTAL destacada) usado tanto pela Situação Atual (quando detalhada por plano) quanto pela Nova
   // Proposta — extraído aqui pra não duplicar o desenho.
-  function tabelaItens(itens){
+  function tabelaItens(itens, totalSufixo){
     const total = itens.reduce((s, it) => s + (it.subtotal || 0), 0);
     const header = new TableRow({ children: [
       celula('ITEM', { bg: corVermelho, color: corBranco, bold: true, width: 30 }),
@@ -14307,7 +14321,7 @@ async function montarDocxProposta(modelo){
       celula(it.subtotal !== null && it.subtotal !== undefined ? fmtBRL(it.subtotal) : '-', { bg: i % 2 === 0 ? corBranco : corCinzaBg, width: 25, align: AlignmentType.RIGHT }),
     ]}));
     const linhaTotal = new TableRow({ children: [
-      celula('TOTAL', { bg: corCinzaBg, bold: true, width: 75, span: 2 }),
+      celula('TOTAL' + (totalSufixo || ''), { bg: corCinzaBg, bold: true, width: 75, span: 2 }),
       celula(fmtBRL(total), { bg: corCinzaBg, bold: true, width: 25, align: AlignmentType.RIGHT }),
     ]});
     return new Table({ width: { size: 100, type: WidthType.PCT }, rows: [header, ...linhas, linhaTotal] });
@@ -14378,7 +14392,7 @@ async function montarDocxProposta(modelo){
   // ===== situação atual =====
   children.push(new Paragraph({ spacing: { before: 100, after: 100 }, children: [new TextRun({ text: 'SITUAÇÃO ATUAL', bold: true, color: corVermelho, size: 22 })] }));
   if(modelo.situacaoAtual.tipo === 'tabela'){
-    children.push(tabelaItens(modelo.situacaoAtual.itens));
+    children.push(tabelaItens(modelo.situacaoAtual.itens, modelo.situacaoAtual.totalSufixo));
   } else {
     modelo.situacaoAtual.linhas.forEach(([label, value]) => {
       children.push(new Paragraph({ children: [
@@ -14391,7 +14405,7 @@ async function montarDocxProposta(modelo){
 
   // ===== nova proposta =====
   children.push(new Paragraph({ spacing: { before: 100, after: 100 }, children: [new TextRun({ text: 'NOVA PROPOSTA', bold: true, color: corVermelho, size: 22 })] }));
-  if(modelo.novaProposta.itens.length || !modelo.novaProposta.unicos) children.push(tabelaItens(modelo.novaProposta.itens));
+  if(modelo.novaProposta.itens.length || !modelo.novaProposta.unicos) children.push(tabelaItens(modelo.novaProposta.itens, modelo.novaProposta.totalSufixo));
   if(modelo.novaProposta.unicos){
     children.push(new Paragraph({ spacing: { before: 200, after: 100 }, children: [new TextRun({ text: 'VALORES ÚNICOS / APARELHOS', bold: true, color: corVermelho, size: 22 })] }));
     children.push(tabelaItens(modelo.novaProposta.unicos.itens));
@@ -14868,7 +14882,7 @@ function montarPdfProposta(modelo){
 
   // desenharTabelaItens: mesmo desenho de tabela usado tanto pela Situação Atual (quando detalhada
   // por plano) quanto pela Nova Proposta.
-  function desenharTabelaItens(items, startY){
+  function desenharTabelaItens(items, startY, totalSufixo){
     let ty2 = startY;
     const colX = [14, 80, 150];
     const colW = [66, 70, 46];
@@ -14903,7 +14917,7 @@ function montarPdfProposta(modelo){
     doc.setFont(undefined, 'bold');
     doc.setFontSize(9.5);
     doc.setTextColor(...black);
-    doc.text('TOTAL', colX[0] + 3, ty2 + 6);
+    doc.text('TOTAL' + (totalSufixo || ''), colX[0] + 3, ty2 + 6);
     doc.text(fmtBRL(totalRow), subtotalRightEdge, ty2 + 6, { align: 'right' });
     doc.setFont(undefined, 'normal');
     ty2 += 9;
@@ -14922,7 +14936,7 @@ function montarPdfProposta(modelo){
 
   let dispY;
   if(modelo.situacaoAtual.tipo === 'tabela'){
-    dispY = desenharTabelaItens(modelo.situacaoAtual.itens, 83) + 5;
+    dispY = desenharTabelaItens(modelo.situacaoAtual.itens, 83, modelo.situacaoAtual.totalSufixo) + 5;
   } else {
     const sitLines = modelo.situacaoAtual.linhas;
     const sitY = 83;
@@ -14954,7 +14968,7 @@ function montarPdfProposta(modelo){
   doc.setFontSize(10.5);
   doc.text('NOVA PROPOSTA', 14, ty);
   ty += 4;
-  if(modelo.novaProposta.itens.length || !modelo.novaProposta.unicos) ty = desenharTabelaItens(modelo.novaProposta.itens, ty);
+  if(modelo.novaProposta.itens.length || !modelo.novaProposta.unicos) ty = desenharTabelaItens(modelo.novaProposta.itens, ty, modelo.novaProposta.totalSufixo);
   if(modelo.novaProposta.unicos){
     ty += 8;
     if(ty + 30 > 265){ doc.addPage(); ty = 20; }
@@ -15206,7 +15220,7 @@ function montarPdfPropostaCliente(modelo){
   doc.text('SUA SITUAÇÃO ATUAL', 14, y);
   y += 4;
   if(modelo.situacaoAtual.tipo === 'tabela'){
-    y = desenharTabelaItens(modelo.situacaoAtual.itens, y, 'TOTAL ATUAL') + 5;
+    y = desenharTabelaItens(modelo.situacaoAtual.itens, y, 'TOTAL ATUAL' + (modelo.situacaoAtual.totalSufixo || '')) + 5;
   } else {
     const sitLines = modelo.situacaoAtual.linhas;
     const sitBoxH = sitLines.length * 7 + 4;
@@ -15232,7 +15246,7 @@ function montarPdfPropostaCliente(modelo){
   doc.setFontSize(10.5);
   doc.text('NOSSA PROPOSTA', 14, y);
   y += 4;
-  if(modelo.novaProposta.itens.length || !modelo.novaProposta.unicos) y = desenharTabelaItens(modelo.novaProposta.itens, y, 'TOTAL PROPOSTO');
+  if(modelo.novaProposta.itens.length || !modelo.novaProposta.unicos) y = desenharTabelaItens(modelo.novaProposta.itens, y, 'TOTAL PROPOSTO' + (modelo.novaProposta.totalSufixo || ''));
   if(modelo.novaProposta.unicos){
     y += 8;
     if(y + 30 > 265){ doc.addPage(); y = 20; }

@@ -37,7 +37,17 @@ try{
 
   // --- 1) estado nasce vazio/com default ---
   openProposal(clienteBase, {});
-  assert(Array.isArray(proposalState.situacaoAtualGrupos) && proposalState.situacaoAtualGrupos.length === 0, 'situacaoAtualGrupos nasce vazio');
+  // 02/12/2026: cliente da base nasce com 1 plano atual (linhas x valor medio do contrato), GB a digitar
+  assert(JSON.stringify(proposalState.situacaoAtualGrupos) === JSON.stringify([{qtd:5, gb:0, valorUnit:180}]), 'base: situacaoAtualGrupos nasce com 5 linhas x R$180, gb 0 (' + JSON.stringify(proposalState.situacaoAtualGrupos) + ')');
+  let modeloPre = buildPropostaDocModel();
+  assert(modeloPre.situacaoAtual.tipo === 'tabela', 'base: situacao atual ja sai em tabela');
+  assert(modeloPre.situacaoAtual.itens[0].desc === '5 linhas — ' + fmtBRL(180) + '/linha', 'sem GB a descricao nao mostra 0GB (' + modeloPre.situacaoAtual.itens[0].desc + ')');
+  assert(modeloPre.situacaoAtual.totalSufixo === ' (5 linhas)', 'sem GB o TOTAL mostra so as linhas (' + modeloPre.situacaoAtual.totalSufixo + ')');
+  proposalState.situacaoAtualGrupos[0].gb = 25;
+  modeloPre = buildPropostaDocModel();
+  assert(modeloPre.situacaoAtual.totalSufixo === ' (5 linhas · 125GB)', 'com GB o TOTAL mostra linhas e GB somados (' + modeloPre.situacaoAtual.totalSufixo + ')');
+  assert(modeloPre.novaProposta.totalSufixo.startsWith(' (5 linhas · ') && modeloPre.novaProposta.totalSufixo.endsWith('GB)'), 'nova proposta tambem traz linhas e GB no TOTAL (' + modeloPre.novaProposta.totalSufixo + ')');
+  proposalState.situacaoAtualGrupos = [];
   assert(proposalState.vendedorNome === 'Consultor Teste', 'vendedorNome nasce com o nome do usuario logado (' + proposalState.vendedorNome + ')');
 
   // --- 2) input de vendedor existe e comeca preenchido; editar atualiza o estado ---
@@ -70,6 +80,7 @@ try{
 
   // --- 5) sem grupos preenchidos, o modelo mostra o resumo simples de antes (fallback) ---
   openProposal(clienteBase, {});
+  proposalState.situacaoAtualGrupos = [];
   let modelo = buildPropostaDocModel();
   assert(modelo.situacaoAtual.tipo === 'resumo', 'sem grupos: situacaoAtual.tipo é resumo (fallback)');
   const rotulosResumo = modelo.situacaoAtual.linhas.map(l => l[0]);
