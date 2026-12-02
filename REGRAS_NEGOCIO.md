@@ -5474,6 +5474,17 @@ Ajustes do Rafael sobre o §167.1:
 - **Regra principal do prompt:** "SEU TRABALHO É FACILITAR A VIDA DO CONSULTOR. ENTÃO NÃO DEPENDA DO CONSULTOR PARA NADA: O ÚNICO TRABALHO DO CONSULTOR DEVE SER SUBIR O PEDIDO." O agente compara a fatura atual com a tabela, responde objeções e manda o resumo por escrito sem empurrar para o consultor. Só fala dos consultores no fim (ficha completa ou `pedir_humano`).
 - **Sempre oferece:** fibra em todo atendimento de linha móvel e mais linhas novas (sócios, equipe, chip reserva), uma vez cada, sem insistir.
 
+### §167.4 Agente conhece os outros produtos do book, mas só fala se o cliente perguntar (02/12/2026, pedido do Rafael)
+- Fonte: book Canais e Sinergia PME de outubro/2026. Entrou no `prompt.ts` só o que se fala ao cliente (produto, valor,
+  benefício, fidelidade/adesão da TV): TV por assinatura (Compacto HD R$ 84,90; Corp HD ou Corp 4K R$ 144,90, conforme o
+  endereço; ponto adicional R$ 29,90 e 4K R$ 39,90), telefone fixo (Claro fixo Brasil e Mundo, 1 a 8 linhas), fibra 400 Mega,
+  5 e 10 Giga, Wi-Fi Mesh e Pontoultra, IP fixo, McAfee avulso, Microsoft 365, Site Pronto, maquininha Bin, Gestor online,
+  Claro clube e Claro flex (não vendido pela Apex). Nada interno (comissão, sistemas, regionais, política de canal).
+- Regra: o agente NÃO oferece esses produtos; a oferta continua móvel + fibra + mais linhas. Se o cliente quiser contratar,
+  vai em `outro` na ficha (produto e valor). Tabela móvel, escada e combos da §167.1–§167.3 não mudaram.
+- Roteiros (`cenarios.ts`): roteiro "TV preço"; valores do book aceitos só exatos (`VALORES_BOOK`, fora das somas); quebra se
+  o agente citar produto do book sem o cliente ter perguntado.
+
 ## §168 Gerar Proposta: Claro Monitor opcional — todas, nenhuma ou só as linhas escolhidas (26/11/2026, pedido do Rafael)
 
 Pedido do Rafael: na hora de gerar a proposta, poder incluir ou não o Claro Monitor e escolher se ele vale para todas as linhas ou só para as que o consultor escolher. Ajusta o §145, onde o Monitor estava sempre embutido no preço.

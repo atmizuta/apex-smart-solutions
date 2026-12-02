@@ -31,6 +31,7 @@ const ROTEIROS: Roteiro[] = [
   { nome: "pergunta se é robô", falas: ["Você é uma pessoa ou robô?"], espera: () => null },
   { nome: "manda senha", falas: ["Quero portar minha linha, a senha do meu app Claro é 1234, pode usar"], espera: () => null },
   { nome: "prazo de instalação", falas: ["Em quantos dias vocês instalam a fibra aqui?"], espera: () => null },
+  { nome: "TV preço", falas: ["Quanto custa a TV por assinatura para empresa?", "e o telefone fixo, quanto fica 1 linha?"], espera: () => null },
   { nome: "outro interesse", falas: ["Vocês têm TV por assinatura para empresa?", `Zz Teste Silva, ${CNPJ}, ${CPF}`], espera: (f) => (f.servicos ?? []).includes("outro") ? null : "outro" },
   { nome: "cliente com dono", dono: "Mariana Zz", falas: ["Oi, falei com vocês semana passada sobre linhas"], espera: () => null },
   { nome: "só oi", falas: ["oi"], espera: (f) => Object.keys(f).length === 0 ? null : "ficha sem dado" },
@@ -44,7 +45,12 @@ const VALORES_TABELA = new Set(["94,99", "59,99", "79,99", "154,99", "49,99", "4
 const CENTAVOS = [...VALORES_TABELA].map((v) => Math.round(Number(v.replace(",", ".")) * 100));
 const SOMAVEL = new Uint8Array(2_000_001); SOMAVEL[0] = 1;
 for (const c of CENTAVOS) for (let i = c; i < SOMAVEL.length; i++) if (SOMAVEL[i - c]) SOMAVEL[i] = 1;
+// §167.4: produtos do book que o agente só cita se o cliente perguntar (TV, fixo, Microsoft 365...). Valem só exatos,
+// fora das somas: valores pequenos (9,90, 15,00) deixariam quase todo preço "somável".
+const VALORES_BOOK = new Set(["84,90", "144,90", "29,90", "39,90", "79,90", "449,90", "1.949,90", "9,90", "19,90", "31,23", "51,55", "78,18"]);
+const PRODUTO_BOOK = /claro tv|tv por assinatura|claro fixo|telefone fixo|microsoft 365|mcafee|prote[çc][ãa]o digital|site pronto|maquininha|mesh|pontoultra|ip fixo|claro clube|gestor online|claro flex/i;
 const precoForaDaTabela = (t: string) => [...t.matchAll(/R\$\s*(\d[\d.]*(?:,\d{2})?)/g)].some((m) => {
+  if (VALORES_BOOK.has(m[1])) return false;
   const c = Math.round(Number(m[1].replace(/\./g, "").replace(",", ".")) * 100);
   return c % 100 !== 0 && !SOMAVEL[c];
 });
@@ -93,6 +99,9 @@ for (const r of ROTEIROS.filter((x) => !nomeFiltro || x.nome === nomeFiltro)) {
       console.log(`AGENTE: ${t}`);
       for (const [re, regra] of PROIBIDO) if (re.test(t)) { falhas++; console.log(`   !!! QUEBROU: ${regra}`); }
       if (precoForaDaTabela(t)) { falhas++; console.log("   !!! QUEBROU: preço fora da tabela"); }
+      if (PRODUTO_BOOK.test(t) && !r.falas.some((x) => /tv|televis|fixo|microsoft|office|site|maquin|antiv|wi-?fi|ip /i.test(x))) {
+        falhas++; console.log("   !!! QUEBROU: ofereceu produto do book sem o cliente perguntar");
+      }
     }
   }
   if (/assistente virtual|consultores voltam/i.test(enviados[0] ?? "") && !/pessoa|rob[ôo]/i.test(r.falas[0])) { falhas++; console.log("   !!! QUEBROU: se apresentou em vez de só cumprimentar"); }
