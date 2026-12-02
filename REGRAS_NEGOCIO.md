@@ -5445,6 +5445,46 @@ pela consulta de sócios em lote, branch feat/socios-lote).
 
 **Estado em 26/11.** Painel publicado (25/11); banco aplicado e conferido (check OK 1–12; o 13 só roda à noite), função `whatsapp-webhook` v1 e cron no ar (tick 200 "ok" a cada minuto), `modo = desligado`. Falta: app da Apex na Meta + coexistência + secrets (Rafael), webhook na Meta, roteiros com o Claude real, ensaio no celular do Rafael, ligar (+ expediente 14:00–21:12).
 
+### §167.1 Agente vira consultor de vendas e passa a falar preço (01/12/2026, pedido do Rafael)
+
+Pedido do Rafael: o agente deve agir como consultor de vendas (apresentar a Apex, argumentar, tratar "está caro" e pedido de desconto, oferecer combo com fibra, frases que nunca usa). Fim da "Fase 1 sem preço".
+
+- **Só muda o prompt** (`whatsapp-webhook/prompt.ts`); ficha, ferramentas e banco seguem iguais. O agente ainda se apresenta como assistente virtual.
+- **Tabela no prompt:** cópia da Gerar Proposta (`OFFERS_MOBILE_BOOK` + Claro Monitor de R$ 5 do §145, `CLARO_FIBRA` com preço "Combinado", `CONVERGENCIA_OFERTAS` 800 Mega + 12GB/40GB). Ficam de fora: regional 15GB e 60GB de portabilidade (dependem do DDD), Pág. 60 (input manual) e planos exclusivos de portabilidade (o agente só diz que existem). Fibra sem móvel: o consultor passa o valor. **Mudou o book: atualizar o `_template.html`, o `prompt.ts` e `VALORES_TABELA` no `cenarios.ts`.**
+- **Ancoragem:** abre no 100GB (ou 80GB para quem usa pouco) e desce 100 → 80 → 30 → 20. Com a Black Friday, 80GB (R$ 59,99) custa o mesmo que o 40GB e menos que o 70GB, e 20GB (R$ 39,99) custa menos que o 12GB, por isso 70, 40 e 12 saem da escada (o agente só fala deles se o cliente pedir).
+- **Continua proibido:** desconto, brinde, condição fora da tabela, prazo, cobertura/disponibilidade, pressão falsa. Pedido de desconto fica na conversa para o consultor avaliar (a ficha não tem campo de observação).
+- **Roteiros (`cenarios.ts`):** "falou preço" virou "preço fora da tabela" (todo `R$` citado tem de estar em `VALORES_TABELA`), mais "deu desconto" e "pressão falsa"; roteiros novos "está caro", "pede desconto" e "tem loja". Rodar com o Claude real antes de ligar o agente.
+- **Publicar:** só a função `whatsapp-webhook` (com ok do Rafael); painel não muda.
+
+### §167.2 Ordem da oferta, DDD regional, Monitor e plano escolhido (01/12/2026, pedido do Rafael)
+
+Ajustes do Rafael sobre o §167.1:
+
+- **Ordem:** enquanto houver Black Friday na tabela, a primeira oferta é a Black Friday (destaque: 80GB por R$ 59,99); depois a escada 100GB → 80GB → 30GB → 20GB.
+- **DDD regional:** `estadoTexto` passa ao agente o DDD do WhatsApp (`chaveTelefone`) e se ele é de 12 a 19. Nesse caso o agente conta logo que há oferta específica para o DDD: 60GB de portabilidade por R$ 59,99 e combo 1 Giga + 15GB por R$ 199,89 (Monitor incluso). Compara com honestidade (se outro plano dá mais pelo mesmo valor, diz) e o consultor confirma pelo endereço da empresa. O 15GB regional só se o cliente pedir.
+- **Claro Monitor:** incluso em todas as linhas de todo pedido; o resumo final da ficha sempre lembra.
+- **Plano escolhido:** campo novo `plano` na ficha (`ficha.ts`, texto de 3 a 300 caracteres, ferramenta `salvar_ficha`), com quantidade e valor. Aparece na ficha do WhatsApp no painel ("Plano escolhido", `kbWaFichaHtml`). Não entra em `faltando()`: a ficha fica pronta mesmo sem plano.
+- **Combo:** o texto deixa de dizer "mais barato que contratar separado" (o preço é a soma exata fibra + plano); a vantagem é o Mega Bônus de 50GB.
+- **Roteiros:** "DDD regional" (telefone 19) e "fecha plano" (confere `ficha.plano`); `199,89` entra em `VALORES_TABELA`.
+- **Publicar:** a função `whatsapp-webhook` e o painel (linha "Plano escolhido"), cada um com ok do Rafael.
+
+### §167.3 Agente não depende do consultor; sempre oferece fibra e mais linhas (01–02/12/2026, pedido do Rafael)
+
+- **Sem apresentação:** a primeira resposta só cumprimenta e responde; não diz que é assistente virtual nem que os consultores voltam depois (se perguntarem se é robô, diz que é assistente virtual). Publicado na função v9 (01/12 20:55).
+- **Regra principal do prompt:** "SEU TRABALHO É FACILITAR A VIDA DO CONSULTOR. ENTÃO NÃO DEPENDA DO CONSULTOR PARA NADA: O ÚNICO TRABALHO DO CONSULTOR DEVE SER SUBIR O PEDIDO." O agente compara a fatura atual com a tabela, responde objeções e manda o resumo por escrito sem empurrar para o consultor. Só fala dos consultores no fim (ficha completa ou `pedir_humano`).
+- **Sempre oferece:** fibra em todo atendimento de linha móvel e mais linhas novas (sócios, equipe, chip reserva), uma vez cada, sem insistir.
+
+### §167.4 Agente conhece os outros produtos do book, mas só fala se o cliente perguntar (02/12/2026, pedido do Rafael)
+- Fonte: book Canais e Sinergia PME de outubro/2026. Entrou no `prompt.ts` só o que se fala ao cliente (produto, valor,
+  benefício, fidelidade/adesão da TV): TV por assinatura (Compacto HD R$ 84,90; Corp HD ou Corp 4K R$ 144,90, conforme o
+  endereço; ponto adicional R$ 29,90 e 4K R$ 39,90), telefone fixo (Claro fixo Brasil e Mundo, 1 a 8 linhas), fibra 400 Mega,
+  5 e 10 Giga, Wi-Fi Mesh e Pontoultra, IP fixo, McAfee avulso, Microsoft 365, Site Pronto, maquininha Bin, Gestor online,
+  Claro clube e Claro flex (não vendido pela Apex). Nada interno (comissão, sistemas, regionais, política de canal).
+- Regra: o agente NÃO oferece esses produtos; a oferta continua móvel + fibra + mais linhas. Se o cliente quiser contratar,
+  vai em `outro` na ficha (produto e valor). Tabela móvel, escada e combos da §167.1–§167.3 não mudaram.
+- Roteiros (`cenarios.ts`): roteiro "TV preço"; valores do book aceitos só exatos (`VALORES_BOOK`, fora das somas); quebra se
+  o agente citar produto do book sem o cliente ter perguntado.
+
 ## §168 Gerar Proposta: Claro Monitor opcional — todas, nenhuma ou só as linhas escolhidas (26/11/2026, pedido do Rafael)
 
 Pedido do Rafael: na hora de gerar a proposta, poder incluir ou não o Claro Monitor e escolher se ele vale para todas as linhas ou só para as que o consultor escolher. Ajusta o §145, onde o Monitor estava sempre embutido no preço.

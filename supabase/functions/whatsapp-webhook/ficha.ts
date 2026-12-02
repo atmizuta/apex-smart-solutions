@@ -13,6 +13,7 @@ export type Ficha = {
   moveis?: { total: number; partes: ParteMovel[] };
   velocidade?: "600" | "800" | "1000" | "mais";
   cep?: string; numero_endereco?: string; outro?: string;
+  plano?: string;   // §167.2: plano/combo escolhido, com quantidade e valor; o consultor confirma
   sem_comprovante?: boolean;
   documentos?: Documento[];
 };
@@ -106,6 +107,7 @@ export function aplicar(atual: Ficha, campos: unknown): { ficha: Ficha; erros: s
       case "cep": { const d = soDigitos(v); if (d.length === 8) f.cep = d; else erros.push("cep: precisa de 8 números"); break; }
       case "numero_endereco": { const s = texto(v, 1, 10); if (s) f.numero_endereco = s; else erros.push("numero_endereco: de 1 a 10 caracteres"); break; }
       case "outro": { const s = texto(v, 3, 500); if (s) f.outro = s; else erros.push("outro: descreva em 3 a 500 caracteres"); break; }
+      case "plano": { const s = texto(v, 3, 300); if (s) f.plano = s; else erros.push("plano: descreva em 3 a 300 caracteres"); break; }
       case "sem_comprovante": { if (typeof v === "boolean") f.sem_comprovante = v; else erros.push("sem_comprovante: true ou false"); break; }
       default: erros.push(`campo desconhecido: ${k}`);
     }

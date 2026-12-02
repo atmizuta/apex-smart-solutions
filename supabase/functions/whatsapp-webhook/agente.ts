@@ -62,6 +62,7 @@ const CAMPOS_FICHA = {
     velocidade: { type: "string", enum: ["600", "800", "1000", "mais"] },
     cep: { type: "string" }, numero_endereco: { type: "string" },
     outro: { type: "string", description: "Descrição do outro interesse" },
+    plano: { type: "string", description: "Plano ou combo que o cliente escolheu, com quantidade e valor" },
     sem_comprovante: { type: "boolean", description: "true quando o cliente da migração não tem fatura nem comprovante de recarga" },
   },
 };
@@ -133,11 +134,13 @@ export function estadoTexto(ctx: Contexto, ficha: Ficha): string {
   const l = ctx.lead;
   const dono = l?.dono_nome ? String(l.dono_nome).trim().split(/\s+/)[0] : null;
   const f = faltando(ficha);
+  const ddd = chaveTelefone(ctx.conversa.telefone)?.slice(0, 2) ?? null;
   return [
     `Estado da conversa (sistema). Agora: ${ctx.agora_texto}.`,
+    ddd ? `DDD do WhatsApp do cliente: ${ddd}${Number(ddd) >= 12 && Number(ddd) <= 19 ? " (tem oferta regional, DDD 12 a 19)" : " (sem oferta regional)"}.` : "DDD do cliente: desconhecido.",
     `Próximo atendimento dos consultores: ${ctx.proximo_expediente}.`,
     l ? `O cliente já está no nosso cadastro${dono ? `; consultor responsável: ${dono}` : "; ainda sem consultor responsável"}.` : "Cliente novo.",
-    ctx.conversa.respostas_noite === 0 ? "Esta é a primeira resposta da noite: apresente-se." : "Você já se apresentou nesta noite.",
+    ctx.conversa.respostas_noite === 0 ? "Esta é a primeira resposta da noite: cumprimente e responda direto, sem se apresentar." : "Você já cumprimentou o cliente nesta noite.",
     `Ficha até agora: ${JSON.stringify(ficha)}.`,
     `Falta: ${f.length ? f.join("; ") : "nada"}.`,
     `Situação da ficha: ${ctx.conversa.estado}.`,
