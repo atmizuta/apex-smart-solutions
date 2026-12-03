@@ -20222,12 +20222,45 @@ function ntGraficoHtml(calc){
     if(i.pontos > 0) svg += `<path data-nt-arco="${i.k}" d="${ntArco(cx, cy, a0, a0 + (a1 - a0) * i.pontos / 10, R, r)}" style="fill:var(${i.cor})"/>`;
     const am = (a0 + a1) / 2, x = cx + (R + 16) * Math.sin(am), y = cy - (R + 16) * Math.cos(am), dx = x - cx, an = dx > 6 ? 'start' : dx < -6 ? 'end' : 'middle';
     svg += `<text x="${Math.round(x)}" y="${Math.round(y) - 3}" text-anchor="${an}" font-size="13" style="fill:var(--muted)">${i.nome}</text>`
-      + `<text x="${Math.round(x)}" y="${Math.round(y) + 14}" text-anchor="${an}" font-size="15" font-weight="600" style="fill:var(${i.cor})">${i.pontos}<tspan font-size="12" font-weight="400" style="fill:var(--muted)"> / 10</tspan></text>`;
+      + `<text x="${Math.round(x)}" y="${Math.round(y) + 14}" text-anchor="${an}" font-size="15" font-weight="600" style="fill:var(${i.cor})">${String(i.pontos).replace('.', ',')}<tspan font-size="12" font-weight="400" style="fill:var(--muted)"> / 10</tspan></text>`;
     ang += vao;
   });
   svg += `<text x="${cx}" y="${cy - 2}" text-anchor="middle" font-size="36" font-weight="600" style="fill:var(--text)" data-nt-nota>${String(calc.nota).replace('.', ',')}</text>`
     + `<text x="${cx}" y="${cy + 22}" text-anchor="middle" font-size="12" style="fill:var(--muted)">nota de 10</text>`;
   return `<svg class="ntGraf" viewBox="0 0 480 330" role="img" aria-label="Pontuação do mês: nota ${String(calc.nota).replace('.', ',')} de 10"><title>Pontuação do mês</title>${svg}</svg>`;
+}
+// Visão geral de um grupo de vendedores (operação): valores somados da operação; pontos de cada indicador e nota = média dos vendedores.
+function ntAgregar(linhas){
+  const cs = linhas.map(ntCalcular), soma = (f) => linhas.reduce((a, l) => a + (Number(f(l)) || 0), 0);
+  const contratos = soma(l => l.contratos), bio = soma(l => l.bio), port = soma(l => l.port), novo = soma(l => l.novo);
+  const valores = { bio: contratos > 0 ? ntRound1(bio / contratos * 100) : 0, venda: soma(l => l.venda_bruta), bl: soma(l => l.bl), port: (port + novo) > 0 ? ntRound1(port / (port + novo) * 100) : 0 };
+  const itens = NT_INDICADORES.map((i, ix) => Object.assign({}, i, { valor: valores[i.k], pontos: ntRound1(cs.reduce((a, c) => a + c.itens[ix].pontos, 0) / cs.length) }));
+  return { itens, nota: ntRound1(cs.reduce((a, c) => a + c.nota, 0) / cs.length), n: cs.length, media: true };
+}
+function ntNomeOp(o){ return o === 'campinas' ? 'Campinas' : o === 'apex' ? 'Apex' : String(o || ''); }
+function ntOpcoesSel(linhas){
+  const ops = [...new Set(linhas.map(l => l.operacao).filter(Boolean))].sort();
+  let h = '';
+  if(ops.length > 1) h += `<option value="op:todas">Geral · ${ops.map(ntNomeOp).join(' + ')}</option>`;
+  ops.forEach(o => { h += `<option value="op:${o}">${ops.length > 1 ? 'Operação ' : 'Geral · Operação '}${ntNomeOp(o)}</option>`; });
+  ops.forEach(o => {
+    h += `<optgroup label="Vendedores · ${ntNomeOp(o)}">${linhas.filter(l => l.operacao === o).map(l => `<option value="${l.neo_usuario_id}">${escapeHtml(l.nome)}</option>`).join('')}</optgroup>`;
+  });
+  return h;
+}
+function ntSelecao(linhas){
+  const v = String(ntEstado.sel || '');
+  if(v.startsWith('op:')){
+    const op = v.slice(3);
+    const grupo = op === 'todas' ? linhas : linhas.filter(l => l.operacao === op);
+    if(grupo.length) return { grupo, rotulo: op === 'todas' ? 'Geral' : 'Operação ' + ntNomeOp(op) };
+  } else {
+    const l = linhas.find(x => String(x.neo_usuario_id) === v);
+    if(l) return { um: l };
+  }
+  const ops = [...new Set(linhas.map(l => l.operacao).filter(Boolean))];
+  ntEstado.sel = ops.length > 1 ? 'op:todas' : (ops.length === 1 ? 'op:' + ops[0] : String(linhas[0].neo_usuario_id));
+  return ntSelecao(linhas);
 }
 function ntRender(){
   const card = document.getElementById('notaCard');
@@ -20237,16 +20270,22 @@ function ntRender(){
   card.style.display = 'block';
   const selC = document.getElementById('notaConsultor'), selM = document.getElementById('notaMes');
   selM.innerHTML = ntMesesOpcoes().map(m => `<option value="${m}"${m === ntEstado.mes ? ' selected' : ''}>${escapeHtml(ntMesRotulo(m))}</option>`).join('');
-  selC.hidden = !gestor || linhas.length < 2;
-  if(gestor){
-    if(!linhas.some(l => l.neo_usuario_id === ntEstado.sel)) ntEstado.sel = linhas[0].neo_usuario_id;
-    selC.innerHTML = linhas.map(l => `<option value="${l.neo_usuario_id}"${l.neo_usuario_id === ntEstado.sel ? ' selected' : ''}>${escapeHtml(l.nome)}</option>`).join('');
-  } else ntEstado.sel = linhas[0].neo_usuario_id;
-  const l = linhas.find(x => x.neo_usuario_id === ntEstado.sel) || linhas[0], c = ntCalcular(l);
-  document.getElementById('notaTitulo').textContent = gestor ? 'Pontuação do mês' : 'Minha pontuação do mês';
+  selC.hidden = !gestor;
+  if(!gestor) ntEstado.sel = String(linhas[0].neo_usuario_id);
+  const escolha = ntSelecao(linhas);
+  if(gestor){ selC.innerHTML = ntOpcoesSel(linhas); selC.value = String(ntEstado.sel); }
+  let c, l = escolha.um, aviso;
+  if(l){
+    c = ntCalcular(l);
+    aviso = `Venda bruta pela escala <b>${l.mailing ? 'mailing portabilidade' : 'lead'}</b> · ${l.mailing ? 'fora do lead no mês (Meus leads)' : 'no lead no mês (Meus leads)'}`;
+  } else {
+    c = ntAgregar(escolha.grupo);
+    aviso = `<b>${escapeHtml(escolha.rotulo)}</b> · ${c.n} vendedor${c.n > 1 ? 'es' : ''}. Valores somados da operação; pontos e nota são a média dos vendedores, cada um na sua escala de venda bruta.`;
+  }
+  document.getElementById('notaTitulo').textContent = !gestor ? 'Minha pontuação do mês' : l ? 'Pontuação de ' + l.nome : 'Pontuação do mês · ' + escolha.rotulo;
   document.getElementById('notaCorpo').innerHTML = `<div class="ntLayout">` + ntGraficoHtml(c)
-    + `<div class="ntCards">${c.itens.map(i => `<div class="ntCard" style="border-top-color:var(${i.cor})"><span>${i.nome} · peso ${i.peso}</span><b>${escapeHtml(ntFmtValor(i))}</b><small>${i.pontos} pontos</small></div>`).join('')}</div></div>`
-    + `<p class="ntNota">Venda bruta pela escala <b>${l.mailing ? 'mailing portabilidade' : 'lead'}</b> · ${l.mailing ? 'fora do lead no mês (Meus leads)' : 'no lead no mês (Meus leads)'}</p>`;
+    + `<div class="ntCards">${c.itens.map(i => `<div class="ntCard" style="border-top-color:var(${i.cor})"><span>${i.nome} · peso ${i.peso}</span><b>${escapeHtml(ntFmtValor(i))}</b><small>${String(i.pontos).replace('.', ',')} ${c.media ? 'pontos (média)' : 'pontos'}</small></div>`).join('')}</div></div>`
+    + `<p class="ntNota">${aviso}</p>`;
 }
 async function ntCarregar(){
   const g = ++ntEstado.geracao;
@@ -20262,7 +20301,7 @@ function ntAbrir(){
 }
 document.getElementById('notaCard').addEventListener('change', async (e) => {
   if(e.target.id === 'notaMes'){ ntEstado.mes = e.target.value; ntCarregar(); return; }
-  if(e.target.id === 'notaConsultor'){ ntEstado.sel = Number(e.target.value); ntRender(); return; }
+  if(e.target.id === 'notaConsultor'){ ntEstado.sel = e.target.value; ntRender(); return; }
 });
 document.getElementById('meuDiaCard').addEventListener('click', function(ev){
   if(ev.target.closest('[data-tab]')) document.querySelector('#tabsNav button[data-tab="pedidosparados"]').click();

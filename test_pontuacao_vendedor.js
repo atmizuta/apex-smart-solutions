@@ -35,21 +35,39 @@ require('./renovacao_test_harness.js').rodar(`
   // sem vínculo: card some
   window.__linhas = []; ntAbrir(); await espera(50);
   assert(card.style.display === 'none', 'sem dados/vínculo: card escondido');
-  // admin: vários vendedores + escala
-  window.__linhas = [L({ neo_usuario_id: 1, nome: 'Zz Caio' }), L({ neo_usuario_id: 2, nome: 'Zz Maria', contratos: 85, bio: 35, venda_bruta: 1764.65, bl: 2, port: 16, novo: 46 })];
+  // admin/supervisor: começam no GERAL da operação, escolhem operação ou vendedor
+  const L2 = (o) => L(Object.assign({ mailing: false }, o));
+  window.__linhas = [L2({ neo_usuario_id: 1, nome: 'Zz Caio' }),
+    L2({ neo_usuario_id: 2, nome: 'Zz Maria', contratos: 85, bio: 35, venda_bruta: 1764.65, bl: 2, port: 16, novo: 46, mailing: true }),
+    L2({ neo_usuario_id: 3, nome: 'Zz Juan', operacao: 'campinas', contratos: 82, bio: 25, venda_bruta: 94.98, bl: 0, port: 0, novo: 2, mailing: true })];
   currentUser = { id: 'u-adm', nome: 'Zz Adm', role: 'admin', operacao: 'apex' };
-  ntAbrir(); await espera(50);
+  ntEstado.sel = null; ntAbrir(); await espera(50);
   const sc = document.getElementById('notaConsultor');
-  assert(!sc.hidden && sc.options.length === 2, 'admin escolhe o vendedor');
+  assert(!sc.hidden, 'admin vê o seletor');
+  eq(sc.value, 'op:todas', 'admin abre no geral das duas operações');
+  eq([...sc.options].map(o => o.value), ['op:todas', 'op:apex', 'op:campinas', '1', '2', '3'], 'opções: geral, cada operação e cada vendedor');
+  assert(card.textContent.includes('Geral') && card.textContent.includes('3 vendedores') && card.textContent.includes('média'), 'geral mostra quantos vendedores e que é média');
+  const notaGeral = card.querySelector('[data-nt-nota]').textContent;
+  const esperado = String(ntAgregar(window.__linhas).nota).replace('.', ',');
+  eq(notaGeral, esperado, 'nota geral = média das notas dos vendedores');
+  const ag = ntAgregar(window.__linhas);
+  eq(ag.itens.map(i => i.valor), [ntRound1(99 / 247 * 100), 2219.53 + 1764.65 + 94.98, 5, ntRound1(25 / (25 + 91) * 100)], 'valores do geral: conversão e portabilidade agrupadas, receita e BL somadas');
+  sc.value = 'op:apex'; sc.dispatchEvent(new window.Event('change', { bubbles: true }));
+  assert(card.textContent.includes('Operação Apex') && card.textContent.includes('2 vendedores'), 'só a operação Apex');
+  sc.value = 'op:campinas'; sc.dispatchEvent(new window.Event('change', { bubbles: true }));
+  assert(card.textContent.includes('Operação Campinas') && card.textContent.includes('1 vendedor'), 'só a operação Campinas');
   sc.value = '2'; sc.dispatchEvent(new window.Event('change', { bubbles: true }));
-  assert(card.textContent.includes('Zz Maria') && card.querySelector('[data-nt-nota]').textContent !== '5,8', 'troca para o vendedor escolhido');
+  assert(card.textContent.includes('Zz Maria') && card.textContent.includes('mailing portabilidade') && card.textContent.includes('fora do lead'), 'vendedor: escala vem do Meus leads (fora do lead = mailing)');
+  sc.value = '1'; sc.dispatchEvent(new window.Event('change', { bubbles: true }));
+  eq(card.querySelector('[data-nt-nota]').textContent, '5,8', 'vendedor isolado mantém a nota individual');
   assert(!card.querySelector('input[type=checkbox]'), 'não há seleção manual da escala');
-  assert(card.textContent.includes('lead') && card.textContent.includes('Meus leads'), 'escala vem do Meus leads (no lead)');
-  window.__linhas[1].mailing = true; ntRender(); sc.value = '2'; sc.dispatchEvent(new window.Event('change', { bubbles: true }));
-  assert(card.textContent.includes('mailing portabilidade') && card.textContent.includes('fora do lead'), 'fora do lead usa a escala de mailing portabilidade');
-  // supervisor vê, mas não troca a escala
-  currentUser = { id: 'u-sup', nome: 'Zz Sup', role: 'supervisor', operacao: 'apex' }; ntRender();
-  assert(card.style.display === 'block', 'supervisor vê o card');
+  // supervisor com uma só operação: abre no geral dela
+  window.__linhas = window.__linhas.filter(l => l.operacao === 'campinas').concat([L2({ neo_usuario_id: 4, nome: 'Zz Ana', operacao: 'campinas' })]);
+  currentUser = { id: 'u-sup', nome: 'Zz Sup', role: 'supervisor', operacao: 'campinas' };
+  ntEstado.sel = null; ntAbrir(); await espera(50);
+  eq(document.getElementById('notaConsultor').value, 'op:campinas', 'supervisor abre no geral da própria operação');
+  eq([...document.getElementById('notaConsultor').options].map(o => o.value), ['op:campinas', '3', '4'], 'supervisor: só a própria operação e seus vendedores');
+  assert(card.textContent.includes('Geral') || card.textContent.includes('Operação Campinas'), 'título do geral');
   // trocar o mês chama de novo
   const m = document.getElementById('notaMes'); const antes = window.__rpcCalls.length;
   m.value = m.options[1].value; m.dispatchEvent(new window.Event('change', { bubbles: true })); await espera(50);
