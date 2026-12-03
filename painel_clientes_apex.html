@@ -458,7 +458,24 @@
   .dashFunil .dfStat b{display:block;font-family:var(--font-head);font-size:26px;font-weight:600;color:var(--c-sinal);line-height:1.05;}
   .dashFunil .dfStat span{font-size:var(--fs-xs);color:var(--muted);text-transform:uppercase;letter-spacing:.06em;}
   .dashFunil .dfAlert{display:flex;align-items:center;gap:var(--space-2);background:var(--st-perdido-bg);color:var(--st-perdido);padding:10px 12px;border-radius:var(--radius);font-size:var(--fs-sm);font-weight:600;margin-top:var(--space-3);cursor:pointer;}
-  #notaCard{--nt-1:var(--c-sinal);--nt-2:var(--st-andamento);--nt-3:var(--c-grafite);--nt-4:var(--c-cinza);}
+  #notaCard,#notaRegras{--nt-1:var(--c-sinal);--nt-2:var(--st-andamento);--nt-3:var(--c-grafite);--nt-4:var(--c-cinza);}
+  #notaRegras{z-index:70;}
+  #notaRegras .modal{max-width:760px;}
+  #notaCard .ntAjuda{display:inline-flex;align-items:center;gap:6px;}
+  .ntRIntro{font-size:var(--fs-sm);color:var(--muted);margin:0 0 var(--space-4);}
+  .ntRFormula{display:flex;gap:var(--space-2);flex-wrap:wrap;align-items:center;background:var(--c-papel);border-radius:var(--radius);padding:10px 12px;font-size:var(--fs-sm);margin-bottom:var(--space-4);}
+  .ntRFormula b{font-family:var(--font-head);}
+  .ntRBloco{border:1px solid var(--c-linha);border-top:3px solid var(--ntc);border-radius:var(--radius);padding:12px 14px;margin-bottom:var(--space-3);background:var(--c-branco);}
+  .ntRBloco h4{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:var(--fs-md);margin:0 0 2px;text-transform:uppercase;}
+  .ntRBloco h4 em{font-style:normal;font-size:var(--fs-xs);color:var(--muted);letter-spacing:.06em;}
+  .ntRBloco p{font-size:var(--fs-sm);color:var(--muted);margin:0 0 8px;}
+  .ntRBloco .ntRSub{font-size:var(--fs-xs);color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:8px 0 4px;}
+  .ntFx{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:6px;}
+  .ntFx div{border:1px solid var(--c-linha);border-radius:var(--radius);padding:8px 6px;text-align:center;font-size:var(--fs-xs);color:var(--muted);background:var(--c-papel);line-height:1.3;}
+  .ntFx div b{display:block;font-family:var(--font-head);font-size:20px;color:var(--text);line-height:1.1;}
+  .ntFx div.on{background:var(--ntc);border-color:var(--ntc);color:var(--c-branco);}
+  .ntFx div.on b{color:var(--c-branco);}
+  .ntRRodape{font-size:var(--fs-xs);color:var(--muted);margin:var(--space-3) 0 0;}
   #notaCard .ntCtl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
   #notaCard .ntGraf{width:100%;max-width:520px;height:auto;display:block;margin:0 auto;}
   #notaCard .ntLayout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:var(--space-5);align-items:center;}
@@ -2643,7 +2660,7 @@
       <!-- Pontuação do vendedor (§180): gráfico circular com 4 indicadores do mês e nota de 0 a 10 (ntAbrir) -->
       <div class="dashFunil" id="notaCard" style="display:none">
         <div class="dfHead"><h3 id="notaTitulo">Pontuação do mês</h3>
-          <div class="ntCtl"><select id="notaConsultor" class="rnSel" aria-label="Vendedor" hidden></select><select id="notaMes" class="rnSel" aria-label="Mês"></select></div></div>
+          <div class="ntCtl"><button type="button" class="btn btn-sm btn-outline ntAjuda" id="notaAjuda" style="width:auto" aria-haspopup="dialog"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="8.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 9v5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="6.2" r="1" fill="currentColor"/></svg><span>Como funciona</span></button><select id="notaConsultor" class="rnSel" aria-label="Vendedor" hidden></select><select id="notaMes" class="rnSel" aria-label="Mês"></select></div></div>
         <div id="notaCorpo"></div>
       </div>
       <!-- "Meu dia" (30/09/2026): resumo do consultor logado; só aparece para role=consultor (ppRenderMeuDia) -->
@@ -20288,6 +20305,43 @@ function ntRender(){
     + `<div class="ntCards">${c.itens.map(i => `<div class="ntCard" style="border-top-color:var(${i.cor})"><span>${i.nome} · peso ${i.peso}</span><b>${escapeHtml(ntFmtValor(i))}</b><small>${String(i.pontos).replace('.', ',')} ${c.media ? 'pontos (média)' : 'pontos'}</small></div>`).join('')}</div></div>`
     + `<p class="ntNota">${aviso}</p>`;
 }
+// ---- "Como funciona": regras do gráfico num painel (faixas geradas de NT_FAIXAS, então nunca divergem do cálculo) ----
+const NT_PASSO = { bio: 0.01, vendaLead: 1, vendaMailing: 1, bl: 1, port: 1 };
+function ntFmtLim(k, x){
+  if(k === 'bio' || k === 'port') return String(Number(x.toFixed(2))).replace('.', ',') + '%';
+  if(k === 'bl') return String(x) + ' BL';
+  return 'R$ ' + Math.round(x).toLocaleString('pt-BR');
+}
+function ntFaixasChips(k, lim, ativo){
+  const t = (v) => ntFmtLim(k, v), passo = NT_PASSO[k], pts = [0, 4, 6, 8, 10];
+  const faixa = (i) => i === 0 ? 'Até ' + t(lim[0]) : i === 4 ? 'Acima de ' + t(lim[3]) : t(Number((lim[i - 1] + passo).toFixed(2))) + ' a ' + t(lim[i]);
+  return `<div class="ntFx">${pts.map((p, i) => `<div${ativo === p ? ' class="on"' : ''}><b>${p}</b>${faixa(i)}</div>`).join('')}</div>`;
+}
+function ntRegrasHtml(l){
+  const c = l ? ntCalcular(l) : null, pts = (k) => c ? c.itens.find(i => i.k === k).pontos : -1;
+  const comp = (i, txt, corpo) => `<section class="ntRBloco" style="--ntc:var(${i.cor})"><h4>${i.nome}<em>peso ${i.peso}</em></h4><p>${txt}</p>${corpo}</section>`;
+  const I = (k) => NT_INDICADORES.find(i => i.k === k);
+  const vendaTxt = 'Receita das linhas de voz (nova, portabilidade, renovação e transferência de titularidade) <b>ativadas no mês</b>, em pedidos já ganhos. Quem está no lead no mês usa a escala lead; quem está fora usa a de mailing portabilidade.';
+  return `<div class="mHead"><button type="button" class="mClose" data-nt-regras-fechar aria-label="Fechar">&times;</button><h2 id="ntRegrasT">Como funciona a pontuação</h2><div class="mCnpj">Nota de 0 a 10, calculada sobre o mês escolhido</div></div>
+  <div class="mBody">
+    <p class="ntRIntro">Cada indicador vira <b>0, 4, 6, 8 ou 10 pontos</b> conforme a faixa em que você ficou. Cada um tem um peso, e a nota final é a soma ponderada.</p>
+    <div class="ntRFormula"><b>Nota</b> = (pontos da Biometria × 3 + Venda bruta × 3 + Banda Larga × 3 + Portabilidade × 1) ÷ 10</div>
+    ${comp(I('bio'), 'Contratos cadastrados no mês que passaram da fila Biometria para a fila Pedido, divididos pelos contratos cadastrados.', ntFaixasChips('bio', NT_FAIXAS.bio, pts('bio')))}
+    ${comp(I('venda'), vendaTxt, `<div class="ntRSub">Escala lead${l && !l.mailing ? ' · a sua' : ''}</div>${ntFaixasChips('vendaLead', NT_FAIXAS.vendaLead, l && !l.mailing ? pts('venda') : -1)}<div class="ntRSub">Escala mailing portabilidade${l && l.mailing ? ' · a sua' : ''}</div>${ntFaixasChips('vendaMailing', NT_FAIXAS.vendaMailing, l && l.mailing ? pts('venda') : -1)}`)}
+    ${comp(I('bl'), 'Contratos de Banda Larga ativados (instalados) no mês.', ntFaixasChips('bl', NT_FAIXAS.bl, pts('bl')))}
+    ${comp(I('port'), 'Contratos com portabilidade em relação ao total de portabilidade + linha nova, no mês.', ntFaixasChips('port', NT_FAIXAS.port, pts('port')))}
+    <p class="ntRRodape">Tudo é contado por contrato (número do pedido), com dados do NeoCRM. Para o supervisor e o admin, o geral de uma operação mostra os valores somados e a média dos pontos e das notas dos vendedores. Quando você está vendo um vendedor, a faixa em que ele ficou aparece destacada.</p>
+  </div>`;
+}
+function ntRegrasAbrir(){
+  let ov = document.getElementById('notaRegras');
+  if(!ov){ ov = document.createElement('div'); ov.className = 'overlay'; ov.id = 'notaRegras'; document.body.appendChild(ov); }
+  const esc = ntEstado.linhas.length ? ntSelecao(ntEstado.linhas) : {};
+  ov.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="ntRegrasT">${ntRegrasHtml(esc.um || null)}</div>`;
+  ov.classList.add('active');
+  ov.onclick = (e) => { if(e.target === ov || e.target.closest('[data-nt-regras-fechar]')) fecharOverlay(ov); };
+}
+document.getElementById('notaAjuda').addEventListener('click', ntRegrasAbrir);
 // Botões de operação do Dashboard (Apex / Campinas / Apex + Campinas) também mudam o gráfico da pontuação.
 function ntSeguirOperacao(op){
   ntEstado.sel = 'op:' + op;

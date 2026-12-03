@@ -72,6 +72,22 @@ require('./renovacao_test_harness.js').rodar(`
   assert(card.textContent.includes('Operação Apex'), 'botão Apex do Dashboard muda o gráfico');
   trocarOperacao('todas'); await espera(50);
   assert(card.textContent.includes('Geral'), 'botão Apex + Campinas volta ao geral');
+  // botão "Como funciona": regras, faixas geradas do cálculo e a faixa do vendedor destacada
+  sc.value = '1'; sc.dispatchEvent(new window.Event('change', { bubbles: true }));
+  document.getElementById('notaAjuda').click();
+  const rg = document.getElementById('notaRegras');
+  assert(rg && rg.classList.contains('active'), 'botão abre o painel de regras');
+  eq(rg.querySelectorAll('.ntRBloco').length, 4, 'um bloco por indicador');
+  assert(rg.textContent.includes('peso 3') && rg.textContent.includes('peso 1') && rg.textContent.includes('÷ 10'), 'mostra pesos e a fórmula da nota');
+  assert(rg.textContent.includes('30% a 49,99%') && rg.textContent.includes('Acima de 80%') && rg.textContent.includes('R$ 801 a R$ 1.250') && rg.textContent.includes('R$ 501 a R$ 900') && rg.textContent.includes('1 BL a 3 BL') && rg.textContent.includes('11% a 20%'), 'faixas legíveis (geradas de NT_FAIXAS)');
+  eq(rg.querySelectorAll('.ntFx .on').length, 4, 'destaca uma faixa por indicador do vendedor (venda só na escala dele)');
+  assert(rg.textContent.includes('a sua'), 'marca a escala do vendedor');
+  rg.querySelector('[data-nt-regras-fechar]').click();
+  assert(!rg.classList.contains('active'), 'fecha pelo X');
+  sc.value = 'op:todas'; sc.dispatchEvent(new window.Event('change', { bubbles: true }));
+  document.getElementById('notaAjuda').click();
+  eq(document.querySelectorAll('#notaRegras .ntFx .on').length, 0, 'no geral não destaca faixa de ninguém');
+  fecharOverlay(document.getElementById('notaRegras'));
   // supervisor com uma só operação: abre no geral dela
   window.__linhas = window.__linhas.filter(l => l.operacao === 'campinas').concat([L2({ neo_usuario_id: 4, nome: 'Zz Ana', operacao: 'campinas' })]);
   currentUser = { id: 'u-sup', nome: 'Zz Sup', role: 'supervisor', operacao: 'campinas' };
