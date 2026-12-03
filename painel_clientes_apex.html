@@ -2225,7 +2225,7 @@
       <!-- 15/10/2026 (seção 85): 2ª imagem — instruções de envio de foto e documentos (e-mail Claro), com o nome do cliente -->
       <div class="card" style="margin-top:16px">
         <h3>Instruções de envio de documentos</h3>
-        <p class="desc">Imagem com o passo a passo para o cliente enviar a foto do rosto e o documento de identidade, com o nome dele na saudação (usa o mesmo nome digitado acima). Baixe e envie como foto.</p>
+        <p class="desc">Imagem com o passo a passo para o cliente fazer a selfie de validação (foto do rosto), com o nome dele na saudação (usa o mesmo nome digitado acima). Baixe e envie como foto.</p>
         <div class="field" style="margin:14px 0 0;max-width:320px">
           <label>Preview da imagem</label>
           <img id="bioEmailPreview" alt="Preview da imagem de instruções com o nome do cliente" style="width:100%;border-radius:12px;border:1px solid rgba(255,255,255,.12);display:block;background:#fff">
@@ -10775,17 +10775,69 @@ function gerarImagemBiometriaEmail(nome){
     const largura = ctx.measureText(texto).width;
     ctx.font = '400 ' + tam + 'px Arial, Helvetica, sans-serif';
     ctx.fillText('.', 65 * S + largura + 1 * S, 131.5 * S);
-    // 15/10/2026: o WhatsApp corta o centro de imagens muito altas na conversa (some o logo do topo). Por isso a
-    // imagem sai compacta (quase quadrada): faixa vermelha com o logo + saudação, depois a caixa "Veja como é fácil".
-    const A0 = 0, A1 = 246, B0 = 274, B1 = 514, GAP = 14; // trechos da base (px da base de 457×769)
+    // 03/12/2026: texto novo (pedido do Anderson) — só a foto do rosto (sem documento), 5 passos. A base só fornece a faixa
+    // vermelha com o logo e a saudação "Olá, NOME."; intro, caixa "Veja como é fácil" e passos são redesenhados aqui.
+    // A imagem continua compacta (o WhatsApp corta o centro de imagens muito altas — 15/10/2026).
+    const VERM = '#E3262E', TEXTO = '#111111', FONTE = 'Arial, Helvetica, sans-serif';
+    const HEAD = 140, X0 = 42, X1 = 415, TAM = 14, LH = 20;
+    const medir = document.createElement('canvas').getContext('2d');
+    const rico = (segs, maxW) => { // quebra de linha por palavra, mantendo negrito por trecho
+      const linhas = [[]]; let larg = 0;
+      segs.forEach(sg => {
+        medir.font = (sg.b ? '700 ' : '400 ') + TAM + 'px ' + FONTE;
+        sg.t.split(/(\s+)/).filter(Boolean).forEach(w => {
+          const espaco = /^\s+$/.test(w), wd = medir.measureText(w).width;
+          if(espaco){ if(larg > 0){ linhas[linhas.length - 1].push({ t: ' ', b: sg.b, w: wd }); larg += wd; } return; }
+          if(larg + wd > maxW && larg > 0){ linhas.push([]); larg = 0; }
+          linhas[linhas.length - 1].push({ t: w, b: sg.b, w: wd }); larg += wd;
+        });
+      });
+      return linhas;
+    };
+    const intro = rico([{ t: 'Você iniciou um ' }, { t: 'pedido de compra', b: 1 }, { t: ' e, para concluir o processo, ' }, { t: 'precisamos validar o seu pedido através da sua ' }, { t: 'biometria', b: 1 }, { t: '.' }], X1 - X0);
+    const PASSOS = [
+      [{ t: 'Clique abaixo', b: 1 }, { t: ' para acessar o link e efetuar a sua validação.' }],
+      [{ t: 'Permita o acesso à câmera do seu celular', b: 1 }, { t: ' e tire uma foto do seu rosto.' }],
+      [{ t: 'Procure um ' }, { t: 'local iluminado', b: 1 }, { t: '.' }],
+      [{ t: 'Faça a ' }, { t: 'selfie', b: 1 }, { t: ' conforme solicitado.' }],
+      [{ t: 'Clique em ' }, { t: 'Finalizar', b: 1 }, { t: ' e aguarde a conclusão do pedido.' }]
+    ].map(sg => rico(sg, X1 - X0 - 70));
+    const yIntro = HEAD + 26, yCaixa = yIntro + intro.length * LH + 22;
+    let yy = yCaixa + 34; const posicoes = [];
+    PASSOS.forEach(l => { posicoes.push(yy); yy += l.length * LH + 16; });
+    const yFim = yy - 16 + 10, Hout = yFim + 22;
     const out = document.createElement('canvas');
-    out.width = W * S; out.height = ((A1 - A0) + GAP + (B1 - B0)) * S;
+    out.width = W * S; out.height = Hout * S;
     const octx = out.getContext('2d');
     if(!octx) return;
     octx.fillStyle = '#ffffff';
     octx.fillRect(0, 0, out.width, out.height);
-    octx.drawImage(canvas, 0, A0 * S, W * S, (A1 - A0) * S, 0, 0, W * S, (A1 - A0) * S);
-    octx.drawImage(canvas, 0, B0 * S, W * S, (B1 - B0) * S, 0, (A1 - A0 + GAP) * S, W * S, (B1 - B0) * S);
+    octx.drawImage(canvas, 0, 0, W * S, HEAD * S, 0, 0, W * S, HEAD * S);
+    octx.textBaseline = 'alphabetic'; octx.textAlign = 'left';
+    const desenhar = (linhas, x, y) => linhas.forEach((l, i) => {
+      let cx = x;
+      l.forEach(pc => { octx.font = (pc.b ? '700 ' : '400 ') + TAM * S + 'px ' + FONTE; octx.fillStyle = TEXTO; octx.fillText(pc.t, cx * S, (y + i * LH) * S); cx += pc.w; });
+    });
+    desenhar(intro, X0, yIntro);
+    // caixa com cantos arredondados e o título sobre a borda
+    const r = 14;
+    octx.strokeStyle = VERM; octx.lineWidth = 1.6 * S;
+    octx.beginPath();
+    octx.moveTo((X0 + r) * S, yCaixa * S); octx.lineTo((X1 - r) * S, yCaixa * S); octx.arcTo(X1 * S, yCaixa * S, X1 * S, (yCaixa + r) * S, r * S);
+    octx.lineTo(X1 * S, (yFim - r) * S); octx.arcTo(X1 * S, yFim * S, (X1 - r) * S, yFim * S, r * S);
+    octx.lineTo((X0 + r) * S, yFim * S); octx.arcTo(X0 * S, yFim * S, X0 * S, (yFim - r) * S, r * S);
+    octx.lineTo(X0 * S, (yCaixa + r) * S); octx.arcTo(X0 * S, yCaixa * S, (X0 + r) * S, yCaixa * S, r * S);
+    octx.stroke();
+    octx.font = '700 ' + 15 * S + 'px ' + FONTE;
+    const tit = 'VEJA COMO É FÁCIL:', tw = octx.measureText(tit).width / S, cxm = (X0 + X1) / 2;
+    octx.fillStyle = '#ffffff'; octx.fillRect((cxm - tw / 2 - 10) * S, (yCaixa - 4) * S, (tw + 20) * S, 8 * S);
+    octx.fillStyle = VERM; octx.textAlign = 'center'; octx.fillText(tit, cxm * S, (yCaixa + 5) * S); octx.textAlign = 'left';
+    PASSOS.forEach((l, i) => {
+      const y = posicoes[i], cy = y - 5;
+      octx.fillStyle = VERM; octx.beginPath(); octx.arc(70 * S, cy * S, 10 * S, 0, Math.PI * 2); octx.fill();
+      octx.fillStyle = '#ffffff'; octx.font = '700 ' + 12 * S + 'px ' + FONTE; octx.textAlign = 'center'; octx.fillText(String(i + 1), 70 * S, (cy + 4.2) * S); octx.textAlign = 'left';
+      desenhar(l, 96, y);
+    });
     const dataUrl = out.toDataURL('image/png');
     preview.src = dataUrl;
     if(btnBaixar){
