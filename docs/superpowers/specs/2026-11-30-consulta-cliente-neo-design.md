@@ -1,4 +1,4 @@
-# §173 Consulta Cliente no NEO — parte A: base + lote noturno — design
+# §181 Consulta Cliente no NEO — parte A: base + lote noturno — design
 
 Aprovado com o Rafael em 3 partes no chat (30/11/2026). Partes B (botão "Atualizar do NEO agora" na ficha) e
 C (contatos do NEO para ligar) ficam para specs próprias e leem a mesma tabela.
