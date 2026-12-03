@@ -16366,6 +16366,7 @@ function trocarOperacao(op){
   if(!podeTrocarOperacao() || !operacaoDoSeletorValida(op) || op === operacaoSelecionada) return;
   operacaoSelecionada = op;
   opAtualizarSeletores();
+  ntSeguirOperacao(op);   // a pontuação acompanha o botão de operação do Dashboard
   loadProducaoDashboard().catch(err => console.error(err));
   // o Fechamento se recarrega sozinho ao abrir a aba; aqui só se ele estiver na tela
   const fech = document.getElementById('panel-fechamento');
@@ -20286,6 +20287,11 @@ function ntRender(){
   document.getElementById('notaCorpo').innerHTML = `<div class="ntLayout">` + ntGraficoHtml(c)
     + `<div class="ntCards">${c.itens.map(i => `<div class="ntCard" style="border-top-color:var(${i.cor})"><span>${i.nome} · peso ${i.peso}</span><b>${escapeHtml(ntFmtValor(i))}</b><small>${String(i.pontos).replace('.', ',')} ${c.media ? 'pontos (média)' : 'pontos'}</small></div>`).join('')}</div></div>`
     + `<p class="ntNota">${aviso}</p>`;
+}
+// Botões de operação do Dashboard (Apex / Campinas / Apex + Campinas) também mudam o gráfico da pontuação.
+function ntSeguirOperacao(op){
+  ntEstado.sel = 'op:' + op;
+  if(ntEstado.linhas.length) ntRender();
 }
 async function ntCarregar(){
   const g = ++ntEstado.geracao;

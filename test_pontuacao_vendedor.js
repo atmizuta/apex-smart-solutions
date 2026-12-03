@@ -61,6 +61,17 @@ require('./renovacao_test_harness.js').rodar(`
   sc.value = '1'; sc.dispatchEvent(new window.Event('change', { bubbles: true }));
   eq(card.querySelector('[data-nt-nota]').textContent, '5,8', 'vendedor isolado mantém a nota individual');
   assert(!card.querySelector('input[type=checkbox]'), 'não há seleção manual da escala');
+  // botões de operação do Dashboard (só admin) também mudam o gráfico
+  window.__linhas = [L2({ neo_usuario_id: 1, nome: 'Zz Caio' }), L2({ neo_usuario_id: 3, nome: 'Zz Juan', operacao: 'campinas', contratos: 82, bio: 25, venda_bruta: 94.98, bl: 0, port: 0, novo: 2, mailing: true })];
+  currentUser = { id: 'u-adm', nome: 'Zz Adm', role: 'admin', operacao: 'apex' };
+  ntEstado.sel = null; ntAbrir(); await espera(50);
+  const notaGeral2 = card.querySelector('[data-nt-nota]').textContent;
+  operacaoSelecionada = 'apex'; trocarOperacao('campinas'); await espera(50);
+  assert(card.textContent.includes('Operação Campinas') && card.querySelector('[data-nt-nota]').textContent !== notaGeral2, 'botão Campinas do Dashboard muda o gráfico');
+  trocarOperacao('apex'); await espera(50);
+  assert(card.textContent.includes('Operação Apex'), 'botão Apex do Dashboard muda o gráfico');
+  trocarOperacao('todas'); await espera(50);
+  assert(card.textContent.includes('Geral'), 'botão Apex + Campinas volta ao geral');
   // supervisor com uma só operação: abre no geral dela
   window.__linhas = window.__linhas.filter(l => l.operacao === 'campinas').concat([L2({ neo_usuario_id: 4, nome: 'Zz Ana', operacao: 'campinas' })]);
   currentUser = { id: 'u-sup', nome: 'Zz Sup', role: 'supervisor', operacao: 'campinas' };
