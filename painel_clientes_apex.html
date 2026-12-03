@@ -476,6 +476,9 @@
   .ntFx div.on{background:var(--ntc);border-color:var(--ntc);color:var(--c-branco);}
   .ntFx div.on b{color:var(--c-branco);}
   .ntRRodape{font-size:var(--fs-xs);color:var(--muted);margin:var(--space-3) 0 0;}
+  #bioCard .ntCtl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+  #bioCard .ntNota{font-size:var(--fs-sm);color:var(--muted);margin:var(--space-3) 0 0;}
+  #bioCard .bioSec{border-bottom:0;padding-bottom:0;margin-bottom:0;}
   #notaCard .ntCtl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
   #notaCard .ntGraf{width:100%;max-width:520px;height:auto;display:block;margin:0 auto;}
   #notaCard .ntLayout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:var(--space-5);align-items:center;}
@@ -485,26 +488,26 @@
   #notaCard .ntCard span{display:block;font-size:var(--fs-xs);color:var(--muted);text-transform:uppercase;letter-spacing:.06em;}
   #notaCard .ntCard b{display:block;font-family:var(--font-head);font-size:20px;font-weight:600;line-height:1.2;margin-top:2px;}
   #notaCard .ntCard small{color:var(--muted);font-size:var(--fs-xs);}
-  #notaCard .bioSec{border-bottom:1px solid var(--c-linha);padding-bottom:var(--space-4);margin-bottom:var(--space-4);}
-  #notaCard .bioHead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:var(--space-2);}
-  #notaCard .bioHead h4{font-size:var(--fs-md);text-transform:uppercase;margin:0;}
-  #notaCard .bioHead small{color:var(--muted);font-size:var(--fs-xs);}
-  #notaCard .bioTop{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:var(--space-5);align-items:center;}
-  #notaCard .bioGauge{width:100%;height:auto;display:block;}
-  #notaCard .bioKp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
-  #notaCard .bioKp div{border:1px solid var(--c-linha);border-radius:var(--radius);padding:8px 10px;background:var(--c-branco);}
-  #notaCard .bioKp span{display:block;font-size:var(--fs-xs);color:var(--muted);text-transform:uppercase;letter-spacing:.06em;}
-  #notaCard .bioKp b{display:block;font-family:var(--font-head);font-size:20px;font-weight:600;line-height:1.2;margin-top:2px;}
-  #notaCard .bioKp .bioLargo{grid-column:span 2;font-size:var(--fs-sm);color:var(--muted);}
-  #notaCard .bioLeg{display:flex;gap:14px;flex-wrap:wrap;font-size:var(--fs-xs);color:var(--muted);margin:var(--space-3) 0 2px;}
-  #notaCard .bioLeg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px;}
-  #notaCard .bioRow{display:grid;grid-template-columns:170px minmax(0,1fr) 64px;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--c-linha);font-size:var(--fs-sm);}
-  #notaCard .bioRow[data-bio-vend]{cursor:pointer;}
-  #notaCard .bioRow[data-bio-vend]:hover{background:var(--c-papel);}
-  #notaCard .bioRow small{display:block;color:var(--muted);font-size:var(--fs-xs);}
-  #notaCard .bioBar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--c-cinza-claro);}
-  #notaCard .bioPill{font-size:var(--fs-xs);font-weight:600;text-align:center;padding:2px 0;border-radius:var(--radius);color:var(--c-branco);}
-  @media (max-width:900px){#notaCard .bioTop{grid-template-columns:minmax(0,1fr);}#notaCard .bioRow{grid-template-columns:minmax(0,1fr) 64px;}#notaCard .bioRow .bioBarCol{grid-column:1 / -1;order:3;}}
+  #bioCard .bioSec{border-bottom:1px solid var(--c-linha);padding-bottom:var(--space-4);margin-bottom:var(--space-4);}
+  #bioCard .bioHead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:var(--space-2);}
+  #bioCard .bioHead h4{font-size:var(--fs-md);text-transform:uppercase;margin:0;}
+  #bioCard .bioHead small{color:var(--muted);font-size:var(--fs-xs);}
+  #bioCard .bioTop{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:var(--space-5);align-items:center;}
+  #bioCard .bioGauge{width:100%;height:auto;display:block;}
+  #bioCard .bioKp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+  #bioCard .bioKp div{border:1px solid var(--c-linha);border-radius:var(--radius);padding:8px 10px;background:var(--c-branco);}
+  #bioCard .bioKp span{display:block;font-size:var(--fs-xs);color:var(--muted);text-transform:uppercase;letter-spacing:.06em;}
+  #bioCard .bioKp b{display:block;font-family:var(--font-head);font-size:20px;font-weight:600;line-height:1.2;margin-top:2px;}
+  #bioCard .bioKp .bioLargo{grid-column:span 2;font-size:var(--fs-sm);color:var(--muted);}
+  #bioCard .bioLeg{display:flex;gap:14px;flex-wrap:wrap;font-size:var(--fs-xs);color:var(--muted);margin:var(--space-3) 0 2px;}
+  #bioCard .bioLeg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px;}
+  #bioCard .bioRow{display:grid;grid-template-columns:170px minmax(0,1fr) 64px;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--c-linha);font-size:var(--fs-sm);}
+  #bioCard .bioRow[data-bio-vend]{cursor:pointer;}
+  #bioCard .bioRow[data-bio-vend]:hover{background:var(--c-papel);}
+  #bioCard .bioRow small{display:block;color:var(--muted);font-size:var(--fs-xs);}
+  #bioCard .bioBar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--c-cinza-claro);}
+  #bioCard .bioPill{font-size:var(--fs-xs);font-weight:600;text-align:center;padding:2px 0;border-radius:var(--radius);color:var(--c-branco);}
+  @media (max-width:900px){#bioCard .bioTop{grid-template-columns:minmax(0,1fr);}#bioCard .bioRow{grid-template-columns:minmax(0,1fr) 64px;}#bioCard .bioRow .bioBarCol{grid-column:1 / -1;order:3;}}
   #notaCard .ntNota{font-size:var(--fs-sm);color:var(--muted);margin:var(--space-3) 0 0;display:flex;gap:var(--space-3);align-items:center;flex-wrap:wrap;}
   .dashFunil .dfAlert::before{content:"";width:16px;height:14px;flex:none;background:currentColor;clip-path:polygon(50% 0,100% 100%,0 100%);}
 
@@ -2681,8 +2684,13 @@
       <div class="dashFunil" id="notaCard" style="display:none">
         <div class="dfHead"><h3 id="notaTitulo">Pontuação do mês</h3>
           <div class="ntCtl"><button type="button" class="btn btn-sm btn-outline ntAjuda" id="notaAjuda" style="width:auto" aria-haspopup="dialog"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="8.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 9v5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="6.2" r="1" fill="currentColor"/></svg><span>Como funciona</span></button><select id="notaConsultor" class="rnSel" aria-label="Vendedor" hidden></select><select id="notaMes" class="rnSel" aria-label="Mês"></select></div></div>
-        <div id="bioCorpo"></div>
         <div id="notaCorpo"></div>
+      </div>
+      <!-- Conversão da biometria (02/12/2026): card próprio, com mês e seletor independentes da pontuação -->
+      <div class="dashFunil" id="bioCard" style="display:none">
+        <div class="dfHead"><h3 id="bioTitulo">Conversão da biometria</h3>
+          <div class="ntCtl"><select id="bioSel" class="rnSel" aria-label="Vendedor ou operação" hidden></select><select id="bioMes" class="rnSel" aria-label="Mês"></select></div></div>
+        <div id="bioCorpo"></div>
       </div>
       <!-- "Meu dia" (30/09/2026): resumo do consultor logado; só aparece para role=consultor (ppRenderMeuDia) -->
       <div class="dashFunil" id="meuDiaCard" style="display:none">
@@ -16404,7 +16412,7 @@ function trocarOperacao(op){
   if(!podeTrocarOperacao() || !operacaoDoSeletorValida(op) || op === operacaoSelecionada) return;
   operacaoSelecionada = op;
   opAtualizarSeletores();
-  ntSeguirOperacao(op);   // a pontuação acompanha o botão de operação do Dashboard
+  ntSeguirOperacao(op); bioSeguirOperacao(op);   // a pontuação acompanha o botão de operação do Dashboard
   loadProducaoDashboard().catch(err => console.error(err));
   // o Fechamento se recarrega sozinho ao abrir a aba; aqui só se ele estiver na tela
   const fech = document.getElementById('panel-fechamento');
@@ -20239,7 +20247,8 @@ function ntCalcular(l){
   const total = itens.reduce((a, i) => a + i.pontos * i.peso, 0), pesos = itens.reduce((a, i) => a + i.peso, 0);
   return { itens, nota: ntRound1(total / pesos) };
 }
-const ntEstado = { mes: '', linhas: [], bio: [], sel: null, geracao: 0, bioOrdem: 'asc' };
+const ntEstado = { mes: '', linhas: [], bio: [], sel: null, geracao: 0 };
+const bioEstado = { mes: '', rows: [], sel: null, geracao: 0, ordem: 'asc' };
 function ntMesesOpcoes(){
   const [a, m] = hojeSP().split('-').map(Number), meses = [];
   for(let i = 0; i < 6; i++){ const d = new Date(a, m - 1 - i, 1); meses.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-01'); }
@@ -20324,7 +20333,7 @@ function bioMedidorHtml(pct, pts){
 function bioKpisHtml(t, pct, pts){
   const f = (n) => String(n).replace('.', ',');
   const ant = t.contratos_ant > 0 ? bioPct(t.ok_ant, t.contratos_ant) : null, dif = ant === null ? null : ntRound1(pct - ant);
-  const [a, m] = ntEstado.mes.split('-').map(Number), antRot = new Date(a, m - 2, 1).toLocaleDateString('pt-BR', { month: 'long' });
+  const [a, m] = bioEstado.mes.split('-').map(Number), antRot = new Date(a, m - 2, 1).toLocaleDateString('pt-BR', { month: 'long' });
   const partes = [];
   if(ant !== null) partes.push(`${antRot}: ${f(ant)}% · ${dif >= 0 ? '+' : ''}${f(dif)} p.p. no mês`);
   if(t.parado > 0 && t.contratos > 0) partes.push(`se os ${t.parado} em biometria convertessem: até ${f(bioPct(t.ok + t.parado, t.contratos))}%`);
@@ -20337,7 +20346,7 @@ function bioBarraHtml(l){
   return `<div class="bioBar"><div style="width:${w(l.ok)};background:var(--st-ganho)"></div><div style="width:${w(l.parado)};background:var(--st-andamento)"></div><div style="width:${w(l.perdeu)};background:var(--st-perdido)"></div></div>`;
 }
 function bioRankingHtml(rows, gestor){
-  const lista = rows.filter(l => l.contratos >= 10), pct = (l) => bioPct(l.ok, l.contratos), ord = ntEstado.bioOrdem;
+  const lista = rows.filter(l => l.contratos >= 10), pct = (l) => bioPct(l.ok, l.contratos), ord = bioEstado.ordem;
   lista.sort((x, y) => ord === 'desc' ? pct(y) - pct(x) : ord === 'par' ? y.parado - x.parado : pct(x) - pct(y));
   if(!lista.length) return '';
   return `<div class="bioLeg"><span><i style="background:var(--st-ganho)"></i>Convertido (Biometria → Pedido)</span><span><i style="background:var(--st-andamento)"></i>Em biometria agora</span><span><i style="background:var(--st-perdido)"></i>Perdido na biometria</span><span><i style="background:var(--c-cinza-claro)"></i>Outros</span></div>`
@@ -20346,19 +20355,33 @@ function bioRankingHtml(rows, gestor){
         + `<div class="bioBarCol">${bioBarraHtml(l)}<small>${l.ok} convertidos · ${l.parado} em biometria · ${l.perdeu} perdidos</small></div><div class="bioPill" style="background:var(${BIO_COR[pts]})">${String(p).replace('.', ',')}%</div></div>`; }).join('')
     + '<p class="ntNota">Consultores com menos de 10 contratos no mês ficam fora do ranking (entram no geral).</p>';
 }
-function bioRender(gestor){
-  const box = document.getElementById('bioCorpo');
-  if(!box) return;
-  const rows = ntEstado.bio || [];
-  if(!rows.length){ box.innerHTML = ''; return; }
-  const v = String(ntEstado.sel || '');
-  let sel, um = null;
-  if(v.startsWith('op:')){ const op = v.slice(3); sel = op === 'todas' ? rows : rows.filter(l => l.operacao === op); }
-  else { um = rows.find(l => String(l.neo_usuario_id) === v) || null; sel = um ? [um] : []; }
+function bioSelecao(rows){
+  const v = String(bioEstado.sel || '');
+  if(v.startsWith('op:')){
+    const op = v.slice(3), grupo = op === 'todas' ? rows : rows.filter(l => l.operacao === op);
+    if(grupo.length) return { grupo, rotulo: op === 'todas' ? 'Geral' : 'Operação ' + ntNomeOp(op) };
+  } else { const l = rows.find(x => String(x.neo_usuario_id) === v); if(l) return { um: l }; }
+  const ops = [...new Set(rows.map(l => l.operacao).filter(Boolean))];
+  bioEstado.sel = ops.length > 1 ? 'op:todas' : (ops.length === 1 ? 'op:' + ops[0] : String(rows[0].neo_usuario_id));
+  return bioSelecao(rows);
+}
+function bioRender(){
+  const card = document.getElementById('bioCard'), box = document.getElementById('bioCorpo');
+  if(!card || !box) return;
+  const rows = bioEstado.rows, gestor = !!currentUser && (currentUser.role === 'admin' || currentUser.role === 'supervisor');
+  if(!currentUser || !rows.length){ card.style.display = 'none'; box.innerHTML = ''; return; }
+  card.style.display = 'block';
+  const selM = document.getElementById('bioMes'), selC = document.getElementById('bioSel');
+  selM.innerHTML = ntMesesOpcoes().map(m => `<option value="${m}"${m === bioEstado.mes ? ' selected' : ''}>${escapeHtml(ntMesRotulo(m))}</option>`).join('');
+  selC.hidden = !gestor;
+  if(!gestor) bioEstado.sel = String(rows[0].neo_usuario_id);
+  const esc = bioSelecao(rows);
+  if(gestor){ selC.innerHTML = ntOpcoesSel(rows); selC.value = String(bioEstado.sel); }
+  const um = esc.um || null, sel = um ? [um] : esc.grupo;
   const t = bioSomar(sel), pct = bioPct(t.ok, t.contratos), pts = ntPontos('bio', pct, false);
-  const titulo = um ? um.nome : v.startsWith('op:') ? (v === 'op:todas' ? 'Geral' : 'Operação ' + ntNomeOp(v.slice(3))) : '';
-  const ordem = !um && sel.length > 1 ? `<select id="bioOrdem" class="rnSel" aria-label="Ordem do ranking"><option value="asc"${ntEstado.bioOrdem === 'asc' ? ' selected' : ''}>Menor conversão primeiro</option><option value="desc"${ntEstado.bioOrdem === 'desc' ? ' selected' : ''}>Maior conversão primeiro</option><option value="par"${ntEstado.bioOrdem === 'par' ? ' selected' : ''}>Mais em biometria</option></select>` : '';
-  box.innerHTML = `<section class="bioSec"><div class="bioHead"><h4>Conversão da biometria · ${escapeHtml(titulo)}</h4>${ordem}</div>`
+  document.getElementById('bioTitulo').textContent = !gestor ? 'Minha conversão da biometria' : um ? 'Conversão da biometria · ' + um.nome : 'Conversão da biometria · ' + esc.rotulo;
+  const ordem = !um && sel.length > 1 ? `<select id="bioOrdem" class="rnSel" aria-label="Ordem do ranking"><option value="asc"${bioEstado.ordem === 'asc' ? ' selected' : ''}>Menor conversão primeiro</option><option value="desc"${bioEstado.ordem === 'desc' ? ' selected' : ''}>Maior conversão primeiro</option><option value="par"${bioEstado.ordem === 'par' ? ' selected' : ''}>Mais em biometria</option></select>` : '';
+  box.innerHTML = `<section class="bioSec">` + (ordem ? `<div class="bioHead"><small>Contratos cadastrados no mês que saíram da fila Biometria para Pedido</small>${ordem}</div>` : '')
     + (t.contratos > 0 ? `<div class="bioTop">${bioMedidorHtml(pct, pts)}${bioKpisHtml(t, pct, pts)}</div>` : '<p class="ntNota">Sem contratos cadastrados neste mês.</p>')
     + (!um && sel.length > 1 ? bioRankingHtml(sel, gestor) : (um ? `<div class="bioLeg"></div>${bioBarraHtml(um)}` : '')) + '</section>';
 }
@@ -20386,7 +20409,6 @@ function ntRender(){
   document.getElementById('notaCorpo').innerHTML = `<div class="ntLayout">` + ntGraficoHtml(c)
     + `<div class="ntCards">${c.itens.map(i => `<div class="ntCard" style="border-top-color:var(${i.cor})"><span>${i.nome} · peso ${i.peso}</span><b>${escapeHtml(ntFmtValor(i))}</b><small>${String(i.pontos).replace('.', ',')} ${c.media ? 'pontos (média)' : 'pontos'}</small></div>`).join('')}</div></div>`
     + `<p class="ntNota">${aviso}</p>`;
-  bioRender(gestor);
 }
 // ---- "Como funciona": regras do gráfico num painel (faixas geradas de NT_FAIXAS, então nunca divergem do cálculo) ----
 const NT_PASSO = { bio: 0.01, vendaLead: 1, vendaMailing: 1, bl: 1, port: 1 };
@@ -20425,7 +20447,6 @@ function ntRegrasAbrir(){
   ov.onclick = (e) => { if(e.target === ov || e.target.closest('[data-nt-regras-fechar]')) fecharOverlay(ov); };
 }
 document.getElementById('notaAjuda').addEventListener('click', ntRegrasAbrir);
-document.getElementById('notaCard').addEventListener('click', (e) => { const r = e.target.closest('[data-bio-vend]'); if(r){ ntEstado.sel = r.dataset.bioVend; ntRender(); } });
 // Botões de operação do Dashboard (Apex / Campinas / Apex + Campinas) também mudam o gráfico da pontuação.
 function ntSeguirOperacao(op){
   ntEstado.sel = 'op:' + op;
@@ -20433,22 +20454,35 @@ function ntSeguirOperacao(op){
 }
 async function ntCarregar(){
   const g = ++ntEstado.geracao;
-  const [r, rb] = await Promise.all([ppSeguro(() => sb.rpc('pontuacao_mes', { p_mes: ntEstado.mes })), ppSeguro(() => sb.rpc('biometria_conversao_mes', { p_mes: ntEstado.mes }))]);
+  const r = await ppSeguro(() => sb.rpc('pontuacao_mes', { p_mes: ntEstado.mes }));
   if(g !== ntEstado.geracao) return;
   ntEstado.linhas = r && !r.error && Array.isArray(r.data) ? r.data : [];
-  ntEstado.bio = rb && !rb.error && Array.isArray(rb.data) ? rb.data : [];
   ntRender();
 }
+async function bioCarregar(){
+  const g = ++bioEstado.geracao;
+  const r = await ppSeguro(() => sb.rpc('biometria_conversao_mes', { p_mes: bioEstado.mes }));
+  if(g !== bioEstado.geracao) return;
+  bioEstado.rows = r && !r.error && Array.isArray(r.data) ? r.data : [];
+  bioRender();
+}
+function bioSeguirOperacao(op){ bioEstado.sel = 'op:' + op; if(bioEstado.rows.length) bioRender(); }
 function ntAbrir(){
   if(!currentUser || !['consultor', 'supervisor', 'admin'].includes(currentUser.role)){ ntEstado.linhas = []; ntRender(); return; }
   if(!ntEstado.mes) ntEstado.mes = ntMesesOpcoes()[0];
-  ntCarregar();
+  if(!bioEstado.mes) bioEstado.mes = ntEstado.mes;
+  ntCarregar(); bioCarregar();
 }
 document.getElementById('notaCard').addEventListener('change', async (e) => {
   if(e.target.id === 'notaMes'){ ntEstado.mes = e.target.value; ntCarregar(); return; }
-  if(e.target.id === 'bioOrdem'){ ntEstado.bioOrdem = e.target.value; ntRender(); return; }
   if(e.target.id === 'notaConsultor'){ ntEstado.sel = e.target.value; ntRender(); return; }
 });
+document.getElementById('bioCard').addEventListener('change', (e) => {
+  if(e.target.id === 'bioMes'){ bioEstado.mes = e.target.value; bioCarregar(); }
+  else if(e.target.id === 'bioSel'){ bioEstado.sel = e.target.value; bioRender(); }
+  else if(e.target.id === 'bioOrdem'){ bioEstado.ordem = e.target.value; bioRender(); }
+});
+document.getElementById('bioCard').addEventListener('click', (e) => { const r = e.target.closest('[data-bio-vend]'); if(r){ bioEstado.sel = r.dataset.bioVend; bioRender(); } });
 document.getElementById('meuDiaCard').addEventListener('click', function(ev){
   if(ev.target.closest('[data-tab]')) document.querySelector('#tabsNav button[data-tab="pedidosparados"]').click();
 });

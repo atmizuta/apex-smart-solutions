@@ -101,7 +101,7 @@ require('./renovacao_test_harness.js').rodar(`
   window.__bio = [B({ neo_usuario_id: 1, nome: 'Zz Caio' }), B({ neo_usuario_id: 2, nome: 'Aa Ana', ok: 20 }), B({ neo_usuario_id: 3, nome: 'Pouco', contratos: 4, ok: 4, perdeu: 0, parado: 0 })];
   window.__linhas = [L({ neo_usuario_id: 1, nome: 'Zz Caio' }), L({ neo_usuario_id: 2, nome: 'Aa Ana' }), L({ neo_usuario_id: 3, nome: 'Pouco' })];
   currentUser = { id: 'u-a', nome: 'Admin', role: 'admin', operacao: 'apex' };
-  ntEstado.sel = null; ntAbrir(); await espera(60);
+  bioEstado.sel = null; ntAbrir(); await espera(60);
   const bio = document.getElementById('bioCorpo');
   assert(window.__rpcCalls.some(x => x.nome === 'biometria_conversao_mes'), 'chama a RPC da biometria');
   assert(bio.textContent.includes('Conversão da biometria'), 'seção de biometria aparece');
@@ -109,16 +109,17 @@ require('./renovacao_test_harness.js').rodar(`
   eq(bio.querySelectorAll('.bioRow').length, 2, 'ranking sem quem tem menos de 10 contratos');
   eq(bio.querySelector('.bioRow').textContent.includes('Aa Ana'), true, 'menor conversão primeiro');
   bio.querySelector('.bioRow').click(); await espera(20);
-  eq(document.getElementById('notaConsultor').value, '2', 'clicar na linha seleciona o vendedor');
+  eq(document.getElementById('bioSel').value, '2', 'clicar na linha seleciona o vendedor');
+  assert(!document.getElementById('notaCard').contains(bio), 'biometria fora do card de pontuação');
   eq(bio.querySelectorAll('.bioRow').length, 0, 'vendedor único sem ranking');
   eq(bio.querySelector('[data-bio-pct]').textContent, '20%', 'conversão do vendedor');
   assert(!/#[0-9a-fA-F]{6}/.test(bio.innerHTML), 'biometria sem hex');
-  window.__bio = []; ntEstado.sel = null; ntAbrir(); await espera(60);
+  window.__bio = []; bioEstado.sel = null; ntAbrir(); await espera(60);
   eq(bio.innerHTML, '', 'sem dados: seção vazia');
   window.__bio = [B({ neo_usuario_id: 1, nome: 'Zz Caio' })];
   window.__linhas = [L({ neo_usuario_id: 1, nome: 'Zz Caio' })];
   currentUser = { id: 'u-c', nome: 'Zz Caio', role: 'consultor', operacao: 'apex' };
-  ntEstado.sel = null; ntAbrir(); await espera(60);
+  bioEstado.sel = null; ntAbrir(); await espera(60);
   eq(bio.querySelectorAll('.bioRow').length, 0, 'consultor: sem ranking');
   eq(bio.querySelector('[data-bio-pct]').textContent, '50%', 'consultor vê a própria conversão');
   // trocar o mês chama de novo
