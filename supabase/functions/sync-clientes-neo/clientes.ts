@@ -45,8 +45,12 @@ export function recortar(j: unknown): { dados: Cliente[]; nao_encontrados: strin
     nao_encontrados: (Array.isArray(r.cnpjsNaoEncontradosOuNaoAutorizados) ? r.cnpjsNaoEncontradosOuNaoAutorizados : []).map(dig),
   };
 }
+// Só código em caixa alta (ex.: LIMITE_API): o corpo pode trazer dado do cliente.
 export function codigoErro(corpo: string): string | null {
-  try { return txt(o(JSON.parse(corpo)).codigo)?.slice(0, 60) ?? null; } catch { return null; }
+  try {
+    const c = txt(o(JSON.parse(corpo)).codigo);
+    return c && /^[A-Z0-9_]{1,60}$/.test(c) ? c : null;
+  } catch { return null; }
 }
 export function segundos(h: string | null): number | null {
   if (h === null || h.trim() === "") return null;
@@ -55,5 +59,6 @@ export function segundos(h: string | null): number | null {
 }
 // O log leva só status e código: o corpo pode ter dado do cliente.
 export function textoErro(status: number, codigo: string | null, retry: string | null): string {
-  return `HTTP ${status}${codigo ? " " + codigo : ""}${retry ? ` (Retry-After ${retry}s)` : ""}`;
+  const s = segundos(retry);
+  return `HTTP ${status}${codigo ? " " + codigo : ""}${s !== null ? ` (Retry-After ${s}s)` : ""}`;
 }

@@ -46,10 +46,12 @@ test("recortar: sem lista dados é resposta inválida", () => {
 test("erros: código, Retry-After e texto sem token nem corpo", () => {
   assert.equal(codigoErro('{"codigo":"LIMITE_ITENS","mensagem":"Uma coleção excedeu 5.000 itens."}'), "LIMITE_ITENS");
   assert.equal(codigoErro("<html>erro com dado</html>"), null);
+  assert.equal(codigoErro('{"codigo":"x y<script>"}'), null);
   assert.equal(segundos("120"), 120);
   assert.equal(segundos(null), null);
   assert.equal(segundos("abc"), null);
   assert.equal(textoErro(429, "LIMITE_API", "120"), "HTTP 429 LIMITE_API (Retry-After 120s)");
+  assert.equal(textoErro(429, "LIMITE_API", "abc"), "HTTP 429 LIMITE_API");
   assert.equal(textoErro(500, null, null), "HTTP 500");
   assert.equal(ocultarToken("falhou em /consulta/tok123", "tok123"), "falhou em /consulta/***");
   const e = new TypeError("error sending request for url (https://api.xeotech.com.br/api/v1/clientes/consulta/tok123)");
