@@ -1,0 +1,59 @@
+// Funções puras da sync-clientes-neo (§181). Sem rede, testadas em clientes.test.ts.
+// shortcut: ocultarToken/erroSeguro copiados de ../consulta-pedido-neo/consulta.ts porque o deploy pelo conector
+// envia só esta pasta; juntar num _shared/ se o deploy passar a ser pela CLI.
+export function ocultarToken(msg: string, token: string): string {
+  if (!token) return String(msg);
+  let out = String(msg).split(token).join("***");
+  const cod = encodeURIComponent(token);
+  if (cod !== token) out = out.split(cod).join("***");
+  return out;
+}
+// Erro de rede (fetch) carrega a URL com o token: registra só o nome.
+export function erroSeguro(e: unknown, token: string): string {
+  const nome = (e as Error)?.name;
+  if (nome === "TypeError" || nome === "TimeoutError" || nome === "AbortError") return `Falha de rede: ${nome}`;
+  return ocultarToken(String((e as Error)?.message ?? e), token).slice(0, 500);
+}
+
+type Obj = Record<string, unknown>;
+const o = (v: unknown): Obj => (v && typeof v === "object" ? v as Obj : {});
+const txt = (v: unknown): string | null => (v === null || v === undefined || v === "" ? null : String(v));
+const num = (v: unknown): number | null => (v === null || v === undefined || v === "" || isNaN(Number(v)) ? null : Number(v));
+const dig = (v: unknown): string => String(v ?? "").replace(/\D/g, "");
+
+export type Cliente = {
+  cnpj: string; neo_cliente_id: number | null; nome: string | null; cidade: string | null; uf: string | null;
+  tags: string | null; classificacao: string | null; atualizado_neo_em: string | null;
+  responsaveis: { estrutura_usuario_id: number | null; nome: string | null; equipe: string | null; ativo: boolean }[];
+};
+// Recorte: pessoas, endereço, IE, observação, contatos, vencimentos e login NUNCA passam daqui.
+export function recortar(j: unknown): { dados: Cliente[]; nao_encontrados: string[] } | null {
+  const r = o(j);
+  if (!Array.isArray(r.dados)) return null;
+  return {
+    dados: r.dados.map((c0) => {
+      const c = o(c0);
+      return {
+        cnpj: dig(c.cpfCnpj), neo_cliente_id: num(c.id), nome: txt(c.nome), cidade: txt(c.cidade), uf: txt(c.estado),
+        tags: txt(c.tags), classificacao: txt(c.classificacao), atualizado_neo_em: txt(c.dataHoraAtualizacao),
+        responsaveis: (Array.isArray(c.responsaveis) ? c.responsaveis : []).map((x0) => {
+          const x = o(x0);
+          return { estrutura_usuario_id: num(x.estruturaUsuarioId), nome: txt(x.nome), equipe: txt(x.equipeNome), ativo: x.ativo !== false };
+        }),
+      };
+    }),
+    nao_encontrados: (Array.isArray(r.cnpjsNaoEncontradosOuNaoAutorizados) ? r.cnpjsNaoEncontradosOuNaoAutorizados : []).map(dig),
+  };
+}
+export function codigoErro(corpo: string): string | null {
+  try { return txt(o(JSON.parse(corpo)).codigo)?.slice(0, 60) ?? null; } catch { return null; }
+}
+export function segundos(h: string | null): number | null {
+  if (h === null || h.trim() === "") return null;
+  const n = Number(h);
+  return Number.isFinite(n) && n >= 0 ? Math.ceil(n) : null;
+}
+// O log leva só status e código: o corpo pode ter dado do cliente.
+export function textoErro(status: number, codigo: string | null, retry: string | null): string {
+  return `HTTP ${status}${codigo ? " " + codigo : ""}${retry ? ` (Retry-After ${retry}s)` : ""}`;
+}
