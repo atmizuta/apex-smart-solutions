@@ -13070,7 +13070,7 @@ function renderProposalBody(){
         <div style="width:90px;margin:0"><label>Qtde. linhas</label>
           <input type="number" class="propSitAtualQtd" data-idx="${idx}" min="1" step="1" value="${g.qtd}"></div>
         <div style="width:80px;margin:0"><label>GB</label>
-          <input type="number" class="propSitAtualGb" data-idx="${idx}" min="0" step="1" value="${g.gb || ''}" placeholder="digite"></div>
+          <input type="number" class="propSitAtualGb" data-idx="${idx}" min="0" step="1" value="${g.gb || ''}" placeholder="digite o GB"${g.gb ? '' : ' style="border-color:var(--red)" aria-invalid="true"'}></div>
         <div style="width:130px;margin:0"><label>Valor/linha (R$)</label>
           <input type="number" class="propSitAtualValor" data-idx="${idx}" min="0" step="0.01" value="${g.valorUnit}"></div>
         <button type="button" class="btnRemoveSitAtual" data-idx="${idx}" style="background:none;border:1px solid var(--red);color:var(--red);border-radius:6px;padding:8px 10px;cursor:pointer;height:38px">Remover</button>
@@ -14325,6 +14325,7 @@ function buildPropostaDocModel(){
       subtotal: g.offer.valor * g.qtd,
       qtd: g.qtd,
       gb: g.offer.gb,
+      base: `${g.qtd}× ${g.offer.gb}GB${sufixoMonitor(g)}`,
     }));
   } else if(!proposalState.incluirRenovacao){
     // 25/09/2026: usa a mesma lógica de usarRenewGruposAvulsa() (não só "avulsa") — a avulsa tipo
@@ -14338,7 +14339,30 @@ function buildPropostaDocModel(){
     subtotal: g.offer.valor * g.qtd,
     qtd: g.qtd,
     gb: g.offer.gb,
+    base: `${g.qtd}× ${g.offer.gb}GB${sufixoMonitor(g)}`,
   }));
+
+  // 03/12/2026 (pedido do Anderson: "o Claro Monitor não entra na soma da proposta"): o Monitor lançado em "Outras
+  // ofertas" (extras tipo 'monitor') ficava só no total do modelo; as tabelas do Word/PDF somam as linhas visíveis e
+  // o deixavam de fora. Agora ele é SOMADO AO VALOR DA LINHA móvel (rateado pela quantidade de linhas), e o total
+  // da tabela passa a bater com o total da proposta. Sem linha móvel na proposta, entra como linha própria.
+  let valorMonitor = 0;
+  if(proposalState.incluirExtras){
+    (proposalState.extras || []).forEach(g => { if(g.tipo === 'monitor') valorMonitor += (g.valorUnit || 0) * (g.qtd || 0); });
+  }
+  const moveisComValor = itensMoveis.filter(it => it.subtotal !== null && it.qtd > 0);
+  let monitorNaLinha = false;
+  if(valorMonitor > 0 && moveisComValor.length){
+    const totalQtd = moveisComValor.reduce((sum, it) => sum + it.qtd, 0);
+    let resto = Math.round(valorMonitor * 100);
+    moveisComValor.forEach((it, i) => {
+      const parte = i === moveisComValor.length - 1 ? resto : Math.round(valorMonitor * 100 * it.qtd / totalQtd);
+      resto -= parte;
+      it.subtotal = Math.round((it.subtotal + parte / 100) * 100) / 100;
+      it.desc = `${it.base}${/Claro Monitor/.test(it.base) ? '' : ' + Claro Monitor'} — ${fmtBRL(it.subtotal / it.qtd)}/linha`;
+    });
+    monitorNaLinha = true;
+  }
 
   let itensNovaProposta;
   if(proposalState.consolidarValores && itensMoveis.some(it => it.subtotal !== null)){
@@ -14379,19 +14403,14 @@ function buildPropostaDocModel(){
   // na tabela — seu valor continua entrando no TOTAL (somado abaixo, junto dos itens visíveis) e ele
   // passa a ser citado na lista de benefícios. Outras ofertas manuais (extras que não são Monitor)
   // continuam itemizadas normalmente, sem mudança.
-  let valorMonitor = 0;
   if(proposalState.incluirExtras){
     (proposalState.extras || []).forEach(g => {
       const subtotal = (g.valorUnit || 0) * (g.qtd || 0);
-      if(g.tipo === 'monitor'){
-        valorMonitor += subtotal;
-      } else {
-        itensNovaProposta.push({ item: propExtraRotulo(g), desc: `${g.qtd}× ${fmtBRL(g.valorUnit)}/un`, subtotal });
-      }
+      if(g.tipo !== 'monitor') itensNovaProposta.push({ item: propExtraRotulo(g), desc: `${g.qtd}× ${fmtBRL(g.valorUnit)}/un`, subtotal });
     });
   }
-  const totalItensVisiveis = itensNovaProposta.reduce((s, it) => s + (it.subtotal || 0), 0);
-  const totalNovaProposta = totalItensVisiveis + valorMonitor;
+  if(valorMonitor > 0 && !monitorNaLinha) itensNovaProposta.push({ item: 'Claro Monitor', desc: 'Jornada Mobilidade', subtotal: valorMonitor });
+  const totalNovaProposta = itensNovaProposta.reduce((s, it) => s + (it.subtotal || 0), 0);
 
   // ===== benefícios inclusos — badges (não são os logos oficiais dos apps, são selos com a cor da
   // marca de cada um) + lista de extras específicos das ofertas usadas, tirado do book =====
@@ -14983,7 +15002,14 @@ async function baixarDocxTimbrado(){
 // um arquivo docx editável?"): substitui o antigo generateProposalPDF(). Monta o modelo (síncrono),
 // registra no funil de vendas ANTES da parte assíncrona (pra manter o mesmo comportamento síncrono
 // que os testes do funil já esperavam com doc.save()), e só depois monta/baixa o Word.
+// 03/12/2026: a Situação Atual do documento mostra o GB de cada plano; a base não traz GB, então sem digitar ele sai em branco.
+function avisarGbSituacaoAtual(){
+  if(proposalState.modoManual) return;
+  const faltando = (proposalState.situacaoAtualGrupos || []).some(g => g.qtd > 0 && !(g.gb > 0));
+  if(faltando) mostrarAviso('Atenção: falta informar o GB de um plano atual — a Situação Atual do documento sai sem o GB dessa linha.', 'info');
+}
 async function generateProposalDocx(){
+  avisarGbSituacaoAtual();
   const modelo = buildPropostaDocModel();
   const client = proposalState.client;
 
@@ -15265,6 +15291,7 @@ function montarPdfProposta(modelo){
 // proposta "oficial", só que em PDF em vez de .docx — qualquer uma das duas conta como a proposta
 // ter sido gerada).
 function generateProposalPdfConsultor(){
+  avisarGbSituacaoAtual();
   const modelo = buildPropostaDocModel();
   const client = proposalState.client;
   registrarPropostaNoFunil(modelo.destaque.valorProposto, modelo.atual);
@@ -15489,6 +15516,7 @@ function montarPdfPropostaCliente(modelo){
   return doc;
 }
 function generateProposalPdfCliente(){
+  avisarGbSituacaoAtual();
   const modelo = buildPropostaDocModel();
   const client = proposalState.client;
   try{
