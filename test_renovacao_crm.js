@@ -80,6 +80,22 @@ require('./renovacao_test_harness.js').rodar(`
   window.__tabelas.renovacao_resumo = [{ consultor_id: 'u-a', consultor_nome: 'Zza Teste', carteira: 6, contatados: 3, efetivo_mais: 1, propostas_mais: 0, renovados: 0, perdidos: 0,
     linhas_renovadas: 0, bl_vendida: 0, sol_digitais: 0, retornos_atrasados: 0, a_completar: 0, desqualificados: 1, ganho_pedido: 0, ganho_ativado: 0, valor_ganho: 1500, sem_contato_7d: 1, prioritarios: 4, prioritarios_sem_toque: 2 }];
   await rnCarregar(); rnTrocarAba('resumo'); await espera(40);
+  // ==== transferir um cliente na ficha: só admin/supervisor ====
+  window.__tabelas.profiles = [{ id: 'u-a', nome: 'Zza Teste', equipe: 'renovacao' }, { id: 'u-b', nome: 'Zzb Outro', equipe: 'renovacao' }];
+  await rnCarregar(); await espera(40);
+  await rnAbrirFicha(2); await espera(30);
+  const sT = document.getElementById('rnTransfPara');
+  assert(sT && [...sT.options].some(o => o.value === 'u-b'), 'admin vê o campo Transferir na ficha');
+  window.__escritas.length = 0;
+  sT.value = 'u-b'; document.querySelector('[data-rn-transferir]').click(); await espera(40);
+  const wT = window.__escritas.find(x => x.tabela === 'renovacao_carteira' && x.patch && x.patch.consultor_id === 'u-b');
+  assert(wT, 'transferência grava o novo consultor_id');
+  eq(rnEstado.lista.find(x => x.id === 2).consultor_id, 'u-b', 'lista local atualizada');
+  currentUser = { id: 'u-a', nome: 'Zza Teste', role: 'consultor', operacao: 'apex', equipe: 'renovacao' };
+  rnRenderFicha();
+  assert(!document.getElementById('rnTransfPara'), 'consultor não vê o campo Transferir');
+  currentUser = { id: 'u-adm', nome: 'Zzadm Teste', role: 'admin', operacao: 'apex' };
+  rnFecharFicha();
   const res = document.getElementById('rnResumo').textContent.replace(/\\s+/g, ' ');
   assert(/sem contato há \\+7 dias/.test(res) && /valor ganho/.test(res), 'cartões novos do resumo');
   assert(/Funil por etapa/.test(res) && /9-Desqualificado/.test(res) && /0-Não trabalhado/.test(res), 'funil por etapa');
@@ -281,13 +297,21 @@ require('./renovacao_test_harness.js').rodar(`
   cx('[data-rn-contato-salvar]').click(); await espera(30);
   const ct = window.__escritas.filter(x => x.tabela === 'renovacao_contatos' && x.op === 'insert').pop();
   eq([ct.patch.telefone, ct.patch.email, ct.patch.decisor, ct.patch.principal, ct.patch.carteira_id], ['19999990002', 'maria@zz.invalid', true, true, 900], 'contato gravado com telefone só dígitos');
-  assert(cx('.rnFichaAcoes a[href="tel:19999990002"]') && cx('.rnFichaAcoes a[href^="https://wa.me/5519999990002"]') && cx('.rnFichaAcoes a[href="mailto:maria@zz.invalid"]'), 'WhatsApp, Ligar e E-mail oferecem o telefone do contato');
+  assert(cx('.rnFichaAcoes a[href="tel:19999990002"]') && cx('.rnFichaAcoes a[data-rn-wa="-1"][href="https://wa.me/5519900000001"]') && cx('.rnFichaAcoes a[href="mailto:maria@zz.invalid"]'), 'WhatsApp, Ligar e E-mail oferecem o telefone do contato');
   // WhatsApp/Ligar deixam escolher: cadastro Claro (oficial) ou contato do consultor
   const menus = [...document.querySelectorAll('#rnFichaCorpo .rnFichaAcoes .rnTelMenu')];
   eq(menus.length, 2, 'WhatsApp e Ligar viram menu quando há mais de um telefone');
-  const opW = [...menus[0].querySelectorAll('a')];
-  eq(opW.map(a => a.getAttribute('href')), ['https://wa.me/5519900000001', 'https://wa.me/5519999990002'], 'WhatsApp: Claro primeiro, depois o contato');
-  assert(opW[0].textContent.includes('Cadastro Claro') && opW[1].textContent.includes('Zz Maria') && opW[1].textContent.includes('principal'), 'rótulos: cadastro Claro e contato (principal)');
+  const opW = [...menus[0].querySelectorAll('a[data-rn-wa]')], radW = [...menus[0].querySelectorAll('[data-rn-wa-tel]')];
+  eq(opW.length, 5, 'WhatsApp: 4 mensagens + abrir sem mensagem');
+  eq(radW.map(x => x.value), ['19900000001', '19999990002'], 'WhatsApp: escolhe o telefone (Claro primeiro, depois o contato)');
+  assert(menus[0].textContent.includes('Cadastro Claro') && menus[0].textContent.includes('Zz Maria') && menus[0].textContent.includes('principal'), 'rótulos: cadastro Claro e contato (principal)');
+  eq(opW[4].getAttribute('href'), 'https://wa.me/5519900000001', 'sem mensagem: link simples');
+  const tx = decodeURIComponent(opW[0].getAttribute('href').split('?text=')[1]);
+  assert(opW[0].getAttribute('href').startsWith('https://wa.me/5519900000001?text=') && !/\{[^}]+\}/.test(tx) && tx.includes('Apex Smart Solutions'), 'mensagem 1 formatada, sem campos pendentes');
+  assert(opW.every((a, i) => i === 4 || !/\{[^}]+\}/.test(decodeURIComponent(a.getAttribute('href').split('?text=')[1]))), 'as 4 mensagens sem campos pendentes');
+  radW[1].checked = true; radW[1].dispatchEvent(new window.Event('change', { bubbles: true }));
+  assert(opW.every(a => a.getAttribute('href').startsWith('https://wa.me/5519999990002')), 'trocar o telefone atualiza os 5 links');
+  radW[0].checked = true; radW[0].dispatchEvent(new window.Event('change', { bubbles: true }));
   eq([...menus[1].querySelectorAll('a')].map(a => a.getAttribute('href')), ['tel:19900000001', 'tel:19999990002'], 'Ligar: os mesmos dois telefones');
   const btM = cx('.rnFichaAcoes [data-rn-tel-menu]');
   assert(menus[0].hidden, 'menu começa fechado'); btM.click();

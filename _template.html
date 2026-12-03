@@ -458,6 +458,15 @@
   .dashFunil .dfStat b{display:block;font-family:var(--font-head);font-size:26px;font-weight:600;color:var(--c-sinal);line-height:1.05;}
   .dashFunil .dfStat span{font-size:var(--fs-xs);color:var(--muted);text-transform:uppercase;letter-spacing:.06em;}
   .dashFunil .dfAlert{display:flex;align-items:center;gap:var(--space-2);background:var(--st-perdido-bg);color:var(--st-perdido);padding:10px 12px;border-radius:var(--radius);font-size:var(--fs-sm);font-weight:600;margin-top:var(--space-3);cursor:pointer;}
+  #notaCard{--nt-1:var(--c-sinal);--nt-2:var(--st-andamento);--nt-3:var(--c-grafite);--nt-4:var(--c-cinza);}
+  #notaCard .ntCtl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+  #notaCard .ntGraf{width:100%;max-width:520px;height:auto;display:block;margin:0 auto;}
+  #notaCard .ntCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:var(--space-3);}
+  #notaCard .ntCard{border:1px solid var(--c-linha);border-radius:var(--radius);padding:10px 12px;background:var(--c-branco);border-top-width:3px;}
+  #notaCard .ntCard span{display:block;font-size:var(--fs-xs);color:var(--muted);text-transform:uppercase;letter-spacing:.06em;}
+  #notaCard .ntCard b{display:block;font-family:var(--font-head);font-size:20px;font-weight:600;line-height:1.2;margin-top:2px;}
+  #notaCard .ntCard small{color:var(--muted);font-size:var(--fs-xs);}
+  #notaCard .ntNota{font-size:var(--fs-sm);color:var(--muted);margin:var(--space-3) 0 0;display:flex;gap:var(--space-3);align-items:center;flex-wrap:wrap;}
   .dashFunil .dfAlert::before{content:"";width:16px;height:14px;flex:none;background:currentColor;clip-path:polygon(50% 0,100% 100%,0 100%);}
 
   /* funil (kanban) */
@@ -1063,6 +1072,9 @@
   .rnTelMenu[hidden]{display:none;}
   .rnTelOp{display:flex;flex-direction:column;padding:8px 10px;border-radius:var(--radius);color:var(--ml-ink);text-decoration:none;}
   .rnTelOp:hover,.rnTelOp:focus-visible{background:var(--c-papel);}
+  .rnWaTels{display:grid;gap:2px;padding:4px 6px 8px;border-bottom:1px solid var(--c-linha);}.rnWaT{font-size:11px;font-weight:700;text-transform:uppercase;color:var(--ml-ink-2);padding:4px 10px 0;}
+  .rnWaTels .rnWaT{padding:0 0 2px;}
+  .rnTransf{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin:8px 0;}
   .rnTelOp small{color:var(--ml-ink-3);font-size:var(--fs-xs);}
   .rnAtvBarra{display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:flex-end;margin-bottom:var(--space-3);}
   .rnAtvBarra label{display:flex;flex-direction:column;gap:4px;font-size:var(--fs-xs);font-weight:600;color:var(--ml-ink-3);}
@@ -2621,6 +2633,12 @@
         <button type="button" class="filterPill active" data-operacao="apex">Operação Apex</button>
         <button type="button" class="filterPill" data-operacao="campinas">Operação Campinas</button>
         <button type="button" class="filterPill" data-operacao="todas">Apex + Campinas</button>
+      </div>
+      <!-- Pontuação do vendedor (§178): gráfico circular com 4 indicadores do mês e nota de 0 a 10 (ntAbrir) -->
+      <div class="dashFunil" id="notaCard" style="display:none">
+        <div class="dfHead"><h3 id="notaTitulo">Pontuação do mês</h3>
+          <div class="ntCtl"><select id="notaConsultor" class="rnSel" aria-label="Vendedor" hidden></select><select id="notaMes" class="rnSel" aria-label="Mês"></select></div></div>
+        <div id="notaCorpo"></div>
       </div>
       <!-- "Meu dia" (30/09/2026): resumo do consultor logado; só aparece para role=consultor (ppRenderMeuDia) -->
       <div class="dashFunil" id="meuDiaCard" style="display:none">
@@ -4206,7 +4224,7 @@ document.getElementById('tabsNav').addEventListener('click', function(e){
   if(btn.dataset.tab === 'basedados') renderDataInfo();
   if(btn.dataset.tab === 'funil') loadFunil();
   if(btn.dataset.tab === 'movimentacao') loadMovimentacao();
-  if(btn.dataset.tab === 'producao') loadProducaoDashboard();
+  if(btn.dataset.tab === 'producao'){ loadProducaoDashboard(); ntAbrir(); }
   if(btn.dataset.tab === 'conversao') loadConversaoVendas();
     if(btn.dataset.tab === 'meusleads'){
       if(cvSoConversao()) kbTrocarAba('conversao');
@@ -4662,6 +4680,19 @@ function rnAbrirFechamento(id, status){
     if(await rnSalvar(id, patch)) fecharOverlay(ov);
   };
 }
+// Transferência de UM cliente (ficha) — só admin/supervisor; a RLS e o gatilho do banco também exigem isso, e o histórico registra a troca.
+async function rnTransferirFicha(){
+  const id = rnEstado.fichaId, sel = document.getElementById('rnTransfPara'), para = sel && sel.value;
+  const r = rnEstado.lista.find(x => x.id === id);
+  if(!rnGestor() || !r) return;
+  if(!para){ mostrarAviso('Escolha para qual consultor transferir.', 'info'); return; }
+  if(para === r.consultor_id){ mostrarAviso('O cliente já está com este consultor.', 'info'); return; }
+  const res = await ppSeguro(() => sb.from('renovacao_carteira').update({ consultor_id: para }).eq('id', id));
+  if(!res || res.error){ mostrarAviso('Não foi possível transferir agora.', 'erro'); return; }
+  r.consultor_id = para;
+  mostrarAviso(`${r.razao_social || 'Cliente'} transferido para ${rnNomeConsultor(para)}.`, 'ok');
+  rnRender(); rnRenderFicha();
+}
 async function rnRedistribuir(){
   const para = document.getElementById('rnPassarPara').value;
   const noFiltro = new Set(rnFiltrar(rnEstado.lista, rnEstado.filtros, rnAgora()).map(r => r.id));
@@ -5004,19 +5035,52 @@ function rnTelefonesFicha(r){
   ((rnEstado.ficha && rnEstado.ficha.contatos) || []).forEach(c => add(c.telefone, c.nome || 'Contato do consultor', [c.cargo, c.principal ? 'principal' : '', c.decisor ? 'decisor' : ''].filter(Boolean).join(' · ')));
   return lista;
 }
-function rnTelBotaoHtml(tels, canal){
+// Mensagens prontas do WhatsApp (Renovação). Campos: {nome} contato, {vendedor} consultor logado, {sua empresa}, {empresa do cliente}, {data} fim da fidelidade.
+const RN_WA_EMPRESA = 'Apex Smart Solutions';
+const RN_WA_MSGS = [
+  ['Aviso antecipado', 'Olá, {nome}! Tudo bem? Aqui é {vendedor}, da {sua empresa}, agente autorizado Claro Empresas. 😊\n\nPassando para avisar que o período de fidelidade das linhas da {empresa do cliente} termina em {data}.\n\nDepois dessa data, as condições promocionais do plano podem deixar de valer e a fatura pode ficar mais cara.\n\nPosso te enviar uma proposta de renovação com valores atualizados? É rapidinho.'],
+  ['Fidelidade já vencida', 'Olá, {nome}! Aqui é {vendedor}, agente autorizado Claro Empresas.\n\nVerifiquei que a fidelidade das linhas da {empresa do cliente} já terminou. Com isso, o plano pode perder as condições promocionais e ter aumento nas próximas faturas.\n\nJá deixei separada uma proposta de renovação com valores mais competitivos. Prefere que eu envie por aqui ou fazemos uma ligação rápida?'],
+  ['Foco em economia', 'Oi, {nome}! Tenho uma boa notícia para a {empresa do cliente}. 📲\n\nComo a fidelidade das suas linhas Claro termina em {data}, esse é o momento ideal para renovar com condições melhores que as atuais.\n\nQuer que eu faça uma simulação sem compromisso? Te mando aqui mesmo.'],
+  ['Lembrete (follow-up)', 'Oi, {nome}! Retomando o assunto da renovação das linhas Claro da {empresa do cliente}.\n\nComo a fidelidade termina em {data}, quanto antes resolvermos, menor o risco de aumento na fatura.\n\nPosso te ligar hoje ou amanhã? Qual horário fica melhor?'],
+];
+function rnTitulo(t){
+  const minus = ['de', 'da', 'do', 'das', 'dos', 'e'], sigla = ['ltda', 'me', 'epp', 'eireli', 'mei', 'sa', 's/a', 'cia'];
+  return String(t || '').trim().toLowerCase().split(/\s+/).filter(Boolean).map((w, i) => sigla.includes(w) ? w.toUpperCase() : (i && minus.includes(w) ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
+}
+function rnWaData(r){
+  const t = Number(r && r.tempo_contrato_voz), falta = Number.isFinite(t) ? Math.max(0, RN_FUT_MESES_APTO - t) : 0;
+  if(!falta) return 'breve';
+  const [a, m] = hojeSP().split('-').map(Number);
+  return new Date(a, m - 1 + falta, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+}
+function rnWaTexto(i, r){
+  const nome = rnTitulo(String((r && r.nome_adm) || '').trim().split(/\s+/)[0]);
+  let txt = RN_WA_MSGS[i][1];
+  if(!nome) txt = txt.replace(/,\s*\{nome\}/g, '').replace(/\s*\{nome\}/g, '');
+  return txt.replace(/\{nome\}/g, nome).replace(/\{vendedor\}/g, rnTitulo((currentUser && currentUser.nome) || '')).replace(/\{sua empresa\}/g, RN_WA_EMPRESA)
+    .replace(/\{empresa do cliente\}/g, rnTitulo((r && r.razao_social) || 'sua empresa')).replace(/\{data\}/g, rnWaData(r));
+}
+function rnWaHref(d, i, r){ return 'https://wa.me/55' + d + (i >= 0 ? '?text=' + encodeURIComponent(rnWaTexto(i, r)) : ''); }
+function rnWaSugerida(r){ const a = String((r && r.apto) || '').toUpperCase(); return a === 'APTO' ? 1 : /PARA APTO/.test(a) ? 0 : -1; }
+function rnTelBotaoHtml(tels, canal, r){
   const wa = canal === 'WhatsApp';
-  const href = (t) => (wa ? 'https://wa.me/55' + escapeHtml(t.d) : 'tel:' + escapeHtml(t.d));
-  const alvo = wa ? ' target="_blank" rel="noopener"' : '';
-  if(tels.length === 1) return `<a class="kbBtn ${wa ? 'kbBtnP' : 'kbBtnQ'}" data-rn-canal="${canal}"${alvo} href="${href(tels[0])}">${wa ? 'WhatsApp' : 'Ligar'}</a>`;
-  return `<span class="rnTelWrap"><button type="button" class="kbBtn ${wa ? 'kbBtnP' : 'kbBtnQ'}" data-rn-tel-menu aria-haspopup="true" aria-expanded="false">${wa ? 'WhatsApp' : 'Ligar'} ▾</button>
-    <span class="rnTelMenu" hidden>${tels.map(t => `<a class="rnTelOp" data-rn-canal="${canal}"${alvo} href="${href(t)}"><b>${escapeHtml(rnFoneFmt(t.d))}</b><small>${escapeHtml([t.rotulo, t.tag].filter(Boolean).join(' · '))}</small></a>`).join('')}</span></span>`;
+  if(wa){
+    const sug = rnWaSugerida(r);
+    const ops = RN_WA_MSGS.map((m, i) => ({ i, t: m[0] })).concat([{ i: -1, t: 'Abrir sem mensagem' }]);
+    return `<span class="rnTelWrap"><button type="button" class="kbBtn kbBtnP" data-rn-tel-menu aria-haspopup="true" aria-expanded="false">WhatsApp ▾</button>
+    <span class="rnTelMenu" hidden>${tels.length > 1 ? `<span class="rnWaTels"><small class="rnWaT">Enviar para</small>${tels.map((t, k) => `<label class="rnCheck"><input type="radio" name="rnWaTel" data-rn-wa-tel value="${escapeHtml(t.d)}"${k === 0 ? ' checked' : ''}> <b>${escapeHtml(rnFoneFmt(t.d))}</b> <small>${escapeHtml([t.rotulo, t.tag].filter(Boolean).join(' · '))}</small></label>`).join('')}</span>` : ''}
+      <small class="rnWaT">Mensagem</small>${ops.map(o => `<a class="rnTelOp" data-rn-canal="WhatsApp" data-rn-wa="${o.i}" target="_blank" rel="noopener" href="${escapeHtml(rnWaHref(tels[0].d, o.i, r))}" title="${escapeHtml(o.i >= 0 ? rnWaTexto(o.i, r) : 'Abre o WhatsApp com a conversa vazia')}"><b>${escapeHtml(o.t)}${o.i === sug ? ' ★' : ''}</b><small>${o.i >= 0 ? escapeHtml(rnWaTexto(o.i, r).split('\n')[0].slice(0, 70)) : 'só abre a conversa'}</small></a>`).join('')}</span></span>`;
+  }
+  const href = (t) => 'tel:' + escapeHtml(t.d);
+  if(tels.length === 1) return `<a class="kbBtn kbBtnQ" data-rn-canal="${canal}" href="${href(tels[0])}">Ligar</a>`;
+  return `<span class="rnTelWrap"><button type="button" class="kbBtn kbBtnQ" data-rn-tel-menu aria-haspopup="true" aria-expanded="false">Ligar ▾</button>
+    <span class="rnTelMenu" hidden>${tels.map(t => `<a class="rnTelOp" data-rn-canal="${canal}" href="${href(t)}"><b>${escapeHtml(rnFoneFmt(t.d))}</b><small>${escapeHtml([t.rotulo, t.tag].filter(Boolean).join(' · '))}</small></a>`).join('')}</span></span>`;
 }
 function rnFichaAcoesHtml(r){
   const tels = rnTelefonesFicha(r);
   const cont = ((rnEstado.ficha && rnEstado.ficha.contatos) || []);
   const pc = cont.find(c => c.principal && c.email) || cont.find(c => c.email) || null;
-  return (tels.length ? rnTelBotaoHtml(tels, 'WhatsApp') + rnTelBotaoHtml(tels, 'Ligação') : '<span class="kbMeta">Sem telefone.</span>')
+  return (tels.length ? rnTelBotaoHtml(tels, 'WhatsApp', r) + rnTelBotaoHtml(tels, 'Ligação', r) : '<span class="kbMeta">Sem telefone.</span>')
     + (pc ? `<a class="kbBtn kbBtnQ" href="mailto:${escapeHtml(pc.email)}">E-mail</a>` : '')
     + (rnEncerrado(r.status) ? '<span class="kbMeta">Reabra a etapa para gerar proposta.</span>' : `<button type="button" class="kbBtn kbBtnQ" data-rn-gerar="${r.id}">Gerar proposta</button>`);
 }
@@ -5102,8 +5166,14 @@ function rnTelAlternar(btn){
   rnTelFechar(m); m.hidden = !m.hidden; btn.setAttribute('aria-expanded', m.hidden ? 'false' : 'true');
 }
 document.addEventListener('click', (e) => { if(!e.target.closest('.rnTelWrap') || e.target.closest('.rnTelOp')) rnTelFechar(null); });
+document.getElementById('rnFicha').addEventListener('change', (e) => {
+  const t = e.target.closest && e.target.closest('[data-rn-wa-tel]'); if(!t) return;
+  const r = (rnEstado.lista || []).find(x => x.id === rnEstado.fichaId) || {};
+  t.closest('.rnTelMenu').querySelectorAll('a[data-rn-wa]').forEach(a => { a.setAttribute('href', rnWaHref(t.value, Number(a.dataset.rnWa), r)); });
+});
 document.getElementById('rnFicha').addEventListener('click', (e) => {
   const g = (sel) => e.target.closest(sel);
+  if(g('[data-rn-transferir]')){ rnTransferirFicha(); return; }
   let x;
   if((x = g('[data-rn-tel-menu]'))){ rnTelAlternar(x); return; }
   if(g('[data-rn-nota-add]')) rnNotaAdicionar();
@@ -5169,6 +5239,7 @@ function rnRenderFicha(){
     <p class="kbMeta rnFichaOport">${escapeHtml([r.oportunidade, r.fatura != null ? 'fatura ' + fmtBRL(r.fatura) + '/mês' : '', r.fixa_viavel ? 'fixa viável' : '', r.movimentacao,
       r.consultor_anterior && r.consultor_anterior !== rnNomeConsultor(r.consultor_id).split(' ')[0] ? 'antes: ' + r.consultor_anterior : ''].filter(Boolean).join(' · '))}</p>
     <div class="rnFichaAcoes">${rnFichaAcoesHtml(r)}</div>
+    ${rnGestor() ? `<div class="rnTransf"><label class="rnFiltroF"><span class="rnFiltroT">Transferir para outro consultor</span><select id="rnTransfPara" class="rnSel" aria-label="Transferir para">${rnOpcoes((rnEstado.perfis || []).filter(p => p.id !== r.consultor_id).map(p => [p.id, p.nome]), '', 'Escolha o consultor…')}</select></label><button type="button" class="kbBtn kbBtnP kbBtnSm" data-rn-transferir>Transferir</button></div>` : ''}
     ${(r.etiquetas || []).length ? `<p class="kbMeta">${r.etiquetas.map(t => `<span class="rnTag">${escapeHtml(t)}</span>`).join(' ')}</p>` : ''}
     <p class="rnProxCard"><b>Próximo passo:</b> ${rnProximoPassoHtml(r, rnAgora())}</p>
     </div>
@@ -20060,6 +20131,108 @@ document.getElementById('panel-pedidosparados').addEventListener('change', funct
   if(!f) return;
   if(f.dataset.ppf === 'etapa') ppEstado.fEtapa = f.value; else ppEstado.fNivel = f.value;
   ppRender();
+});
+// ===== Pontuação do vendedor (§178): 4 indicadores do mês viram pontos de 0 a 10; nota = soma ponderada ÷ 10 =====
+const NT_INDICADORES = [
+  { k: 'bio', nome: 'Biometria', peso: 3, cor: '--nt-1' },
+  { k: 'venda', nome: 'Venda bruta', peso: 3, cor: '--nt-2' },
+  { k: 'bl', nome: 'Banda Larga', peso: 3, cor: '--nt-3' },
+  { k: 'port', nome: 'Portabilidade', peso: 1, cor: '--nt-4' },
+];
+// limites superiores de cada faixa (0 / 4 / 6 / 8 / 10 pontos); acima do último limite = 10
+const NT_FAIXAS = {
+  bio: [29.99, 49.99, 69.99, 80],
+  vendaLead: [800, 1250, 1600, 2000], vendaMailing: [500, 900, 1100, 1600],
+  bl: [0, 3, 5, 7],
+  port: [10, 20, 40, 60],
+};
+function ntPontosPorFaixa(v, lim){ return v <= lim[0] ? 0 : v <= lim[1] ? 4 : v <= lim[2] ? 6 : v <= lim[3] ? 8 : 10; }
+function ntPontos(k, v, mailing){
+  if(k === 'venda') return ntPontosPorFaixa(v, mailing ? NT_FAIXAS.vendaMailing : NT_FAIXAS.vendaLead);
+  return ntPontosPorFaixa(v, NT_FAIXAS[k]);
+}
+function ntRound1(n){ return Math.round(Number(n) * 10) / 10; }
+function ntCalcular(l){
+  const valores = {
+    bio: l.contratos > 0 ? ntRound1(l.bio / l.contratos * 100) : 0,
+    venda: Number(l.venda_bruta) || 0,
+    bl: Number(l.bl) || 0,
+    port: (l.port + l.novo) > 0 ? ntRound1(l.port / (l.port + l.novo) * 100) : 0,
+  };
+  const itens = NT_INDICADORES.map(i => Object.assign({}, i, { valor: valores[i.k], pontos: ntPontos(i.k, valores[i.k], !!l.mailing) }));
+  const total = itens.reduce((a, i) => a + i.pontos * i.peso, 0), pesos = itens.reduce((a, i) => a + i.peso, 0);
+  return { itens, nota: ntRound1(total / pesos) };
+}
+const ntEstado = { mes: '', linhas: [], sel: null, geracao: 0 };
+function ntMesesOpcoes(){
+  const [a, m] = hojeSP().split('-').map(Number), meses = [];
+  for(let i = 0; i < 6; i++){ const d = new Date(a, m - 1 - i, 1); meses.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-01'); }
+  return meses;
+}
+function ntMesRotulo(iso){ const [a, m] = iso.split('-').map(Number); return new Date(a, m - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }); }
+function ntFmtValor(i){ return i.k === 'venda' ? fmtBRL(i.valor) : i.k === 'bl' ? String(i.valor) + ' BL' : String(i.valor).replace('.', ',') + '%'; }
+function ntArco(cx, cy, a0, a1, ro, ri){
+  const pt = (a, r) => [cx + r * Math.sin(a), cy - r * Math.cos(a)].map(n => Math.round(n * 100) / 100);
+  const p = [pt(a0, ro), pt(a1, ro), pt(a1, ri), pt(a0, ri)], g = (a1 - a0) > Math.PI ? 1 : 0;
+  return `M${p[0]}A${ro},${ro} 0 ${g} 1 ${p[1]}L${p[2]}A${ri},${ri} 0 ${g} 0 ${p[3]}Z`;
+}
+function ntGraficoHtml(calc){
+  const cx = 240, cy = 165, R = 100, r = 70, folga = 0.07, pesos = calc.itens.reduce((a, i) => a + i.peso, 0);
+  let ang = 0, svg = '';
+  calc.itens.forEach(i => {
+    const vao = 2 * Math.PI * i.peso / pesos, a0 = ang + folga / 2, a1 = ang + vao - folga / 2;
+    svg += `<path d="${ntArco(cx, cy, a0, a1, R, r)}" style="fill:var(${i.cor})" fill-opacity="0.16"/>`;
+    if(i.pontos > 0) svg += `<path data-nt-arco="${i.k}" d="${ntArco(cx, cy, a0, a0 + (a1 - a0) * i.pontos / 10, R, r)}" style="fill:var(${i.cor})"/>`;
+    const am = (a0 + a1) / 2, x = cx + (R + 16) * Math.sin(am), y = cy - (R + 16) * Math.cos(am), dx = x - cx, an = dx > 6 ? 'start' : dx < -6 ? 'end' : 'middle';
+    svg += `<text x="${Math.round(x)}" y="${Math.round(y) - 3}" text-anchor="${an}" font-size="13" style="fill:var(--muted)">${i.nome}</text>`
+      + `<text x="${Math.round(x)}" y="${Math.round(y) + 14}" text-anchor="${an}" font-size="15" font-weight="600" style="fill:var(${i.cor})">${i.pontos}<tspan font-size="12" font-weight="400" style="fill:var(--muted)"> / 10</tspan></text>`;
+    ang += vao;
+  });
+  svg += `<text x="${cx}" y="${cy - 2}" text-anchor="middle" font-size="36" font-weight="600" style="fill:var(--text)" data-nt-nota>${String(calc.nota).replace('.', ',')}</text>`
+    + `<text x="${cx}" y="${cy + 22}" text-anchor="middle" font-size="12" style="fill:var(--muted)">nota de 10</text>`;
+  return `<svg class="ntGraf" viewBox="0 0 480 330" role="img" aria-label="Pontuação do mês: nota ${String(calc.nota).replace('.', ',')} de 10"><title>Pontuação do mês</title>${svg}</svg>`;
+}
+function ntRender(){
+  const card = document.getElementById('notaCard');
+  if(!card) return;
+  const linhas = ntEstado.linhas, gestor = !!currentUser && (currentUser.role === 'admin' || currentUser.role === 'supervisor');
+  if(!currentUser || !linhas.length){ card.style.display = 'none'; return; }
+  card.style.display = 'block';
+  const selC = document.getElementById('notaConsultor'), selM = document.getElementById('notaMes');
+  selM.innerHTML = ntMesesOpcoes().map(m => `<option value="${m}"${m === ntEstado.mes ? ' selected' : ''}>${escapeHtml(ntMesRotulo(m))}</option>`).join('');
+  selC.hidden = !gestor || linhas.length < 2;
+  if(gestor){
+    if(!linhas.some(l => l.neo_usuario_id === ntEstado.sel)) ntEstado.sel = linhas[0].neo_usuario_id;
+    selC.innerHTML = linhas.map(l => `<option value="${l.neo_usuario_id}"${l.neo_usuario_id === ntEstado.sel ? ' selected' : ''}>${escapeHtml(l.nome)}</option>`).join('');
+  } else ntEstado.sel = linhas[0].neo_usuario_id;
+  const l = linhas.find(x => x.neo_usuario_id === ntEstado.sel) || linhas[0], c = ntCalcular(l);
+  document.getElementById('notaTitulo').textContent = gestor ? 'Pontuação do mês' : 'Minha pontuação do mês';
+  const admin = currentUser.role === 'admin';
+  document.getElementById('notaCorpo').innerHTML = ntGraficoHtml(c)
+    + `<div class="ntCards">${c.itens.map(i => `<div class="ntCard" style="border-top-color:var(${i.cor})"><span>${i.nome} · peso ${i.peso}</span><b>${escapeHtml(ntFmtValor(i))}</b><small>${i.pontos} pontos</small></div>`).join('')}</div>`
+    + `<p class="ntNota">Venda bruta pela escala <b>${l.mailing ? 'mailing portabilidade' : 'lead'}</b>${admin ? ` <label><input type="checkbox" data-nt-mailing${l.mailing ? ' checked' : ''}> Escala de mailing portabilidade para ${escapeHtml(l.nome)}</label>` : ''}</p>`;
+}
+async function ntCarregar(){
+  const g = ++ntEstado.geracao;
+  const r = await ppSeguro(() => sb.rpc('pontuacao_mes', { p_mes: ntEstado.mes }));
+  if(g !== ntEstado.geracao) return;
+  ntEstado.linhas = r && !r.error && Array.isArray(r.data) ? r.data : [];
+  ntRender();
+}
+function ntAbrir(){
+  if(!currentUser || !['consultor', 'supervisor', 'admin'].includes(currentUser.role)){ ntEstado.linhas = []; ntRender(); return; }
+  if(!ntEstado.mes) ntEstado.mes = ntMesesOpcoes()[0];
+  ntCarregar();
+}
+document.getElementById('notaCard').addEventListener('change', async (e) => {
+  if(e.target.id === 'notaMes'){ ntEstado.mes = e.target.value; ntCarregar(); return; }
+  if(e.target.id === 'notaConsultor'){ ntEstado.sel = Number(e.target.value); ntRender(); return; }
+  if(e.target.matches('[data-nt-mailing]')){
+    const l = ntEstado.linhas.find(x => x.neo_usuario_id === ntEstado.sel); if(!l) return;
+    const novo = e.target.checked, r = await ppSeguro(() => sb.rpc('pontuacao_mailing_definir', { p_usuario: l.neo_usuario_id, p_mailing: novo }));
+    if(!r || r.error){ mostrarAviso('Não foi possível trocar a escala agora.', 'erro'); e.target.checked = !novo; return; }
+    l.mailing = novo; ntRender(); mostrarAviso('Escala de ' + l.nome + ': ' + (novo ? 'mailing portabilidade' : 'lead') + '.', 'ok');
+  }
 });
 document.getElementById('meuDiaCard').addEventListener('click', function(ev){
   if(ev.target.closest('[data-tab]')) document.querySelector('#tabsNav button[data-tab="pedidosparados"]').click();
