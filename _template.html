@@ -303,6 +303,19 @@
   .badge.naoapto,.catBadge.perdido,.slaBadge.estourado{background:var(--st-perdido-bg);color:var(--st-perdido);}
   .catBadge.andamento{background:var(--st-andamento-bg);color:var(--st-andamento);}
   .badge.neutro,.catBadge.sem_contato{background:var(--st-neutro-bg);color:var(--st-neutro);}
+  #panel-aparelhos .apLinha{display:flex;gap:var(--space-3);flex-wrap:wrap;align-items:flex-end;margin-top:var(--space-3);}
+  #panel-aparelhos .apLinha .field{margin:0;min-width:160px;flex:1 1 180px;}
+  #panel-aparelhos .apRegra{font-size:var(--fs-sm);color:var(--muted);margin:var(--space-3) 0;}
+  #panel-aparelhos .apMarca small,#panel-aparelhos td small{display:block;color:var(--muted);font-size:var(--fs-xs);}
+  #panel-aparelhos tr.apLin{cursor:pointer;}
+  #panel-aparelhos tr.apLin:hover{background:var(--c-papel);}
+  #panel-aparelhos td.apV,#panel-aparelhos th.apV{text-align:right;white-space:nowrap;}
+  #panel-aparelhos td.apV b{font-family:var(--font-head);font-weight:600;}
+  #panel-aparelhos .apDet{background:var(--c-papel);}
+  #panel-aparelhos .apDet table{margin:4px 0;}
+  #panel-aparelhos .apDet h5{margin:8px 0 2px;font-size:var(--fs-sm);text-transform:uppercase;color:var(--muted);}
+  #panel-aparelhos .apRegras{margin-top:var(--space-3);font-size:var(--fs-sm);color:var(--muted);}
+  #panel-aparelhos .apRegras ul{margin:6px 0 0 18px;}
   .filterPills{display:flex;gap:var(--space-2);flex-wrap:wrap;margin:var(--space-3) 2px 0;}
   .filterPill{background:var(--c-branco);border:1px solid var(--c-linha-forte);color:var(--muted);font-size:var(--fs-sm);font-weight:600;padding:6px 14px;border-radius:var(--radius);cursor:pointer;
     transition:background var(--dur-fast),border-color var(--dur-fast),color var(--dur-fast),transform var(--dur-fast);}
@@ -1970,6 +1983,8 @@
       <button data-tab="anotacoes" id="tabBtnAnotacoes" data-sub="Tudo o que você anotou no Caderno"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6"/><path d="M9 17h6"/><path d="M9 9h1"/></svg><span class="sbLabel">Anotações</span></button>
       <div class="navGroupLabel">Ferramentas</div>
       <button data-tab="biometria" id="tabBtnBiometria" data-sub="Biometria facial do cliente"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12h.01"/><path d="M15 12h.01"/><path d="M10 15.5c.6.4 1.3.6 2 .6s1.4-.2 2-.6"/><path d="M12 3a9 9 0 0 0-9 9v6.5A2.5 2.5 0 0 0 5.5 21h0A2.5 2.5 0 0 0 8 18.5v-1a4 4 0 0 1 8 0v1a2.5 2.5 0 0 0 2.5 2.5h0a2.5 2.5 0 0 0 2.5-2.5V12a9 9 0 0 0-9-9z"/></svg><span class="sbLabel">Biometria</span></button>
+      <!-- 03/12/2026, §182: consulta de preços de aparelhos por marca, modelo e plano, com 12x e 24x -->
+      <button data-tab="aparelhos" id="tabBtnAparelhos" data-sub="Preço do aparelho por plano, em 12x e 24x"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg><span class="sbLabel">Aparelhos</span></button>
       <!-- 28/09/2026 (pedido do usuário: "deixe a opcao de cada usuário conectar o seu email do
            hostinger com a plataforma e faça o envio automatico") — aba pessoal de configurações,
            por enquanto só com a conexão do e-mail (ver panel-config). -->
@@ -3127,6 +3142,31 @@
         <div class="agSemana"><span>DOM</span><span>SEG</span><span>TER</span><span>QUA</span><span>QUI</span><span>SEX</span><span>SÁB</span></div>
         <div class="agGrade" id="agGrade"></div>
         <div class="agLista" id="agLista"></div>
+      </div>
+    </section>
+
+    <!-- APARELHOS (03/12/2026, §182): tabela de preços por marca, modelo e plano, com 12x e 24x -->
+    <section class="panel" id="panel-aparelhos">
+      <div class="card" id="apCard">
+        <h3>Aparelhos</h3>
+        <p class="desc" id="apVigencia">Carregando a tabela...</p>
+        <div class="apFiltros">
+          <div class="filterPills" id="apMarcas" role="group" aria-label="Marca"></div>
+          <div class="apLinha">
+            <div class="field"><label for="apBusca">Modelo</label><input type="search" id="apBusca" placeholder="Ex.: iPhone 17, S25, G56" autocomplete="off"></div>
+            <div class="field"><label for="apPlano">Plano</label><select id="apPlano" class="rnSel"></select></div>
+            <div class="field"><label for="apOrdem">Ordem</label><select id="apOrdem" class="rnSel"><option value="preco">Menor preço</option><option value="precoDesc">Maior preço</option><option value="nome">Nome (A-Z)</option></select></div>
+          </div>
+        </div>
+        <p class="apRegra"><b>24x</b>: portabilidade e renovação &nbsp;·&nbsp; <b>12x no cartão de crédito</b>: linha nova. Parcelas = preço ÷ número de parcelas (sem juros).</p>
+        <div id="apLista" style="overflow-x:auto"></div>
+        <details class="apRegras" id="apRegras" style="display:none"><summary>Regras da tabela</summary><ul id="apRegrasLista"></ul></details>
+      </div>
+      <div class="card" id="apAdmin" style="margin-top:16px;display:none">
+        <h3>Subir nova tabela</h3>
+        <p class="desc">Para admin e supervisor. Envie a planilha de preços (.xlsx, mesmo layout da "Tabela PME"). Ela substitui a tabela atual para todos os consultores.</p>
+        <input type="file" id="apArquivo" accept=".xlsx,.xls">
+        <div id="apPrevia" style="margin-top:10px"></div>
       </div>
     </section>
 
@@ -4296,6 +4336,7 @@ document.getElementById('tabsNav').addEventListener('click', function(e){
   if(btn.dataset.tab === 'renovacao'){ if(rnEstado.carregado && Date.now() - rnEstado.carregadoEm < 120000) rnRender(); else rnCarregar(); }
   if(btn.dataset.tab === 'proposta') rnMoverProposta(false);   // §143.2: o formulário pode estar na subaba da Renovação
   if(btn.dataset.tab === 'anotacoes') loadAnotacoes();
+  if(btn.dataset.tab === 'aparelhos'){ if(apEstado.carregado) apRender(); else apCarregar(); }
 });
 
 // 28/09/2026: o menu lateral do chefe (27/09, com gaveta/hambúrguer no celular) foi substituído pelo
@@ -20566,6 +20607,161 @@ document.getElementById('bioCard').addEventListener('click', (e) => { const r = 
 document.getElementById('meuDiaCard').addEventListener('click', function(ev){
   if(ev.target.closest('[data-tab]')) document.querySelector('#tabsNav button[data-tab="pedidosparados"]').click();
 });
+
+/* ============ Ferramentas > Aparelhos (03/12/2026, §182) ============
+   Tabela de preços de aparelhos (Tabela PME) por marca, modelo e plano. A coluna do plano é o preço do aparelho;
+   12x (cartão, linha nova) e 24x (portabilidade/renovação) = preço ÷ parcelas. Os preços ficam no Supabase
+   (aparelhos_tabela/aparelhos_info, só usuário logado lê); admin e supervisor sobem a planilha nova (aparelhos_importar). */
+const apEstado = { linhas: [], info: null, carregado: false, marca: '', busca: '', plano: 'base', ordem: 'preco', aberto: null, pendente: null };
+const AP_ROTULO_BASE = 'À vista (preço base)', AP_ROTULO_COMP = 'Abaixo de 6GB (total compartilhado)';
+function apParcela(v, n){ return Math.round(v / n * 100) / 100; }
+function apNorm(x){ return String(x == null ? '' : x).normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim(); }
+function apTitulo(x){
+  let t = String(x == null ? '' : x).replace(/\s+/g, ' ').trim();
+  if(t && t === t.toUpperCase()) t = t.toLowerCase().replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase()).replace(/\bPos\b/, 'Pós');
+  return t;
+}
+function apPrecoDe(l, sel){
+  if(sel === 'base') return l.preco_base;
+  if(sel === 'comp') return l.compartilhado;
+  const k = sel.indexOf('|'), g = sel.slice(0, k), pl = sel.slice(k + 1);
+  const x = (l.planos || []).find(z => z.g === g && z.p === pl);
+  return x ? x.v : null;
+}
+function apGrupos(linhas){
+  const gr = [];
+  linhas.forEach(l => (l.planos || []).forEach(x => {
+    let g = gr.find(y => y.nome === x.g); if(!g){ g = { nome: x.g, planos: [] }; gr.push(g); }
+    if(!g.planos.includes(x.p)) g.planos.push(x.p);
+  }));
+  return gr;
+}
+function apRotuloPlano(sel){ return sel === 'base' ? AP_ROTULO_BASE : sel === 'comp' ? AP_ROTULO_COMP : sel.replace('|', ' · '); }
+// Lê a planilha "Tabela PME": acha o cabeçalho (FABRICANTE), os grupos de plano (linha acima) e as colunas "NNGB".
+function apParsearPlanilha(wb){
+  const nome = wb.SheetNames.find(n => apNorm(n).indexOf('PRECO') >= 0) || wb.SheetNames[0];
+  const m = XLSX.utils.sheet_to_json(wb.Sheets[nome], { header: 1, raw: true, defval: null });
+  const hi = m.findIndex(r => (r || []).some(c => apNorm(c) === 'FABRICANTE'));
+  if(hi < 0) throw new Error('Não achei a coluna FABRICANTE: esta não parece a Tabela PME.');
+  const H = m[hi].map(apNorm), col = (re) => H.findIndex(h => re.test(h));
+  const cMarca = col(/^FABRICANTE$/), cModelo = col(/^GERENCIAL$/), cCod = col(/^CODIGO$/), cGama = col(/^GAMA$/), cBase = col(/^PRECO BASE/), cComp = col(/^TOTAL COMPARTILHADO$/);
+  if(cModelo < 0 || cBase < 0) throw new Error('Faltam as colunas GERENCIAL (modelo) e PREÇO BASE.');
+  let linhaG = [];
+  for(let k = hi - 1; k >= Math.max(0, hi - 3); k--){ if((m[k] || []).filter(c => typeof c === 'string' && c.trim()).length >= 2){ linhaG = m[k]; break; } }
+  const cols = [];
+  H.forEach((h, c) => {
+    if(!/^\d+\s*GB/.test(h)) return;
+    let g = '';
+    for(let k = c; k >= 0; k--){ if(typeof linhaG[k] === 'string' && linhaG[k].trim()){ g = apTitulo(linhaG[k]); break; } }
+    cols.push({ c, g: g || 'Planos', p: String(m[hi][c]).replace(/\s+/g, ' ').trim().replace(/GB(?=\d)/i, 'GB ') });
+  });
+  if(!cols.length) throw new Error('Não achei as colunas de plano (6GB, 10GB...).');
+  const num = (v) => typeof v === 'number' && isFinite(v) ? Math.round(v * 100) / 100 : null;
+  const linhas = [];
+  for(let r = hi + 1; r < m.length; r++){
+    const row = m[r] || [], marca = row[cMarca], modelo = row[cModelo], base = num(row[cBase]);
+    if(typeof marca !== 'string' || !marca.trim() || typeof modelo !== 'string' || !modelo.trim() || base === null) continue;
+    linhas.push({ marca: apTitulo(marca), modelo: modelo.replace(/\s+/g, ' ').trim(), codigo: cCod >= 0 && row[cCod] != null ? String(row[cCod]) : null,
+      gama: cGama >= 0 && row[cGama] != null ? String(row[cGama]).trim() : null, preco_base: base, compartilhado: cComp >= 0 ? num(row[cComp]) : null,
+      planos: cols.map(x => ({ g: x.g, p: x.p, v: num(row[x.c]) })).filter(x => x.v !== null) });
+  }
+  if(!linhas.length) throw new Error('Nenhum aparelho encontrado abaixo do cabeçalho.');
+  const topo = m.slice(0, hi).flat().filter(c => typeof c === 'string');
+  const pega = (re) => { const t = topo.find(c => re.test(apNorm(c))); return t ? t.slice(t.indexOf(':') + 1).trim() : ''; };
+  const regras = topo.map(c => c.replace(/\s+/g, ' ').trim()).filter(c => /^(\d+\.|\*)/.test(c));
+  return { info: { titulo: apTitulo(pega(/^TABELA:/)), valida_desde: pega(/^VALIDA A PARTIR/), regras }, linhas };
+}
+async function apCarregar(){
+  const [r, ri] = await Promise.all([
+    ppSeguro(() => sb.from('aparelhos_tabela').select('marca,modelo,codigo,gama,preco_base,compartilhado,planos,ordem').order('ordem')),
+    ppSeguro(() => sb.from('aparelhos_info').select('titulo,valida_desde,regras,atualizado_em').maybeSingle()),
+  ]);
+  apEstado.linhas = r && !r.error && Array.isArray(r.data) ? r.data : [];
+  apEstado.info = ri && !ri.error ? ri.data : null;
+  apEstado.carregado = true;
+  apRender();
+}
+function apRender(){
+  const admin = !!currentUser && (currentUser.role === 'admin' || currentUser.role === 'supervisor');
+  document.getElementById('apAdmin').style.display = admin ? 'block' : 'none';
+  const L = apEstado.linhas, info = apEstado.info || {};
+  const vig = document.getElementById('apVigencia'), box = document.getElementById('apLista');
+  if(!L.length){
+    vig.textContent = admin ? 'Ainda não há tabela. Suba a planilha de preços abaixo.' : 'Ainda não há tabela de aparelhos. Peça ao supervisor para subir a planilha.';
+    document.getElementById('apMarcas').innerHTML = ''; box.innerHTML = ''; document.getElementById('apRegras').style.display = 'none';
+    return;
+  }
+  vig.textContent = 'Tabela ' + (info.titulo || '') + (info.valida_desde ? ' · válida a partir de ' + info.valida_desde : '')
+    + (info.atualizado_em ? ' · carregada em ' + new Date(info.atualizado_em).toLocaleDateString('pt-BR') : '') + ' · ' + L.length + ' modelos';
+  const marcas = [...new Set(L.map(l => l.marca))];
+  document.getElementById('apMarcas').innerHTML = ['', ...marcas].map(m => `<button type="button" class="filterPill${apEstado.marca === m ? ' active' : ''}" data-ap-marca="${escapeHtml(m)}">${m ? escapeHtml(m) : 'Todas'}</button>`).join('');
+  const sel = document.getElementById('apPlano');
+  if(!sel.dataset.pronto || sel.dataset.n !== String(L.length)){
+    sel.innerHTML = `<option value="base">${AP_ROTULO_BASE}</option><option value="comp">${AP_ROTULO_COMP}</option>`
+      + apGrupos(L).map(g => `<optgroup label="${escapeHtml(g.nome)}">${g.planos.map(p => `<option value="${escapeHtml(g.nome + '|' + p)}">${escapeHtml(p)}</option>`).join('')}</optgroup>`).join('');
+    sel.dataset.pronto = '1'; sel.dataset.n = String(L.length);
+  }
+  sel.value = apEstado.plano;
+  document.getElementById('apOrdem').value = apEstado.ordem;
+  const q = apNorm(apEstado.busca);
+  let lista = L.filter(l => (!apEstado.marca || l.marca === apEstado.marca) && (!q || apNorm(l.marca + ' ' + l.modelo).indexOf(q) >= 0))
+    .map(l => ({ l, v: apPrecoDe(l, apEstado.plano) }));
+  lista.sort((a, b) => apEstado.ordem === 'nome' ? a.l.modelo.localeCompare(b.l.modelo, 'pt-BR')
+    : apEstado.ordem === 'precoDesc' ? (b.v == null ? -1 : b.v) - (a.v == null ? -1 : a.v) : (a.v == null ? 1e12 : a.v) - (b.v == null ? 1e12 : b.v));
+  if(!lista.length){ box.innerHTML = '<p class="desc">Nenhum aparelho encontrado com esses filtros.</p>'; }
+  else {
+    const celulas = (v) => v == null ? '<td class="apV">—</td><td class="apV">—</td><td class="apV">—</td>'
+      : `<td class="apV"><b>${fmtBRL(v)}</b></td><td class="apV">12x de <b>${fmtBRL(apParcela(v, 12))}</b></td><td class="apV">24x de <b>${fmtBRL(apParcela(v, 24))}</b></td>`;
+    box.innerHTML = `<table class="tbl"><thead><tr><th>Aparelho</th><th class="apV">${escapeHtml(apRotuloPlano(apEstado.plano))}</th><th class="apV">Linha nova · cartão</th><th class="apV">Portabilidade / renovação</th></tr></thead><tbody>`
+      + lista.map(({ l, v }) => { const id = l.marca + '|' + l.modelo;
+        return `<tr class="apLin" data-ap-id="${escapeHtml(id)}"><td>${escapeHtml(l.modelo)}<small>${escapeHtml(l.marca)}</small></td>${celulas(v)}</tr>`
+          + (apEstado.aberto === id ? `<tr class="apDet"><td colspan="4">${apDetalheHtml(l)}</td></tr>` : ''); }).join('') + '</tbody></table>';
+  }
+  const rg = document.getElementById('apRegras');
+  rg.style.display = (info.regras || []).length ? 'block' : 'none';
+  document.getElementById('apRegrasLista').innerHTML = (info.regras || []).map(x => `<li>${escapeHtml(x)}</li>`).join('');
+}
+function apDetalheHtml(l){
+  const lin = (nome, v) => `<tr><td>${escapeHtml(nome)}</td><td class="apV"><b>${fmtBRL(v)}</b></td><td class="apV">12x de ${fmtBRL(apParcela(v, 12))}</td><td class="apV">24x de ${fmtBRL(apParcela(v, 24))}</td></tr>`;
+  let h = `<h5>${escapeHtml(l.marca)} ${escapeHtml(l.modelo)} — todos os planos</h5><table class="tbl"><thead><tr><th>Plano</th><th class="apV">Valor</th><th class="apV">12x (cartão)</th><th class="apV">24x</th></tr></thead><tbody>`;
+  h += lin(AP_ROTULO_BASE, l.preco_base) + (l.compartilhado != null ? lin(AP_ROTULO_COMP, l.compartilhado) : '');
+  apGrupos([l]).forEach(g => { h += `<tr><td colspan="4"><b>${escapeHtml(g.nome)}</b></td></tr>` + (l.planos || []).filter(x => x.g === g.nome).map(x => lin(x.p, x.v)).join(''); });
+  return h + '</tbody></table>';
+}
+document.getElementById('panel-aparelhos').addEventListener('click', (e) => {
+  const mb = e.target.closest('[data-ap-marca]');
+  if(mb){ apEstado.marca = mb.dataset.apMarca; apRender(); return; }
+  const lin = e.target.closest('tr.apLin');
+  if(lin){ apEstado.aberto = apEstado.aberto === lin.dataset.apId ? null : lin.dataset.apId; apRender(); return; }
+  if(e.target.id === 'apImportar') apImportar();
+});
+document.getElementById('apBusca').addEventListener('input', (e) => { apEstado.busca = e.target.value; apEstado.aberto = null; apRender(); });
+document.getElementById('apPlano').addEventListener('change', (e) => { apEstado.plano = e.target.value; apRender(); });
+document.getElementById('apOrdem').addEventListener('change', (e) => { apEstado.ordem = e.target.value; apRender(); });
+document.getElementById('apArquivo').addEventListener('change', async (e) => {
+  const f = e.target.files && e.target.files[0], pv = document.getElementById('apPrevia');
+  apEstado.pendente = null; pv.innerHTML = '';
+  if(!f) return;
+  try{
+    const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
+    const r = apParsearPlanilha(wb);
+    apEstado.pendente = r;
+    const marcas = [...new Set(r.linhas.map(l => l.marca))];
+    pv.innerHTML = `<p class="desc">Lido: <b>${r.linhas.length}</b> modelos (${escapeHtml(marcas.join(', '))}) · ${apGrupos(r.linhas).map(g => escapeHtml(g.nome) + ' (' + g.planos.length + ' planos)').join(' · ')}.`
+      + ` Tabela <b>${escapeHtml(r.info.titulo || '—')}</b>${r.info.valida_desde ? ', válida a partir de ' + escapeHtml(r.info.valida_desde) : ''}. Ao importar, substitui a tabela atual.</p>`
+      + `<button type="button" class="btn" id="apImportar" style="width:auto">Importar tabela</button>`;
+  }catch(err){ pv.innerHTML = `<p class="desc" style="color:var(--c-sinal)">${escapeHtml(err.message || String(err))}</p>`; }
+});
+async function apImportar(){
+  const r = apEstado.pendente; if(!r) return;
+  const btn = document.getElementById('apImportar'); btn.disabled = true;
+  const res = await ppSeguro(() => sb.rpc('aparelhos_importar', { p_info: r.info, p_linhas: r.linhas }));
+  btn.disabled = false;
+  if(!res || res.error){ mostrarAviso('Não foi possível importar a tabela: ' + ((res && res.error && res.error.message) || 'erro'), 'erro'); return; }
+  mostrarAviso('Tabela importada: ' + r.linhas.length + ' modelos.', 'ok');
+  apEstado.pendente = null; document.getElementById('apPrevia').innerHTML = ''; document.getElementById('apArquivo').value = '';
+  apEstado.aberto = null; apCarregar();
+}
 
 /* ---- Editores do admin: vínculo com o NeoCRM e metas (30/09/2026) ---- */
 const ppAdminCache = { perfis: [], neos: [], vinculos: [] };
