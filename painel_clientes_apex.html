@@ -316,6 +316,8 @@
   #panel-aparelhos .apDet h5{margin:8px 0 2px;font-size:var(--fs-sm);text-transform:uppercase;color:var(--muted);}
   #panel-aparelhos .apRegras{margin-top:var(--space-3);font-size:var(--fs-sm);color:var(--muted);}
   #panel-aparelhos .apRegras ul{margin:6px 0 0 18px;}
+  #panel-aparelhos .acCor{display:inline-flex;align-items:baseline;gap:6px;margin:2px 6px 2px 0;padding:3px 9px;border:1px solid var(--c-linha-forte);border-radius:var(--radius-sm);font-size:var(--fs-sm);white-space:nowrap;}
+  #panel-aparelhos .acCor b{font-family:var(--font-head);font-weight:600;}
   .filterPills{display:flex;gap:var(--space-2);flex-wrap:wrap;margin:var(--space-3) 2px 0;}
   .filterPill{background:var(--c-branco);border:1px solid var(--c-linha-forte);color:var(--muted);font-size:var(--fs-sm);font-weight:600;padding:6px 14px;border-radius:var(--radius);cursor:pointer;
     transition:background var(--dur-fast),border-color var(--dur-fast),color var(--dur-fast),transform var(--dur-fast);}
@@ -3147,6 +3149,12 @@
 
     <!-- APARELHOS (03/12/2026, §182): tabela de preços por marca, modelo e plano, com 12x e 24x -->
     <section class="panel" id="panel-aparelhos">
+      <!-- §183: sub-abas Preços (§182) e Cores e códigos (estoque do dia) -->
+      <div class="filterPills" id="apSubTabs" role="group" aria-label="Sub-abas de Aparelhos" style="margin-bottom:14px">
+        <button type="button" class="filterPill active" data-ap-sub="precos">Preços</button>
+        <button type="button" class="filterPill" data-ap-sub="cores">Cores e códigos</button>
+      </div>
+      <div id="apSubPrecos">
       <div class="card" id="apCard">
         <h3>Aparelhos</h3>
         <p class="desc" id="apVigencia">Carregando a tabela...</p>
@@ -3167,6 +3175,24 @@
         <p class="desc">Para admin e supervisor. Envie a planilha de preços (.xlsx, mesmo layout da "Tabela PME"). Ela substitui a tabela atual para todos os consultores.</p>
         <input type="file" id="apArquivo" accept=".xlsx,.xls">
         <div id="apPrevia" style="margin-top:10px"></div>
+      </div>
+      </div>
+      <div id="apSubCores" style="display:none">
+        <div class="card">
+          <h3>Cores e códigos</h3>
+          <p class="desc" id="acInfo">Carregando a lista...</p>
+          <div class="filterPills" id="acMarcas" role="group" aria-label="Marca"></div>
+          <div class="apLinha">
+            <div class="field"><label for="acBusca">Modelo, cor ou código</label><input type="search" id="acBusca" placeholder="Ex.: iPhone 17, preto, 19460" autocomplete="off"></div>
+          </div>
+          <div id="acLista" style="overflow-x:auto;margin-top:var(--space-3)"></div>
+        </div>
+        <div class="card" id="acAdmin" style="margin-top:16px;display:none">
+          <h3>Subir estoque do dia</h3>
+          <p class="desc">Para admin e supervisor. Envie o "Estoque de aparelhos diário" (.xlsx). O painel lê só as abas com as colunas "Cod Aparelho" e "Aparelho" (a aba de reservas fica de fora) e substitui a lista atual para todos.</p>
+          <input type="file" id="acArquivo" accept=".xlsx,.xls">
+          <div id="acPrevia" style="margin-top:10px"></div>
+        </div>
       </div>
     </section>
 
@@ -20761,6 +20787,120 @@ async function apImportar(){
   mostrarAviso('Tabela importada: ' + r.linhas.length + ' modelos.', 'ok');
   apEstado.pendente = null; document.getElementById('apPrevia').innerHTML = ''; document.getElementById('apArquivo').value = '';
   apEstado.aberto = null; apCarregar();
+}
+
+/* ============ Ferramentas > Aparelhos > Cores e códigos (03/12/2026, §183) ============
+   Catálogo modelo → memória → cor → código, lido do "Estoque de aparelhos diário" que admin/supervisor sobem
+   (aparelhos_cores, só usuário logado lê; escrita só por aparelhos_cores_importar). Só catálogo: sem quantidade. */
+const acEstado = { linhas: [], carregado: false, marca: '', busca: '', pendente: null };
+// Siglas de cor da planilha. Fora daqui: palavra longa vira Título (PRETO → Preto), sigla curta fica como veio (PT é preto ou prata?).
+const AC_SIGLAS = { PTO: 'Preto', BCO: 'Branco', BC: 'Branco', AZL: 'Azul', AZ: 'Azul', VDE: 'Verde', VD: 'Verde', CZA: 'Cinza',
+  GFTE: 'Grafite', GTFE: 'Grafite', GF: 'Grafite', CME: 'Creme', VIO: 'Violeta', VI: 'Violeta', RSA: 'Rosa', VERM: 'Vermelho', PK: 'Pink',
+  TIT: 'Titânio', DES: 'Deserto', NAT: 'Natural', ESC: 'Escuro', CL: 'Claro', MAR: 'Marinho', PTA: 'Prata', MNT: 'Menta',
+  LAR: 'Laranja', COSM: 'Cósmico', CS: 'Cósmico', INT: 'Intenso', IN: 'Intenso', NEV: 'Névoa', ULTMAR: 'Ultramarino', EST: 'Estelar',
+  GLACI: 'Glacial', DOURA: 'Dourado', IMP: '(importado)', DEMO: '(demo)' };
+function acCorNome(cor){
+  const t = String(cor || '').split(' ').filter(Boolean)
+    .map(w => AC_SIGLAS[w] || (w.length >= 4 && /^[A-Z]+$/.test(w) ? w[0] + w.slice(1).toLowerCase() : w));
+  return t.length ? t.join(' ') : '—';
+}
+// "AP 5G APPLE IPHONE 17 256GB SALVIA IMP" → marca Apple, modelo IPHONE 17, memória 256GB, cor SALVIA IMP. "DS" (dual chip) não é cor.
+function acSepararNome(desc){
+  const s = String(desc || '').replace(/\s+/g, ' ').trim().toUpperCase().replace(/^AP\s+\dG\s+/, '')
+    .replace(/IPHONE(?=\d)/, 'IPHONE ').replace(/PROMAX/, 'PRO MAX');   // a planilha escreve "IPHONE17 PROMAX" e "IPHONE 17 PRO MAX"
+  const marca = s.split(' ')[0], resto = s.slice(marca.length).trim();
+  const m = resto.match(/^(.*?)\s*\b(\d+\s?(?:GB|TB)|(?:64|128|256|512)(?=[A-Z]))\s*(.*)$/);   // "512PRETO" (sem GB) também separa
+  const cor = m ? m[3].split(' ').map(w => w.replace(/[^A-Z0-9]/g, '')).filter(w => w && w !== 'DS').join(' ') : '';
+  return { marca: apTitulo(marca), modelo: m ? m[1] : resto, memoria: m ? m[2].replace(/\s/g, '').replace(/^(\d+)$/, '$1GB') : '', cor };
+}
+function acParsearPlanilha(wb){
+  const porCodigo = new Map();
+  wb.SheetNames.forEach(nome => {
+    const m = XLSX.utils.sheet_to_json(wb.Sheets[nome], { header: 1, raw: true, defval: null });
+    const hi = m.findIndex(r => (r || []).some(c => apNorm(c) === 'COD APARELHO'));
+    if(hi < 0) return;   // RESERVAS ("Cod. Aparelho", com CNPJ) e abas auxiliares ficam de fora
+    const H = m[hi].map(apNorm), cCod = H.indexOf('COD APARELHO'), cNome = H.indexOf('APARELHO');
+    if(cNome < 0 || H.includes('CNPJ')) return;
+    for(let r = hi + 1; r < m.length; r++){
+      const row = m[r] || [], cod = row[cCod] == null ? '' : String(row[cCod]).trim(), desc = row[cNome];
+      if(!cod || typeof desc !== 'string' || !/^AP\s/i.test(desc.trim()) || porCodigo.has(cod)) continue;   // só celular (AP ...); roteador fica de fora
+      porCodigo.set(cod, Object.assign({ codigo: cod, descricao: desc.replace(/\s+/g, ' ').trim() }, acSepararNome(desc)));
+    }
+  });
+  if(!porCodigo.size) throw new Error('Não achei aparelhos (colunas "Cod Aparelho" e "Aparelho"): esta não parece a planilha de estoque.');
+  return [...porCodigo.values()];
+}
+function acMemOrdem(x){ const m = /^(\d+)(GB|TB)/.exec(x || ''); return m ? +m[1] * (m[2] === 'TB' ? 1024 : 1) : 0; }
+function acAgrupar(linhas){
+  const gr = new Map();
+  linhas.forEach(l => { const k = l.marca + '|' + l.modelo + '|' + l.memoria; if(!gr.has(k)) gr.set(k, { marca: l.marca, modelo: l.modelo, memoria: l.memoria, cores: [] }); gr.get(k).cores.push(l); });
+  const lista = [...gr.values()];
+  lista.forEach(g => g.cores.sort((a, b) => acCorNome(a.cor).localeCompare(acCorNome(b.cor), 'pt-BR') || a.codigo.localeCompare(b.codigo)));
+  return lista.sort((a, b) => a.marca.localeCompare(b.marca, 'pt-BR') || a.modelo.localeCompare(b.modelo, 'pt-BR', { numeric: true }) || acMemOrdem(a.memoria) - acMemOrdem(b.memoria));
+}
+async function acCarregar(){
+  // shortcut: o PostgREST devolve até 1000 linhas; o estoque tem ~200 códigos. Se passar de 1000, paginar com range().
+  const r = await ppSeguro(() => sb.from('aparelhos_cores').select('codigo,marca,modelo,memoria,cor,descricao,importado_em').order('codigo'));
+  acEstado.linhas = r && !r.error && Array.isArray(r.data) ? r.data : [];
+  acEstado.carregado = true;
+  acRender();
+}
+function acRender(){
+  const admin = !!currentUser && (currentUser.role === 'admin' || currentUser.role === 'supervisor');
+  document.getElementById('acAdmin').style.display = admin ? 'block' : 'none';
+  const L = acEstado.linhas, info = document.getElementById('acInfo'), box = document.getElementById('acLista');
+  if(!L.length){
+    info.textContent = admin ? 'Ainda não há lista. Suba o estoque do dia abaixo.' : 'Ainda não há lista de cores. Peça ao supervisor para subir o estoque do dia.';
+    document.getElementById('acMarcas').innerHTML = ''; box.innerHTML = '';
+    return;
+  }
+  const em = L.reduce((a, l) => (l.importado_em || '') > a ? l.importado_em : a, '');
+  info.textContent = acAgrupar(L).length + ' modelos · ' + L.length + ' códigos' + (em ? ' · estoque carregado em ' + new Date(em).toLocaleDateString('pt-BR') : '');
+  const marcas = [...new Set(L.map(l => l.marca))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  document.getElementById('acMarcas').innerHTML = ['', ...marcas].map(m => `<button type="button" class="filterPill${acEstado.marca === m ? ' active' : ''}" data-ac-marca="${escapeHtml(m)}">${m ? escapeHtml(m) : 'Todas'}</button>`).join('');
+  const q = apNorm(acEstado.busca);
+  const grupos = acAgrupar(L.filter(l => (!acEstado.marca || l.marca === acEstado.marca)
+    && (!q || apNorm([l.marca, l.modelo, l.memoria, l.cor, acCorNome(l.cor), l.codigo].join(' ')).indexOf(q) >= 0)));
+  box.innerHTML = !grupos.length ? '<p class="desc">Nenhum aparelho encontrado com esses filtros.</p>'
+    : '<table class="tbl"><thead><tr><th>Modelo</th><th>Memória</th><th>Cores · código</th></tr></thead><tbody>'
+      + grupos.map(g => `<tr><td>${escapeHtml(g.modelo)}<small>${escapeHtml(g.marca)}</small></td><td>${escapeHtml(g.memoria || '—')}</td><td>`
+        + g.cores.map(l => `<span class="acCor" title="${escapeHtml(l.descricao || '')}">${escapeHtml(acCorNome(l.cor))} <b>${escapeHtml(l.codigo)}</b></span>`).join('') + '</td></tr>').join('')
+      + '</tbody></table>';
+}
+function apSubAtivar(nome){
+  document.getElementById('apSubPrecos').style.display = nome === 'precos' ? '' : 'none';
+  document.getElementById('apSubCores').style.display = nome === 'cores' ? '' : 'none';
+  document.querySelectorAll('#apSubTabs [data-ap-sub]').forEach(b => b.classList.toggle('active', b.dataset.apSub === nome));
+  if(nome === 'cores'){ if(acEstado.carregado) acRender(); else acCarregar(); }
+}
+document.getElementById('apSubTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-ap-sub]'); if(b) apSubAtivar(b.dataset.apSub); });
+document.getElementById('apSubCores').addEventListener('click', (e) => {
+  const mb = e.target.closest('[data-ac-marca]');
+  if(mb){ acEstado.marca = mb.dataset.acMarca; acRender(); return; }
+  if(e.target.id === 'acImportar') acImportar();
+});
+document.getElementById('acBusca').addEventListener('input', (e) => { acEstado.busca = e.target.value; acRender(); });
+document.getElementById('acArquivo').addEventListener('change', async (e) => {
+  const f = e.target.files && e.target.files[0], pv = document.getElementById('acPrevia');
+  acEstado.pendente = null; pv.innerHTML = '';
+  if(!f) return;
+  try{
+    const linhas = acParsearPlanilha(XLSX.read(await f.arrayBuffer(), { type: 'array' }));
+    acEstado.pendente = linhas;
+    const marcas = [...new Set(linhas.map(l => l.marca))];
+    pv.innerHTML = `<p class="desc">Lido: <b>${linhas.length}</b> códigos de <b>${acAgrupar(linhas).length}</b> modelos (${escapeHtml(marcas.join(', '))}). Ao importar, substitui a lista atual.</p>`
+      + `<button type="button" class="btn" id="acImportar" style="width:auto">Importar lista</button>`;
+  }catch(err){ pv.innerHTML = `<p class="desc" style="color:var(--c-sinal)">${escapeHtml(err.message || String(err))}</p>`; }
+});
+async function acImportar(){
+  const linhas = acEstado.pendente; if(!linhas) return;
+  const btn = document.getElementById('acImportar'); btn.disabled = true;
+  const res = await ppSeguro(() => sb.rpc('aparelhos_cores_importar', { p_linhas: linhas }));
+  btn.disabled = false;
+  if(!res || res.error){ mostrarAviso('Não foi possível importar a lista: ' + ((res && res.error && res.error.message) || 'erro'), 'erro'); return; }
+  mostrarAviso('Lista importada: ' + linhas.length + ' códigos.', 'ok');
+  acEstado.pendente = null; document.getElementById('acPrevia').innerHTML = ''; document.getElementById('acArquivo').value = '';
+  acCarregar();
 }
 
 /* ---- Editores do admin: vínculo com o NeoCRM e metas (30/09/2026) ---- */
