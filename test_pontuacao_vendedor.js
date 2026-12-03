@@ -29,7 +29,6 @@ require('./renovacao_test_harness.js').rodar(`
   eq(card.querySelectorAll('.ntCard').length, 4, 'quatro cartões, um por indicador');
   eq([...card.querySelectorAll('[data-nt-arco]')].length, 4, 'um arco de atingimento por indicador');
   assert(document.getElementById('notaConsultor').hidden, 'consultor não escolhe vendedor');
-  assert(!card.querySelector('[data-nt-mailing]'), 'consultor não troca a escala');
   assert(card.textContent.includes('lead'), 'mostra a escala usada');
   assert(window.__rpcCalls.some(x => x.nome === 'pontuacao_mes' && /^\\d{4}-\\d{2}-01$/.test(x.args.p_mes)), 'pede o mês (dia 1)');
   assert(!/#[0-9a-fA-F]{6}/.test(card.innerHTML), 'sem cor fixa em hex (só variáveis do painel)');
@@ -44,15 +43,13 @@ require('./renovacao_test_harness.js').rodar(`
   assert(!sc.hidden && sc.options.length === 2, 'admin escolhe o vendedor');
   sc.value = '2'; sc.dispatchEvent(new window.Event('change', { bubbles: true }));
   assert(card.textContent.includes('Zz Maria') && card.querySelector('[data-nt-nota]').textContent !== '5,8', 'troca para o vendedor escolhido');
-  window.__rpcRespostas.pontuacao_mailing_definir = (a) => ({ data: { mailing: a.p_mailing }, error: null });
-  const ck = card.querySelector('[data-nt-mailing]');
-  ck.checked = true; ck.dispatchEvent(new window.Event('change', { bubbles: true })); await espera(50);
-  const rc = window.__rpcCalls.filter(x => x.nome === 'pontuacao_mailing_definir').pop();
-  eq([rc.args.p_usuario, rc.args.p_mailing], [2, true], 'admin grava a escala de mailing do vendedor');
-  assert(card.textContent.includes('mailing portabilidade'), 'tela passa a mostrar a escala de mailing');
+  assert(!card.querySelector('input[type=checkbox]'), 'não há seleção manual da escala');
+  assert(card.textContent.includes('lead') && card.textContent.includes('Meus leads'), 'escala vem do Meus leads (no lead)');
+  window.__linhas[1].mailing = true; ntRender(); sc.value = '2'; sc.dispatchEvent(new window.Event('change', { bubbles: true }));
+  assert(card.textContent.includes('mailing portabilidade') && card.textContent.includes('fora do lead'), 'fora do lead usa a escala de mailing portabilidade');
   // supervisor vê, mas não troca a escala
   currentUser = { id: 'u-sup', nome: 'Zz Sup', role: 'supervisor', operacao: 'apex' }; ntRender();
-  assert(!card.querySelector('[data-nt-mailing]'), 'supervisor não troca a escala');
+  assert(card.style.display === 'block', 'supervisor vê o card');
   // trocar o mês chama de novo
   const m = document.getElementById('notaMes'); const antes = window.__rpcCalls.length;
   m.value = m.options[1].value; m.dispatchEvent(new window.Event('change', { bubbles: true })); await espera(50);

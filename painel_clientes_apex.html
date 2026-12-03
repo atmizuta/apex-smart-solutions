@@ -20244,10 +20244,9 @@ function ntRender(){
   } else ntEstado.sel = linhas[0].neo_usuario_id;
   const l = linhas.find(x => x.neo_usuario_id === ntEstado.sel) || linhas[0], c = ntCalcular(l);
   document.getElementById('notaTitulo').textContent = gestor ? 'Pontuação do mês' : 'Minha pontuação do mês';
-  const admin = currentUser.role === 'admin';
   document.getElementById('notaCorpo').innerHTML = `<div class="ntLayout">` + ntGraficoHtml(c)
     + `<div class="ntCards">${c.itens.map(i => `<div class="ntCard" style="border-top-color:var(${i.cor})"><span>${i.nome} · peso ${i.peso}</span><b>${escapeHtml(ntFmtValor(i))}</b><small>${i.pontos} pontos</small></div>`).join('')}</div></div>`
-    + `<p class="ntNota">Venda bruta pela escala <b>${l.mailing ? 'mailing portabilidade' : 'lead'}</b>${admin ? ` <label><input type="checkbox" data-nt-mailing${l.mailing ? ' checked' : ''}> Escala de mailing portabilidade para ${escapeHtml(l.nome)}</label>` : ''}</p>`;
+    + `<p class="ntNota">Venda bruta pela escala <b>${l.mailing ? 'mailing portabilidade' : 'lead'}</b> · ${l.mailing ? 'fora do lead no mês (Meus leads)' : 'no lead no mês (Meus leads)'}</p>`;
 }
 async function ntCarregar(){
   const g = ++ntEstado.geracao;
@@ -20264,12 +20263,6 @@ function ntAbrir(){
 document.getElementById('notaCard').addEventListener('change', async (e) => {
   if(e.target.id === 'notaMes'){ ntEstado.mes = e.target.value; ntCarregar(); return; }
   if(e.target.id === 'notaConsultor'){ ntEstado.sel = Number(e.target.value); ntRender(); return; }
-  if(e.target.matches('[data-nt-mailing]')){
-    const l = ntEstado.linhas.find(x => x.neo_usuario_id === ntEstado.sel); if(!l) return;
-    const novo = e.target.checked, r = await ppSeguro(() => sb.rpc('pontuacao_mailing_definir', { p_usuario: l.neo_usuario_id, p_mailing: novo }));
-    if(!r || r.error){ mostrarAviso('Não foi possível trocar a escala agora.', 'erro'); e.target.checked = !novo; return; }
-    l.mailing = novo; ntRender(); mostrarAviso('Escala de ' + l.nome + ': ' + (novo ? 'mailing portabilidade' : 'lead') + '.', 'ok');
-  }
 });
 document.getElementById('meuDiaCard').addEventListener('click', function(ev){
   if(ev.target.closest('[data-tab]')) document.querySelector('#tabsNav button[data-tab="pedidosparados"]').click();
