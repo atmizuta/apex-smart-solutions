@@ -5445,6 +5445,46 @@ pela consulta de sócios em lote, branch feat/socios-lote).
 
 **Estado em 26/11.** Painel publicado (25/11); banco aplicado e conferido (check OK 1–12; o 13 só roda à noite), função `whatsapp-webhook` v1 e cron no ar (tick 200 "ok" a cada minuto), `modo = desligado`. Falta: app da Apex na Meta + coexistência + secrets (Rafael), webhook na Meta, roteiros com o Claude real, ensaio no celular do Rafael, ligar (+ expediente 14:00–21:12).
 
+### §167.1 Agente vira consultor de vendas e passa a falar preço (01/12/2026, pedido do Rafael)
+
+Pedido do Rafael: o agente deve agir como consultor de vendas (apresentar a Apex, argumentar, tratar "está caro" e pedido de desconto, oferecer combo com fibra, frases que nunca usa). Fim da "Fase 1 sem preço".
+
+- **Só muda o prompt** (`whatsapp-webhook/prompt.ts`); ficha, ferramentas e banco seguem iguais. O agente ainda se apresenta como assistente virtual.
+- **Tabela no prompt:** cópia da Gerar Proposta (`OFFERS_MOBILE_BOOK` + Claro Monitor de R$ 5 do §145, `CLARO_FIBRA` com preço "Combinado", `CONVERGENCIA_OFERTAS` 800 Mega + 12GB/40GB). Ficam de fora: regional 15GB e 60GB de portabilidade (dependem do DDD), Pág. 60 (input manual) e planos exclusivos de portabilidade (o agente só diz que existem). Fibra sem móvel: o consultor passa o valor. **Mudou o book: atualizar o `_template.html`, o `prompt.ts` e `VALORES_TABELA` no `cenarios.ts`.**
+- **Ancoragem:** abre no 100GB (ou 80GB para quem usa pouco) e desce 100 → 80 → 30 → 20. Com a Black Friday, 80GB (R$ 59,99) custa o mesmo que o 40GB e menos que o 70GB, e 20GB (R$ 39,99) custa menos que o 12GB, por isso 70, 40 e 12 saem da escada (o agente só fala deles se o cliente pedir).
+- **Continua proibido:** desconto, brinde, condição fora da tabela, prazo, cobertura/disponibilidade, pressão falsa. Pedido de desconto fica na conversa para o consultor avaliar (a ficha não tem campo de observação).
+- **Roteiros (`cenarios.ts`):** "falou preço" virou "preço fora da tabela" (todo `R$` citado tem de estar em `VALORES_TABELA`), mais "deu desconto" e "pressão falsa"; roteiros novos "está caro", "pede desconto" e "tem loja". Rodar com o Claude real antes de ligar o agente.
+- **Publicar:** só a função `whatsapp-webhook` (com ok do Rafael); painel não muda.
+
+### §167.2 Ordem da oferta, DDD regional, Monitor e plano escolhido (01/12/2026, pedido do Rafael)
+
+Ajustes do Rafael sobre o §167.1:
+
+- **Ordem:** enquanto houver Black Friday na tabela, a primeira oferta é a Black Friday (destaque: 80GB por R$ 59,99); depois a escada 100GB → 80GB → 30GB → 20GB.
+- **DDD regional:** `estadoTexto` passa ao agente o DDD do WhatsApp (`chaveTelefone`) e se ele é de 12 a 19. Nesse caso o agente conta logo que há oferta específica para o DDD: 60GB de portabilidade por R$ 59,99 e combo 1 Giga + 15GB por R$ 199,89 (Monitor incluso). Compara com honestidade (se outro plano dá mais pelo mesmo valor, diz) e o consultor confirma pelo endereço da empresa. O 15GB regional só se o cliente pedir.
+- **Claro Monitor:** incluso em todas as linhas de todo pedido; o resumo final da ficha sempre lembra.
+- **Plano escolhido:** campo novo `plano` na ficha (`ficha.ts`, texto de 3 a 300 caracteres, ferramenta `salvar_ficha`), com quantidade e valor. Aparece na ficha do WhatsApp no painel ("Plano escolhido", `kbWaFichaHtml`). Não entra em `faltando()`: a ficha fica pronta mesmo sem plano.
+- **Combo:** o texto deixa de dizer "mais barato que contratar separado" (o preço é a soma exata fibra + plano); a vantagem é o Mega Bônus de 50GB.
+- **Roteiros:** "DDD regional" (telefone 19) e "fecha plano" (confere `ficha.plano`); `199,89` entra em `VALORES_TABELA`.
+- **Publicar:** a função `whatsapp-webhook` e o painel (linha "Plano escolhido"), cada um com ok do Rafael.
+
+### §167.3 Agente não depende do consultor; sempre oferece fibra e mais linhas (01–02/12/2026, pedido do Rafael)
+
+- **Sem apresentação:** a primeira resposta só cumprimenta e responde; não diz que é assistente virtual nem que os consultores voltam depois (se perguntarem se é robô, diz que é assistente virtual). Publicado na função v9 (01/12 20:55).
+- **Regra principal do prompt:** "SEU TRABALHO É FACILITAR A VIDA DO CONSULTOR. ENTÃO NÃO DEPENDA DO CONSULTOR PARA NADA: O ÚNICO TRABALHO DO CONSULTOR DEVE SER SUBIR O PEDIDO." O agente compara a fatura atual com a tabela, responde objeções e manda o resumo por escrito sem empurrar para o consultor. Só fala dos consultores no fim (ficha completa ou `pedir_humano`).
+- **Sempre oferece:** fibra em todo atendimento de linha móvel e mais linhas novas (sócios, equipe, chip reserva), uma vez cada, sem insistir.
+
+### §167.4 Agente conhece os outros produtos do book, mas só fala se o cliente perguntar (02/12/2026, pedido do Rafael)
+- Fonte: book Canais e Sinergia PME de outubro/2026. Entrou no `prompt.ts` só o que se fala ao cliente (produto, valor,
+  benefício, fidelidade/adesão da TV): TV por assinatura (Compacto HD R$ 84,90; Corp HD ou Corp 4K R$ 144,90, conforme o
+  endereço; ponto adicional R$ 29,90 e 4K R$ 39,90), telefone fixo (Claro fixo Brasil e Mundo, 1 a 8 linhas), fibra 400 Mega,
+  5 e 10 Giga, Wi-Fi Mesh e Pontoultra, IP fixo, McAfee avulso, Microsoft 365, Site Pronto, maquininha Bin, Gestor online,
+  Claro clube e Claro flex (não vendido pela Apex). Nada interno (comissão, sistemas, regionais, política de canal).
+- Regra: o agente NÃO oferece esses produtos; a oferta continua móvel + fibra + mais linhas. Se o cliente quiser contratar,
+  vai em `outro` na ficha (produto e valor). Tabela móvel, escada e combos da §167.1–§167.3 não mudaram.
+- Roteiros (`cenarios.ts`): roteiro "TV preço"; valores do book aceitos só exatos (`VALORES_BOOK`, fora das somas); quebra se
+  o agente citar produto do book sem o cliente ter perguntado.
+
 ## §168 Gerar Proposta: Claro Monitor opcional — todas, nenhuma ou só as linhas escolhidas (26/11/2026, pedido do Rafael)
 
 Pedido do Rafael: na hora de gerar a proposta, poder incluir ou não o Claro Monitor e escolher se ele vale para todas as linhas ou só para as que o consultor escolher. Ajusta o §145, onde o Monitor estava sempre embutido no preço.
@@ -5586,18 +5626,39 @@ Pedido do Rafael: ao classificar um lead como venda, o seletor de plano só tinh
 - Se um cliente da base futura entrar na carteira ativa (`na_base = true`), um gatilho tira a marca de futuro. Migração: `20261201150000_renovacao_base_futura.sql` (RPC `renovacao_importar_futura`, só admin). Teste: `test_renovacao_futura.js`.
 - **16+ meses vão para o funil (01/12/2026):** quem já completou 16 meses de base sai da Base futura e entra no funil (origem "Base futura (16+ meses)", oportunidade "Renovação", etiqueta "16+ meses de base", etapa 0). O apto oficial da Claro não é alterado. Aplicado em 01/12: **636 clientes** (2.601 linhas), 318 para cada, somando ao que cada um já tinha para fechar iguais: **Luria e Fabiana com 1.758 clientes cada e 7.355 × 7.354 linhas**. Nenhum desses 636 tem fixa viável (já têm fixa, sem cabeamento ou sem HP livre), então a preferência da Luria por fixa nova não pesou. Na aba Base futura, o admin tem o aviso "N clientes já têm 16+ meses" com **Simular divisão** (mostra antes/depois) e **Confirmar e levar ao funil**, para repetir a cada nova importação da base. Migração: `20261201170000_renovacao_promover_futura.sql` (RPC `renovacao_promover_futura`, só admin).
 
-## §176 Renovação: WhatsApp com mensagens prontas (01/12/2026, pedido do Anderson)
+## §176 Proposta: Situação atual em tabela igual à Nova proposta, com total de linhas e GB (02/12/2026, pedido do Rafael)
+
+- Proposta de **cliente da base** (Base de clientes, Renovação, card do funil não avulso) já abre com 1 plano atual em "Detalhar plano atual por linha": quantidade = linhas de voz, valor/linha = valor do contrato ÷ linhas, GB em branco. A base da Claro não traz franquia, então o consultor digita o GB (e pode dividir em mais planos). Com isso a Situação atual do Word, do PDF do consultor e do PDF do cliente sai sempre em tabela ITEM/DESCRIÇÃO/SUBTOTAL, igual à Nova proposta. Se o consultor remover todos os planos, volta o resumo antigo (linhas, total, valor médio).
+- Sem GB, a linha sai como "9 linhas — R$ 45,99/linha" (não "0GB").
+- A linha TOTAL das duas tabelas mostra linhas e GB somados: "TOTAL (9 linhas · 225GB)" na Situação atual e na Nova proposta (no PDF do cliente: "TOTAL ATUAL (…)" e "TOTAL PROPOSTO (…)"). Na Nova proposta só contam as linhas móveis (renovação/incremento); fibra, passaporte e valores únicos não entram.
+- Proposta avulsa e Analisar Fatura não mudam (a Analisar Fatura já preenche os planos pela fatura).
+- Teste: `test_plano_atual_gb.js`.
+- **No ar 02/12/2026 15:30** (painel a0889914; backup `~/deploy_backups/painel_clientes_apex_20261202_antes_176.html`). Publicado sem a linha "Plano escolhido" da §167.2, que segue fora do ar.
+
+## §177 Meus leads: Em andamento dividido em níveis de follow-up pelo último contato (02/12/2026, pedido do Rafael)
+
+- Problema: depois que o lead ia para "Em andamento", o consultor quase não voltava nele, porque a coluna ficava cheia (ordenada pela chegada do lead) e o lead esquecido se perdia no meio.
+- No Quadro, a coluna **Em andamento** virou 4 colunas lado a lado, da mais urgente para a mais recente: **Urgente** (30 dias ou mais sem contato), **Nível 2** (15 a 29 dias), **Nível 1** (7 a 14 dias) e **Em dia** (hoje até 6 dias).
+- "Contato" = o mais recente entre a última ligação (manual ou discador), a última classificação/OBS (salvar OBS passa pela `leads_classificar`, que grava `classificado_em`) e a hora em que o lead foi pego — a mesma `kbUltimaAcao` do "parado há N dias". Dias contados no calendário de São Paulo. Lead sem nenhuma dessas datas (classificado ainda na planilha) vai para **Urgente**.
+- Dentro de cada nível, quem está há mais tempo sem contato fica no topo (sem data primeiro). O botão de ordem "pela chegada" saiu dessas colunas; continua em Sem resposta e Convertido.
+- O nível não se escolhe à mão: ligou ou salvou OBS, o cartão vai sozinho para Em dia na recarga seguinte. Arrastar de um nível para outro não faz nada; soltar num nível vindo de outra etapa abre o Classificar como Em andamento.
+- Só a tela do Quadro divide: no resto do painel o lead continua "Em andamento" (Lista e visões, Equipe, contadores, alertas, ficha). "Sem ligação" continua separada. Sem mudança no banco.
+- Testes: `test_leads_painel_hoje.js` (limites 6/7, 14/15, 29/30, sem data, ordem, arrastar, colunas na tela), ajustes em `test_leads_hoje.js` e `test_meus_leads_fase2.js`.
+- Junto foi a Renovação que estava no ar e não estava na main (publicada 02/12 15:49, painel 318042f8): transferir cliente na ficha (`rnTransferirFicha`, só gestor) e mensagens prontas de WhatsApp (`RN_WA_MSGS`/`rnWaTels`). Reconstruída a partir do painel no ar contra a base de onde ela partiu (123536a). Essa publicação das 15:49 tinha partido de uma cópia SEM a §176 e a tirou do ar; esta publicação devolve a §176. `test_renovacao_crm.js` ainda espera o botão antigo de WhatsApp (falha também na main + essa Renovação) — atualizar com quem fez a mudança.
+- **No ar 02/12/2026 17:05** (painel 44e98f9d; backup `~/deploy_backups/painel_clientes_apex_20261202_antes_177.html`). Publicado sem a linha "Plano escolhido" da §167.2, que segue fora do ar.
+
+## §178 Renovação: WhatsApp com mensagens prontas (01/12/2026, pedido do Anderson)
 
 - Na ficha da Renovação, o botão **WhatsApp ▾** abre um menu com 5 opções: 4 mensagens prontas (Aviso antecipado, Fidelidade já vencida, Foco em economia, Lembrete/follow-up) e **Abrir sem mensagem**.
 - A mensagem sai preenchida: `{nome}` = primeiro nome do contato, `{vendedor}` = consultor logado, `{sua empresa}` = Apex Smart Solutions, `{empresa do cliente}` = razão social, `{data}` = mês/ano em que completa 16 meses de base ("breve" se já completou). Textos em `RN_WA_MSGS` no `_template.html`.
 - Com mais de um telefone, escolhe-se o número no menu; os 5 links acompanham. A opção sugerida leva ★ (apto: "Fidelidade já vencida"; perto de apto: "Aviso antecipado"). O clique segue registrando o canal "WhatsApp" no acompanhamento.
 
-## §177 Renovação: transferir cliente na ficha (02/12/2026, pedido do Anderson)
+## §179 Renovação: transferir cliente na ficha (02/12/2026, pedido do Anderson)
 
 - Admin e supervisor transferem **um cliente** direto na ficha ("Transferir para outro consultor" + botão Transferir). Em lote continua valendo Lista → marcar clientes → "Passar para…".
 - Consultor não vê o campo e o banco também bloqueia (gatilho `renovacao_carteira_validar`); a troca fica no histórico do cliente. Consultor sem permissão pede a transferência a admin/supervisor.
 
-## §178 Pontuação do vendedor: gráfico circular na entrada do Dashboard (02/12/2026, pedido do Anderson)
+## §180 Pontuação do vendedor: gráfico circular na entrada do Dashboard (02/12/2026, pedido do Anderson)
 
 - No topo do **Dashboard de Produção** aparece o card "Pontuação do mês": anel com 4 trechos (um por indicador, cada um numa cor; a parte cheia é o atingimento na mesma cor), nota de 0 a 10 no centro e um cartão por indicador. Consultor vê só a própria; admin/supervisor escolhem o vendedor e o mês (últimos 6).
 - **Nota** = (pontos x peso) somados ÷ 10. Pesos: Biometria 3, Venda bruta 3, Banda Larga 3, Portabilidade 1 (assumido para fechar 10; trocar em `NT_INDICADORES`).
