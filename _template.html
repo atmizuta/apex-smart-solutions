@@ -461,7 +461,9 @@
   #notaCard{--nt-1:var(--c-sinal);--nt-2:var(--st-andamento);--nt-3:var(--c-grafite);--nt-4:var(--c-cinza);}
   #notaCard .ntCtl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
   #notaCard .ntGraf{width:100%;max-width:520px;height:auto;display:block;margin:0 auto;}
-  #notaCard .ntCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:var(--space-3);}
+  #notaCard .ntLayout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:var(--space-5);align-items:center;}
+  #notaCard .ntCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+  @media (max-width:900px){#notaCard .ntLayout{grid-template-columns:minmax(0,1fr);}}
   #notaCard .ntCard{border:1px solid var(--c-linha);border-radius:var(--radius);padding:10px 12px;background:var(--c-branco);border-top-width:3px;}
   #notaCard .ntCard span{display:block;font-size:var(--fs-xs);color:var(--muted);text-transform:uppercase;letter-spacing:.06em;}
   #notaCard .ntCard b{display:block;font-family:var(--font-head);font-size:20px;font-weight:600;line-height:1.2;margin-top:2px;}
@@ -20243,8 +20245,8 @@ function ntRender(){
   const l = linhas.find(x => x.neo_usuario_id === ntEstado.sel) || linhas[0], c = ntCalcular(l);
   document.getElementById('notaTitulo').textContent = gestor ? 'Pontuação do mês' : 'Minha pontuação do mês';
   const admin = currentUser.role === 'admin';
-  document.getElementById('notaCorpo').innerHTML = ntGraficoHtml(c)
-    + `<div class="ntCards">${c.itens.map(i => `<div class="ntCard" style="border-top-color:var(${i.cor})"><span>${i.nome} · peso ${i.peso}</span><b>${escapeHtml(ntFmtValor(i))}</b><small>${i.pontos} pontos</small></div>`).join('')}</div>`
+  document.getElementById('notaCorpo').innerHTML = `<div class="ntLayout">` + ntGraficoHtml(c)
+    + `<div class="ntCards">${c.itens.map(i => `<div class="ntCard" style="border-top-color:var(${i.cor})"><span>${i.nome} · peso ${i.peso}</span><b>${escapeHtml(ntFmtValor(i))}</b><small>${i.pontos} pontos</small></div>`).join('')}</div></div>`
     + `<p class="ntNota">Venda bruta pela escala <b>${l.mailing ? 'mailing portabilidade' : 'lead'}</b>${admin ? ` <label><input type="checkbox" data-nt-mailing${l.mailing ? ' checked' : ''}> Escala de mailing portabilidade para ${escapeHtml(l.nome)}</label>` : ''}</p>`;
 }
 async function ntCarregar(){
