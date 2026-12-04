@@ -492,6 +492,7 @@
   .ntFx div.on b{color:var(--c-branco);}
   .ntRRodape{font-size:var(--fs-xs);color:var(--muted);margin:var(--space-3) 0 0;}
   #bioCard .ntCtl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+  #bioCard .bioDt{display:inline-flex;gap:6px;align-items:center;font-size:var(--fs-xs);color:var(--muted);}
   #bioCard .ntNota{font-size:var(--fs-sm);color:var(--muted);margin:var(--space-3) 0 0;}
   #bioCard .bioSec{border-bottom:0;padding-bottom:0;margin-bottom:0;}
   #notaCard .ntCtl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
@@ -2737,7 +2738,7 @@
       <!-- Conversão da biometria (02/12/2026): card próprio, com mês e seletor independentes da pontuação -->
       <div class="dashFunil" id="bioCard" style="display:none">
         <div class="dfHead"><h3 id="bioTitulo">Conversão da biometria</h3>
-          <div class="ntCtl"><select id="bioSel" class="rnSel" aria-label="Vendedor ou operação" hidden></select><select id="bioBase" class="rnSel" aria-label="Data considerada"><option value="cadastro">Cadastro do pedido</option><option value="atualizacao">Atualização do pedido</option></select><select id="bioMes" class="rnSel" aria-label="Mês"></select></div></div>
+          <div class="ntCtl"><select id="bioSel" class="rnSel" aria-label="Vendedor ou operação" hidden></select><select id="bioBase" class="rnSel" aria-label="Data considerada"><option value="cadastro">Cadastro do pedido</option><option value="atualizacao">Atualização do pedido</option></select><select id="bioMes" class="rnSel" aria-label="Mês"></select><label class="bioDt">de <input type="date" id="bioDe" class="rnSel" aria-label="Data inicial"></label><label class="bioDt">até <input type="date" id="bioAte" class="rnSel" aria-label="Data final"></label><button type="button" class="btn btn-sm btn-ghost" id="bioLimparDatas" style="width:auto;display:none">Limpar datas</button></div></div>
         <div id="bioCorpo"></div>
       </div>
       <!-- "Meu dia" (30/09/2026): resumo do consultor logado; só aparece para role=consultor (ppRenderMeuDia) -->
@@ -20524,7 +20525,7 @@ function ntCalcular(l){
   return { itens, nota: ntRound1(total / pesos) };
 }
 const ntEstado = { mes: '', linhas: [], bio: [], sel: null, geracao: 0 };
-const bioEstado = { mes: '', rows: [], sel: null, geracao: 0, ordem: 'asc', base: 'cadastro' };
+const bioEstado = { mes: '', rows: [], sel: null, geracao: 0, ordem: 'asc', base: 'cadastro', de: '', ate: '' };
 function ntMesesOpcoes(){
   const [a, m] = hojeSP().split('-').map(Number), meses = [];
   for(let i = 0; i < 6; i++){ const d = new Date(a, m - 1 - i, 1); meses.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-01'); }
@@ -20609,9 +20610,9 @@ function bioMedidorHtml(pct, pts){
 function bioKpisHtml(t, pct, pts){
   const f = (n) => String(n).replace('.', ',');
   const ant = t.contratos_ant > 0 ? bioPct(t.ok_ant, t.contratos_ant) : null, dif = ant === null ? null : ntRound1(pct - ant);
-  const [a, m] = bioEstado.mes.split('-').map(Number), antRot = new Date(a, m - 2, 1).toLocaleDateString('pt-BR', { month: 'long' });
+  const [a, m] = bioEstado.mes.split('-').map(Number), antRot = bioEstado.de ? 'período anterior (mesmo nº de dias)' : new Date(a, m - 2, 1).toLocaleDateString('pt-BR', { month: 'long' });
   const partes = [];
-  if(ant !== null) partes.push(`${antRot}: ${f(ant)}% · ${dif >= 0 ? '+' : ''}${f(dif)} p.p. no mês`);
+  if(ant !== null) partes.push(`${antRot}: ${f(ant)}% · ${dif >= 0 ? '+' : ''}${f(dif)} p.p. ${bioEstado.de ? 'no período' : 'no mês'}`);
   if(t.parado > 0 && t.contratos > 0) partes.push(`se os ${t.parado} em biometria convertessem: até ${f(bioPct(t.ok + t.parado, t.contratos))}%`);
   return `<div class="bioKp"><div><span>Contratos que converteram</span><b>${t.ok} de ${t.contratos}</b></div><div><span>Nota da faixa</span><b style="color:var(${BIO_COR[pts]})">${pts} pontos</b></div>`
     + `<div><span>Em biometria agora</span><b>${t.parado}</b></div><div><span>Perdidos na biometria</span><b>${t.perdeu}</b></div>`
@@ -20651,6 +20652,9 @@ function bioRender(){
   selM.innerHTML = ntMesesOpcoes().map(m => `<option value="${m}"${m === bioEstado.mes ? ' selected' : ''}>${escapeHtml(ntMesRotulo(m))}</option>`).join('');
   selC.hidden = !gestor;
   document.getElementById('bioBase').value = bioEstado.base;
+  document.getElementById('bioDe').value = bioEstado.de; document.getElementById('bioAte').value = bioEstado.ate;
+  document.getElementById('bioLimparDatas').style.display = bioEstado.de ? '' : 'none';
+  selM.disabled = !!bioEstado.de;
   if(!gestor) bioEstado.sel = String(rows[0].neo_usuario_id);
   const esc = bioSelecao(rows);
   if(gestor){ selC.innerHTML = ntOpcoesSel(rows); selC.value = String(bioEstado.sel); }
@@ -20658,7 +20662,7 @@ function bioRender(){
   const t = bioSomar(sel), pct = bioPct(t.ok, t.contratos), pts = ntPontos('bio', pct, false);
   document.getElementById('bioTitulo').textContent = !gestor ? 'Minha conversão da biometria' : um ? 'Conversão da biometria · ' + um.nome : 'Conversão da biometria · ' + esc.rotulo;
   const ordem = !um && sel.length > 1 ? `<select id="bioOrdem" class="rnSel" aria-label="Ordem do ranking"><option value="asc"${bioEstado.ordem === 'asc' ? ' selected' : ''}>Menor conversão primeiro</option><option value="desc"${bioEstado.ordem === 'desc' ? ' selected' : ''}>Maior conversão primeiro</option><option value="par"${bioEstado.ordem === 'par' ? ' selected' : ''}>Mais em biometria</option></select>` : '';
-  box.innerHTML = `<section class="bioSec">` + (ordem ? `<div class="bioHead"><small>Contratos ${bioEstado.base === 'atualizacao' ? 'atualizados' : 'cadastrados'} no mês que saíram da fila Biometria para Pedido</small>${ordem}</div>` : '')
+  box.innerHTML = `<section class="bioSec">` + (ordem ? `<div class="bioHead"><small>Contratos ${bioEstado.base === 'atualizacao' ? 'atualizados' : 'cadastrados'} ${bioEstado.de ? 'no período' : 'no mês'} que saíram da fila Biometria para Pedido</small>${ordem}</div>` : '')
     + (t.contratos > 0 ? `<div class="bioTop">${bioMedidorHtml(pct, pts)}${bioKpisHtml(t, pct, pts)}</div>` : '<p class="ntNota">Sem contratos cadastrados neste mês.</p>')
     + (!um && sel.length > 1 ? bioRankingHtml(sel, gestor) : (um ? `<div class="bioLeg"></div>${bioBarraHtml(um)}` : '')) + '</section>';
 }
@@ -20738,7 +20742,7 @@ async function ntCarregar(){
 }
 async function bioCarregar(){
   const g = ++bioEstado.geracao;
-  const r = await ppSeguro(() => sb.rpc('biometria_conversao_mes', { p_mes: bioEstado.mes, p_base: bioEstado.base }));
+  const r = await ppSeguro(() => sb.rpc('biometria_conversao_mes', { p_mes: bioEstado.mes, p_base: bioEstado.base, p_de: bioEstado.de || null, p_ate: bioEstado.de ? (bioEstado.ate || null) : null }));
   if(g !== bioEstado.geracao) return;
   bioEstado.rows = r && !r.error && Array.isArray(r.data) ? r.data : [];
   bioRender();
@@ -20757,10 +20761,13 @@ document.getElementById('notaCard').addEventListener('change', async (e) => {
 document.getElementById('bioCard').addEventListener('change', (e) => {
   if(e.target.id === 'bioMes'){ bioEstado.mes = e.target.value; bioCarregar(); }
   else if(e.target.id === 'bioBase'){ bioEstado.base = e.target.value; bioCarregar(); }
+  else if(e.target.id === 'bioDe' || e.target.id === 'bioAte'){ bioEstado.de = document.getElementById('bioDe').value || ''; bioEstado.ate = document.getElementById('bioAte').value || ''; bioCarregar(); }
   else if(e.target.id === 'bioSel'){ bioEstado.sel = e.target.value; bioRender(); }
   else if(e.target.id === 'bioOrdem'){ bioEstado.ordem = e.target.value; bioRender(); }
 });
-document.getElementById('bioCard').addEventListener('click', (e) => { const r = e.target.closest('[data-bio-vend]'); if(r){ bioEstado.sel = r.dataset.bioVend; bioRender(); } });
+document.getElementById('bioCard').addEventListener('click', (e) => {
+  if(e.target.id === 'bioLimparDatas'){ bioEstado.de = ''; bioEstado.ate = ''; document.getElementById('bioDe').value = ''; document.getElementById('bioAte').value = ''; bioCarregar(); return; }
+  const r = e.target.closest('[data-bio-vend]'); if(r){ bioEstado.sel = r.dataset.bioVend; bioRender(); } });
 document.getElementById('meuDiaCard').addEventListener('click', function(ev){
   if(ev.target.closest('[data-tab]')) document.querySelector('#tabsNav button[data-tab="pedidosparados"]').click();
 });

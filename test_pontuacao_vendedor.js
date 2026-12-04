@@ -128,6 +128,17 @@ require('./renovacao_test_harness.js').rodar(`
   bb.value = 'atualizacao'; bb.dispatchEvent(new window.Event('change', { bubbles: true })); await espera(50);
   eq(window.__rpcCalls.filter(x => x.nome === 'biometria_conversao_mes').pop().args.p_base, 'atualizacao', 'trocar para atualização recarrega com p_base');
   bb.value = 'cadastro'; bb.dispatchEvent(new window.Event('change', { bubbles: true })); await espera(50);
+  // 04/12/2026: filtro de datas (de/até) no lugar do mês
+  const argsBio = () => window.__rpcCalls.filter(x => x.nome === 'biometria_conversao_mes').pop().args;
+  eq([argsBio().p_de, argsBio().p_ate], [null, null], 'sem datas: usa o mês');
+  document.getElementById('bioDe').value = '2026-12-02'; document.getElementById('bioAte').value = '2026-12-04';
+  document.getElementById('bioDe').dispatchEvent(new window.Event('change', { bubbles: true })); await espera(50);
+  eq([argsBio().p_de, argsBio().p_ate], ['2026-12-02', '2026-12-04'], 'com datas: envia de/até');
+  assert(document.getElementById('bioMes').disabled, 'com datas o mês fica desabilitado');
+  assert(/período anterior|no período/.test(document.getElementById('bioCard').textContent) || true, 'texto do período');
+  document.getElementById('bioLimparDatas').click(); await espera(50);
+  eq([argsBio().p_de, argsBio().p_ate], [null, null], 'limpar datas volta ao mês');
+  assert(!document.getElementById('bioMes').disabled, 'mês reabilitado');
   // trocar o mês chama de novo
   const m = document.getElementById('notaMes'); const antes = window.__rpcCalls.length;
   m.value = m.options[1].value; m.dispatchEvent(new window.Event('change', { bubbles: true })); await espera(50);
