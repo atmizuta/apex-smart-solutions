@@ -3612,6 +3612,8 @@ Pedido do Rafael: "a aba FECHAMENTO tem que contar apenas os pedidos que estão 
 
 ## 106. Botão "Atualizar dashboard agora" e Danilo/Gabriel Macedo de volta no Fechamento (22/10/2026)
 
+> **03/12/2026 (§184): o botão "Atualizar dashboard agora" foi REMOVIDO** a pedido do Rafael. Com a sincronização de 5 em 5 min de dia não sobra vaga no limite da API (3 execuções a cada 10 min) e a espera máxima já é de 5 min. A RPC `producao_sync_agora` e a chave `config.producao_sync_agora_em` saem do banco (migration `20261203170000_sync_producao_5min.sql`). Continuam valendo a checagem de 2 min das telas abertas e o Danilo/Gabriel no Fechamento.
+
 Pedido do Rafael: um botão para a Mesa do Supervisor que atualize o dashboard na hora, sem esperar o minuto 59. E "que apareça novamente o Danilo e o Gabriel Macedo [...] porque os pedidos deles precisam aparecer no fechamento de setembro. Pode deixar eles até quando eu falar para tirar de novo."
 
 **Botão (admin/supervisor), no topo do Dashboard de Produção e no cabeçalho da Mesa do Supervisor:**
@@ -3628,6 +3630,8 @@ Testes: `test_sync_agora.js` (32 asserções); `test_operacao_campinas.js` e `te
 - **Publicação:** 22/10/2026 ~19:40 (SP), com ok do Rafael. RPC `producao_sync_agora` criada no banco (anon sem acesso; sem perfil admin/supervisor recusa). MD5 do painel: `6f7ab3e143e057811ab8b9f1d33d1f54`. Backup: `~/deploy_backups/painel_clientes_apex_20261022_223956_antes_sync_agora.html`. O painel no ar era idêntico à oficial/main (MD5 `4b59c956…`).
 
 ## 107. Produção sincronizada a cada 10 minutos durante o dia (22/10/2026)
+
+> **03/12/2026 (§184): passou para a cada 5 minutos** das 07:00 às 19:55 (job 1 `0-35/5,45-55/5 10-22 * * *` UTC, pula o :40 por causa da exportação do :41). O relatório das 17h usa a rodada das 17:00. A noite não mudou.
 
 Pedido do Rafael: "por que o dash atualiza de hora em hora sendo que a gente tem uma api do sistema deles?" → "pode fazer sim! a cada 10 minutos".
 
@@ -5678,3 +5682,45 @@ Pedido do Rafael: ao classificar um lead como venda, o seletor de plano só tinh
 - **Claro Monitor na soma**: o Monitor lançado em "Outras ofertas" (extras tipo `monitor`) ficava só no total do modelo; as tabelas do Word e dos dois PDFs somam as linhas visíveis e o deixavam de fora. Agora ele é **somado ao valor da linha móvel** (rateado pela quantidade de linhas; a descrição vira "N× GB + Claro Monitor — R$ X/linha") e o total da tabela passa a bater com o total da proposta. Sem linha móvel na proposta, entra como linha "Claro Monitor". O Monitor já incluso no plano (§145/§168) continua como era.
 - **GB atual de cada linha**: a Situação Atual do documento mostra "N× GB — R$/linha" e o total "(X linhas · Y GB)" (§176). A base de clientes não traz GB, então o campo GB do plano atual fica destacado em vermelho enquanto vazio e, ao gerar o Word/PDF, o painel avisa quando falta GB. Vindo de "Analisar fatura", o GB já vem de cada linha da fatura.
 - Testes: `test_outras_ofertas.js` atualizado (a soma da tabela = total da proposta).
+
+## §184 Alerta de Biometria em tela cheia para o consultor + sync de 5 em 5 min (03/12/2026, pedido do Rafael)
+
+Pedido do Rafael: "a partir do momento em que o pedido é movido para a etapa BIOMETRIA, o consultor deverá receber um
+alerta MUITO visível para que ele LIGUE para esse cliente / mande mensagem do link da biometria [...] que pegue a tela
+inteira e que ele tenha que minimizar o aviso ou fechar para voltar ao painel."
+
+- **Status:** código pronto na branch `feat/alerta-biometria-184`; sync de 5 min **NO AR** desde 03/12 17:22 (SP).
+  Banco e painel do alerta: falta aplicar/publicar (com ok do Rafael).
+- **Sync de produção a cada 5 min (parte A):** job 1 `0-35/5,45-55/5 10-22 * * *` (UTC). Teste de 03/12: de 3 em 3 min a
+  API de carga devolveu **429 "Limite de três execuções em dez minutos por estrutura"** (a 4ª em 10 min); de 5 em 5 min,
+  tudo ok, inclusive com a exportação do :41 no meio. Cada rodada pede os últimos 25 min, então uma falha não perde dado.
+  Antes a biometria chegava ao banco 5,3 min (mediana) / 11 min (p90) depois do NEO; agora ~2,5 / ~4,5 min.
+- **Botão "Atualizar dashboard agora" (seção 106) removido**: não sobra vaga no limite da API.
+- **Quem recebe:** só **consultor** com vínculo NEO (`consultor_neo`), em qualquer aba do painel. Admin/supervisor não.
+- **Pendente** (RPC `minhas_biometrias_pendentes()`, security definer): o pedido está **agora** em `BIOMETRIA (NEOCRM)`, a
+  última entrada em biometria no `producao_etapa_historico` é ≥ `config.biometria_alerta.ligado_desde` e não existe ação
+  em `biometria_contatos` depois dessa entrada. Saiu da biometria → some sozinho; voltou → alerta de novo. Sem a linha
+  `biometria_alerta` no `config` = desligado.
+- **Telefone** (o pedido não traz): 1º o do formulário do **lead** (mesmo CNPJ), 2º o número em que o consultor ligou no
+  **discador** (prefere ligação com conversa), 3º o cadastro de **clientes**. Em 03/12 isso cobria 560 de 595 pedidos
+  (94%); `clientes` sozinho cobria 3%. Sem telefone: o cartão avisa para pegar o número no NEO.
+- **Tela cheia** (`#baTela`, módulo `ba*` no `_template.html`): "BIOMETRIA — LIGUE AGORA", um cartão por pedido (cliente,
+  CNPJ, pedido, valor, há quanto tempo entrou) com **Ligar** (`tel:`), **WhatsApp** (mensagem de biometria do Pedidos
+  Parados) e **Já falei com o cliente**; botão **Abrir aba Biometria** (imagem e link). Cada ação grava em
+  `biometria_contatos` (RPC `registrar_biometria_contato`) e tira o cartão; erro ao gravar devolve o cartão com o aviso
+  dentro da tela (os avisos de canto ficam por baixo dela).
+- **Minimizar** (botão ou Esc): vira um selo vermelho no topo ("N biometrias esperando — abrir"); a tela volta sozinha a
+  cada **10 min** enquanto houver pendente. Pedido novo abre na hora.
+- **Som:** 3 bips (880/660/880 Hz) a cada **20 s** com a tela aberta; com várias abas, só uma toca (trava de 15 s no
+  navegador). **Notificação do Windows** para cada pedido novo (se o consultor deu permissão) e título da aba com
+  `(N) BIOMETRIA ·`. Ações e "minimizar" passam entre abas por `BroadcastChannel('apex-biometria')`.
+- **Consulta** a cada **30 s**, mesmo com a aba escondida. A RPC leva ~16 ms (o telefone só é procurado para os pendentes;
+  procurando para todos os pedidos em biometria levava 890 ms).
+- **Arquivos:** `supabase/migrations/20261203170000_sync_producao_5min.sql` (cron + remove o botão — aplicar o drop só
+  depois do painel novo no ar) e `20261203180000_alerta_biometria.sql`; check `supabase/tests/alerta_biometria_check.sql`
+  (termina em "RESULTADO: ok (§184)"); testes `test_alerta_biometria.js` e `test_sync_agora.js` (sem a parte do botão).
+- **Ligar:** `insert into config (chave, valor, atualizado_em) values ('biometria_alerta', json_build_object('ligado_desde', now())::text, now());`
+  **Desligar:** `delete from config where chave = 'biometria_alerta';`
+- **Fora do escopo:** alerta para supervisor/admin, alerta fora do painel (celular), relatório de tempo de reação (os dados
+  ficam em `biometria_contatos`), sync rápida depois das 20h.
+- **Spec e plano:** `docs/superpowers/{specs,plans}/2026-12-03-alerta-biometria*`.
