@@ -633,6 +633,8 @@ Testado em `test_visao_diaria.js` (bloco novo "7.4", dia fictício 21/09/2026 co
 
 ### 16.16 Pedidos em "Aguardando Interação" ou "Proposta" não contam na Visão Diária (06/10/2026)
 
+> **Substituída pela §187 (04/12/2026):** a Visão Diária voltou a contar todo pedido cadastrado no dia, em qualquer etapa.
+
 **Pedido do usuário**: na Visão Diária, pedidos que ainda estão nas etapas `AGUARDANDO INTERACAO (NEOCRM)` ou `PROPOSTA (NEOCRM)` do NeoCRM não podem ser contados — são etapas bem no início do funil (o cliente muitas vezes nem respondeu/negociou de verdade ainda), e contá-las inflava os números do dia com pedidos que ainda não evoluíram.
 
 **Implementação**: `renderVisaoDiaria()` já calcula um único `rows` (filtrado pela data selecionada) que alimenta todo o resto da aba — KPIs, distribuição por hora, cards "Por tipo de venda" e os rankings por consultor/produto. Adicionada uma segunda condição a esse mesmo filtro: `VISAO_DIARIA_ETAPAS_EXCLUIDAS.indexOf(r.etapa) < 0`, com `VISAO_DIARIA_ETAPAS_EXCLUIDAS = ['AGUARDANDO INTERACAO (NEOCRM)', 'PROPOSTA (NEOCRM)']` — como é um único ponto de filtro, a exclusão se propaga automaticamente pra tudo que a aba mostra, sem precisar tocar nos outros pontos (igual ao padrão já usado em `ARQUIVADO (NEOCRM)`, seção 16.2). As strings exatas (sem cedilha em "INTERACAO", com o sufixo `(NEOCRM)`) foram conferidas direto na tabela `producao_pedidos` do Supabase (`select etapa, count(*) from producao_pedidos group by etapa`), não digitadas de memória.
@@ -5763,3 +5765,12 @@ inteira e que ele tenha que minimizar o aviso ou fechar para voltar ao painel."
 - Nova sub-aba **Viabilidade** na Mesa do Supervisor (admin e supervisor). RPC `mesa_viabilidade_enderecos(p_de, p_ate)` lê o endereço de instalação (`cepInstalacao`, `numeroInstalacao`, `logradouroInstalacao`, cidade/UF) de `producao_neo_raw` e devolve um registro por pedido, filtrado pela data de cadastro.
 - No navegador, cada pedido é geocodificado (CEP + número, chave Google já cadastrada) e comparado com o KMZ da cidade (raio de 150 m, mesma regra da ferramenta de cobertura). Cidade sem KMZ não é geocodificada e aparece como "Sem KMZ da cidade".
 - Resultado é estimativa por proximidade; não substitui a confirmação oficial da Claro. Exporta Excel por consultor. Teste: `test_viabilidade.js`.
+
+## §187 Visão Diária: todo pedido cadastrado no dia + busca paginada com ordem fixa (04/12/2026, pedido do Rafael)
+
+- **Problema:** no mesmo dia a Visão Diária da Apex mostrou 17, 21, 18, 32 e 33 linhas, enquanto o banco só subia (22 linhas às 19h). Causa: `fetchAllRows` busca `producao_pedidos` (≈4.300 linhas, 5 páginas de 1000) com `.range()` **sem `.order()`**. Sem ordem, o Postgres devolve cada página na ordem física das linhas, e o upsert da sincronização (de 5 em 5 min) move justamente os pedidos do dia: entre uma página e outra eles **sumiam ou vinham repetidos**. O número na tela dependia do momento da carga.
+- **Correção:** as 6 buscas paginadas de `producao_pedidos` no painel (Dashboard: carga e atualização automática; Boletim; Fechamento; reconciliação; Digital) usam `.order('id')`. Comentário em `fetchAllRows` avisa que toda busca paginada precisa de ordem numa coluna única. Teste estrutural em `test_visao_diaria.js` confere as 6.
+- **Regra nova (pedido do Rafael):** a Visão Diária é "quantas vendas subiram no NEO hoje" — conta **todo pedido cadastrado no dia, em qualquer etapa**. Sai a exclusão de `AGUARDANDO INTERACAO` e `PROPOSTA` da §16.16. ARQUIVADO (duplicata) continua fora (descartado na carga e apagado pela sincronização). Linhas seguem sendo só os grupos `VOZ -`.
+- **Vai junto (fonte única `resumoDiaria`):** relatórios das 17h e 21h e o Boletim da Manhã passam a contar também esses pedidos. O Ranking (§164) **não muda** (tem regra própria, `RANKING_ETAPAS_FORA`).
+- **No ar:** 04/12/2026 19:28 (SP), painel `cc7977a2` (antes `a2d07d7b`, backup em `~/deploy_backups/`). Abas já abertas precisam de F5 para pegar a correção.
+- **Fica para depois:** outras buscas com `fetchAllRows` sem ordem (leads, clientes etc.) têm o mesmo risco quando passam de 1000 linhas.

@@ -20,7 +20,8 @@ window.supabase = { createClient: comRange(() => ({
       return {
         eq: () => ({ maybeSingle: async () => ({ data: null }) }),
         maybeSingle: async () => ({ data: null }),
-        order: () => ({ then: () => {} }),
+        // §187: fetchAllRows de producao_pedidos agora faz .order('id').range(...)
+        order: () => ({ range: () => ({ then: (resolve) => resolve({ data: [], error: null }) }), then: () => {} }),
         range: () => ({ then: (resolve) => resolve({ data: [], error: null }) }), // usado por fetchAllRows() (paginação, 24/09/2026)
         then: (resolve) => resolve({ data: [], error: null }),
       };

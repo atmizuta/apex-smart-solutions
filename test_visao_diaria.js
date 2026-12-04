@@ -15,6 +15,11 @@ let ok0 = 0, fail0 = 0;
 function assert0(cond, msg){ if(cond){ ok0++; } else { fail0++; console.log('FALHOU (estrutura):', msg); } }
 
 // --- 0) checagens estruturais direto na string do template decodificado ---
+// §187: toda busca paginada de producao_pedidos tem ordem fixa — sem .order() as páginas do Postgres mudam a cada
+// upsert da sincronização e a Visão Diária pulava/duplicava pedidos (21 → 18 → 32 linhas no mesmo dia).
+outerHtml.split("fetchAllRows(() => sb.from('producao_pedidos')").slice(1).forEach(q =>
+  assert0(q.slice(0, 250).includes(".order('id')"), "§187: busca paginada de producao_pedidos sem .order('id'): " + q.slice(0, 120)));
+assert0((outerHtml.match(/fetchAllRows\(\(\) => sb\.from\('producao_pedidos'\)/g) || []).length === 6, '§187: as 6 buscas paginadas de producao_pedidos foram conferidas');
 assert0(tplRaw.includes('data-tab="diaria"') && tplRaw.includes(">Visão Diária<"), 'botao da aba "Visao Diaria" existe no template embutido');
 assert0(tplRaw.includes('id="tabDiaria"'), 'painel #tabDiaria existe');
 assert0(tplRaw.includes('let DATA = __DATA__;'), 'DATA virou "let" (precisa ser mutável pra aceitar atualização horária)');
@@ -417,15 +422,15 @@ try{
   const cardClaroMonitorDia = Array.from(document.getElementById('diariaTipoVenda').querySelectorAll('.card[data-grupo]')).find(c => c.dataset.grupo === 'SVA MÓVEL');
   assert(cardClaroMonitorDia && cardClaroMonitorDia.querySelector('.value').textContent === '1', 'card Claro Monitor mostra 1 (pedido MON-1) — obtido ' + (cardClaroMonitorDia && cardClaroMonitorDia.querySelector('.value').textContent));
 
-  // --- 7.6) 06/10/2026 (pedido do usuário): pedidos em "AGUARDANDO INTERACAO (NEOCRM)" ou
-  // "PROPOSTA (NEOCRM)" não contam na Visão Diária — só EXCL-3 (CONCLUIDO) deve aparecer ---
+  // --- 7.6) §187 (04/12/2026, pedido do Rafael): a Visão Diária conta TODO pedido cadastrado no dia, em qualquer
+  // etapa — EXCL-1 (aguardando interação), EXCL-2 (proposta) e EXCL-3 (concluído) entram (era §16.16, que tirava os dois) ---
   document.getElementById('diariaDate').value = '2026-10-07';
   renderVisaoDiaria();
   const kpiHtmlExcluidos = document.getElementById('diariaKpis').innerHTML;
-  assert(kpiHtmlExcluidos.includes('>1<'), 'dia com pedidos em aguardando interação/proposta: KPI Contratos mostra 1 (só o EXCL-3, concluído) — ' + kpiHtmlExcluidos);
-  assert(kpiHtmlExcluidos.includes('80,00') && !kpiHtmlExcluidos.includes('1.880,00'), 'dia com pedidos em aguardando interação/proposta: KPI Valor Total soma só R$ 80,00 (EXCL-1 e EXCL-2 ficam de fora) — ' + kpiHtmlExcluidos);
+  assert(kpiHtmlExcluidos.includes('>3<'), '§187: KPI Contratos mostra 3 (aguardando interação e proposta também contam) — ' + kpiHtmlExcluidos);
+  assert(kpiHtmlExcluidos.includes('1.880,00'), '§187: KPI Valor Total soma os 3 pedidos (R$ 1.880,00) — ' + kpiHtmlExcluidos);
   const consultoresExcluidos = document.getElementById('diariaConsultores').innerHTML;
-  assert(consultoresExcluidos.includes('80,00') && !consultoresExcluidos.includes('1.880,00'), 'ranking por consultor também não soma os pedidos em aguardando interação/proposta — ' + consultoresExcluidos);
+  assert(consultoresExcluidos.includes('1.880,00'), '§187: ranking por consultor soma os pedidos em aguardando interação/proposta — ' + consultoresExcluidos);
 
   // --- 8) dia sem nenhum pedido mostra "Sem dados", sem quebrar, inclusive nos cards por tipo de venda ---
   document.getElementById('diariaDate').value = '2099-01-01';
