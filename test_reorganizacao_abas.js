@@ -96,9 +96,10 @@ try{
   // NOTA (20/10/2026): incluída "mailing" (Base de Mailing, só admin/supervisor), logo depois de "discador" (seção 102).
   // NOTA (12/11/2026): incluída "tvvendas" (TV Vendas, só admin/supervisor da Apex), logo depois de "conversao" (§149).
   // NOTA (25/11/2026): incluída "movpedidos" (Movimentações dos pedidos, só admin/supervisor), logo depois de "discador" (§166).
-  const ordemEsperada = ['producao','mesa','boletim','discador','movpedidos','mailing','conversao','tvvendas','meusleads','renovacao','busca','proposta','funil','socios','pedidosparados','agenda','anotacoes','biometria','config','basedados','movimentacao','consultores','fechamento'];
+  // NOTA (04/12/2026, §185): saem "mesa" (virou sub-aba de Meus leads) e "conversao" (Digital); a lista ganha "portabilidade" e "aparelhos", que já estavam no menu.
+  const ordemEsperada = ['producao','boletim','discador','movpedidos','mailing','tvvendas','meusleads','renovacao','busca','proposta','funil','portabilidade','socios','pedidosparados','agenda','anotacoes','biometria','aparelhos','config','basedados','movimentacao','consultores','fechamento'];
   assert(botoes.map(b => b.dataset.tab).join(',') === ordemEsperada.join(','), 'ordem das abas no menu segue: ' + ordemEsperada.join(', ') + ' (atual: ' + botoes.map(b => b.dataset.tab).join(',') + ')');
-  const rotulos = { producao: 'Dashboard', conversao: 'Digital', busca: 'Buscar Clientes', proposta: 'Gerar Proposta', funil: 'Funil', basedados: 'Upload Base', movimentacao: 'Upload Dash', consultores: 'Usuários' };
+  const rotulos = { producao: 'Dashboard', busca: 'Buscar Clientes', proposta: 'Gerar Proposta', funil: 'Funil', basedados: 'Upload Base', movimentacao: 'Upload Dash', consultores: 'Usuários' };
   Object.entries(rotulos).forEach(([tab, rotulo]) => {
     const btn = document.querySelector('#tabsNav button[data-tab="' + tab + '"]');
     assert(btn.textContent.trim() === rotulo, 'aba "' + tab + '" mostra o rótulo "' + rotulo + '" (atual: "' + btn.textContent.trim() + '")');

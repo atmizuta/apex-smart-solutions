@@ -9,7 +9,7 @@ require('./renovacao_test_harness.js').rodar(`
   eq(vis(), ['', '', '', '', 'none'], 'consultor fora do time: abas antigas de volta');
   currentUser = { id: 'u-adm', nome: 'Zzadm Teste', role: 'admin', operacao: 'apex', equipe: 'renovacao' };
   rnAplicarPermissao();
-  eq(vis(), ['', '', '', '', 'inline-block'], 'admin vê tudo');
+  eq(vis(), ['', 'none', 'none', '', 'inline-block'], '§185: admin vê a Renovação no lugar de Gerar Proposta e Funil');
 
   currentUser = { id: 'u-a', nome: 'Zza Teste', role: 'consultor', operacao: 'apex', equipe: 'renovacao' };
   rnAplicarPermissao();
@@ -22,5 +22,10 @@ require('./renovacao_test_harness.js').rodar(`
   document.querySelector('#dashFunil [data-tab="funil"]').click();
   await espera(30);
   assert(document.querySelector('#tabsNav button[data-tab="funil"]').classList.contains('active'), 'os demais continuam indo ao Funil');
+  currentUser = { id: 'u-adm', nome: 'Zzadm Teste', role: 'admin', operacao: 'apex', equipe: null };
+  rnAplicarPermissao();
+  document.querySelector('#dashFunil [data-tab="funil"]').click();
+  await espera(30);
+  assert(document.getElementById('tabBtnRenovacao').classList.contains('active'), '§185: admin vai do "Ver funil completo" para a Renovação');
   fim();
 `);

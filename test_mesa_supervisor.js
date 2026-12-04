@@ -204,7 +204,7 @@ try{
   // consultor: sem botão, painel vazio, nenhuma RPC da Mesa
   currentUser = { id: 'c1', nome: 'Consultor Teste', username: 'cons', role: 'consultor' };
   mesaAplicarPermissao();
-  assert(document.getElementById('tabBtnMesa').style.display === 'none', 'consultor não vê o botão da Mesa');
+  assert(!kbAbasVisiveis().includes('mesa'), '§185: consultor não vê a sub-aba Mesa em Meus leads');
   window.__rpcCalls.length = 0;
   await loadMesa(true);
   assert(!window.__rpcCalls.some(c => /^mesa_/.test(c.nome)), 'consultor não dispara RPC da Mesa');
@@ -213,10 +213,12 @@ try{
   // supervisor (troca de login sem recarregar): botão aparece e a carga funciona
   currentUser = { id: 's1', nome: 'Supervisor Teste', username: 'sup', role: 'supervisor' };
   mesaAplicarPermissao();
-  assert(document.getElementById('tabBtnMesa').style.display !== 'none', 'supervisor vê o botão da Mesa');
-  document.querySelector('#tabsNav button[data-tab="mesa"]').click();
+  assert(kbAbasVisiveis().includes('mesa'), '§185: supervisor vê a sub-aba Mesa em Meus leads');
+  assert(!document.querySelector('#tabsNav button[data-tab="mesa"]'), '§185: a Mesa saiu do menu lateral');
+  document.querySelector('#tabsNav button[data-tab="meusleads"]').click();
+  kbTrocarAba('mesa');
   await espera(60);
-  assert(document.getElementById('panel-mesa').classList.contains('active'), 'clique abre o painel da Mesa');
+  assert(mesaVisivel() && document.getElementById('panel-mesa').style.display === '', 'sub-aba abre a Mesa dentro de Meus leads');
   const cDesde = window.__rpcCalls.find(c => c.nome === 'mesa_leads_relogio');
   eq(cDesde && cDesde.args.p_desde, '2026-09-01T00:00:00-03:00', 'busca desde o 1º dia do mês anterior (SP)');
   eq((window.__rpcCalls.find(c => c.nome === 'mesa_pendencias') || {}).args, { p_ref: HOJE }, 'pendências de hoje (SP)');
