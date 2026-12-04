@@ -25,8 +25,34 @@ export type Cliente = {
   cnpj: string; neo_cliente_id: number | null; nome: string | null; cidade: string | null; uf: string | null;
   tags: string | null; classificacao: string | null; atualizado_neo_em: string | null;
   responsaveis: { estrutura_usuario_id: number | null; nome: string | null; equipe: string | null; ativo: boolean }[];
+  telefones: Telefone[];
 };
-// Recorte: pessoas, endereço, IE, observação, contatos, vencimentos e login NUNCA passam daqui.
+export type Telefone = {
+  telefone: string; origem: "contato" | "pessoa"; tipo: string | null; nome: string | null; papel: string | null;
+  whats: boolean | null; verificado: string | null;
+};
+// Só número de telefone (10 a 13 dígitos, sem e-mail); repetido no mesmo cliente entra uma vez (o 1º ganha).
+function telefones(c: Obj): Telefone[] {
+  const out: Telefone[] = [], vistos = new Set<string>();
+  const add = (v: unknown, t: Omit<Telefone, "telefone">) => {
+    const s = String(v ?? ""), d = dig(s);
+    if (s.includes("@") || d.length < 10 || d.length > 13 || vistos.has(d)) return;
+    vistos.add(d); out.push({ telefone: d, ...t });
+  };
+  for (const x0 of Array.isArray(c.contatos) ? c.contatos : []) {
+    const x = o(x0);
+    add(x.valor, { origem: "contato", tipo: txt(x.tipo), nome: null, papel: null,
+      whats: typeof x.temWhats === "boolean" ? x.temWhats : null, verificado: txt(x.verificado) });
+  }
+  for (const x0 of Array.isArray(c.pessoas) ? c.pessoas : []) {
+    const x = o(x0), base = { origem: "pessoa" as const, nome: txt(x.nome), papel: txt(x.papel), whats: null, verificado: null };
+    add(x.celular, { ...base, tipo: "celular" });
+    add(x.telefone2, { ...base, tipo: "telefone2" });
+  }
+  return out;
+}
+// Recorte: das pessoas só nome/papel/telefones; CPF, RG, e-mail, nascimento, endereço, IE, observação,
+// vencimentos e login NUNCA passam daqui.
 export function recortar(j: unknown): { dados: Cliente[]; nao_encontrados: string[] } | null {
   const r = o(j);
   if (!Array.isArray(r.dados)) return null;
@@ -40,6 +66,7 @@ export function recortar(j: unknown): { dados: Cliente[]; nao_encontrados: strin
           const x = o(x0);
           return { estrutura_usuario_id: num(x.estruturaUsuarioId), nome: txt(x.nome), equipe: txt(x.equipeNome), ativo: x.ativo !== false };
         }),
+        telefones: telefones(c),
       };
     }),
     nao_encontrados: (Array.isArray(r.cnpjsNaoEncontradosOuNaoAutorizados) ? r.cnpjsNaoEncontradosOuNaoAutorizados : []).map(dig),
