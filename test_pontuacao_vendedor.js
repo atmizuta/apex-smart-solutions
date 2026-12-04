@@ -122,6 +122,12 @@ require('./renovacao_test_harness.js').rodar(`
   bioEstado.sel = null; ntAbrir(); await espera(60);
   eq(bio.querySelectorAll('.bioRow').length, 0, 'consultor: sem ranking');
   eq(bio.querySelector('[data-bio-pct]').textContent, '50%', 'consultor vê a própria conversão');
+  // 04/12/2026: base cadastro/atualização do pedido
+  const bb = document.getElementById('bioBase'); const antesB = window.__rpcCalls.length;
+  eq(window.__rpcCalls.filter(x => x.nome === 'biometria_conversao_mes').pop().args.p_base, 'cadastro', 'biometria: base padrão = cadastro do pedido');
+  bb.value = 'atualizacao'; bb.dispatchEvent(new window.Event('change', { bubbles: true })); await espera(50);
+  eq(window.__rpcCalls.filter(x => x.nome === 'biometria_conversao_mes').pop().args.p_base, 'atualizacao', 'trocar para atualização recarrega com p_base');
+  bb.value = 'cadastro'; bb.dispatchEvent(new window.Event('change', { bubbles: true })); await espera(50);
   // trocar o mês chama de novo
   const m = document.getElementById('notaMes'); const antes = window.__rpcCalls.length;
   m.value = m.options[1].value; m.dispatchEvent(new window.Event('change', { bubbles: true })); await espera(50);

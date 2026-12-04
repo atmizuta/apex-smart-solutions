@@ -2737,7 +2737,7 @@
       <!-- Conversão da biometria (02/12/2026): card próprio, com mês e seletor independentes da pontuação -->
       <div class="dashFunil" id="bioCard" style="display:none">
         <div class="dfHead"><h3 id="bioTitulo">Conversão da biometria</h3>
-          <div class="ntCtl"><select id="bioSel" class="rnSel" aria-label="Vendedor ou operação" hidden></select><select id="bioMes" class="rnSel" aria-label="Mês"></select></div></div>
+          <div class="ntCtl"><select id="bioSel" class="rnSel" aria-label="Vendedor ou operação" hidden></select><select id="bioBase" class="rnSel" aria-label="Data considerada"><option value="cadastro">Cadastro do pedido</option><option value="atualizacao">Atualização do pedido</option></select><select id="bioMes" class="rnSel" aria-label="Mês"></select></div></div>
         <div id="bioCorpo"></div>
       </div>
       <!-- "Meu dia" (30/09/2026): resumo do consultor logado; só aparece para role=consultor (ppRenderMeuDia) -->
@@ -20524,7 +20524,7 @@ function ntCalcular(l){
   return { itens, nota: ntRound1(total / pesos) };
 }
 const ntEstado = { mes: '', linhas: [], bio: [], sel: null, geracao: 0 };
-const bioEstado = { mes: '', rows: [], sel: null, geracao: 0, ordem: 'asc' };
+const bioEstado = { mes: '', rows: [], sel: null, geracao: 0, ordem: 'asc', base: 'cadastro' };
 function ntMesesOpcoes(){
   const [a, m] = hojeSP().split('-').map(Number), meses = [];
   for(let i = 0; i < 6; i++){ const d = new Date(a, m - 1 - i, 1); meses.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-01'); }
@@ -20650,6 +20650,7 @@ function bioRender(){
   const selM = document.getElementById('bioMes'), selC = document.getElementById('bioSel');
   selM.innerHTML = ntMesesOpcoes().map(m => `<option value="${m}"${m === bioEstado.mes ? ' selected' : ''}>${escapeHtml(ntMesRotulo(m))}</option>`).join('');
   selC.hidden = !gestor;
+  document.getElementById('bioBase').value = bioEstado.base;
   if(!gestor) bioEstado.sel = String(rows[0].neo_usuario_id);
   const esc = bioSelecao(rows);
   if(gestor){ selC.innerHTML = ntOpcoesSel(rows); selC.value = String(bioEstado.sel); }
@@ -20657,7 +20658,7 @@ function bioRender(){
   const t = bioSomar(sel), pct = bioPct(t.ok, t.contratos), pts = ntPontos('bio', pct, false);
   document.getElementById('bioTitulo').textContent = !gestor ? 'Minha conversão da biometria' : um ? 'Conversão da biometria · ' + um.nome : 'Conversão da biometria · ' + esc.rotulo;
   const ordem = !um && sel.length > 1 ? `<select id="bioOrdem" class="rnSel" aria-label="Ordem do ranking"><option value="asc"${bioEstado.ordem === 'asc' ? ' selected' : ''}>Menor conversão primeiro</option><option value="desc"${bioEstado.ordem === 'desc' ? ' selected' : ''}>Maior conversão primeiro</option><option value="par"${bioEstado.ordem === 'par' ? ' selected' : ''}>Mais em biometria</option></select>` : '';
-  box.innerHTML = `<section class="bioSec">` + (ordem ? `<div class="bioHead"><small>Contratos cadastrados no mês que saíram da fila Biometria para Pedido</small>${ordem}</div>` : '')
+  box.innerHTML = `<section class="bioSec">` + (ordem ? `<div class="bioHead"><small>Contratos ${bioEstado.base === 'atualizacao' ? 'atualizados' : 'cadastrados'} no mês que saíram da fila Biometria para Pedido</small>${ordem}</div>` : '')
     + (t.contratos > 0 ? `<div class="bioTop">${bioMedidorHtml(pct, pts)}${bioKpisHtml(t, pct, pts)}</div>` : '<p class="ntNota">Sem contratos cadastrados neste mês.</p>')
     + (!um && sel.length > 1 ? bioRankingHtml(sel, gestor) : (um ? `<div class="bioLeg"></div>${bioBarraHtml(um)}` : '')) + '</section>';
 }
@@ -20737,7 +20738,7 @@ async function ntCarregar(){
 }
 async function bioCarregar(){
   const g = ++bioEstado.geracao;
-  const r = await ppSeguro(() => sb.rpc('biometria_conversao_mes', { p_mes: bioEstado.mes }));
+  const r = await ppSeguro(() => sb.rpc('biometria_conversao_mes', { p_mes: bioEstado.mes, p_base: bioEstado.base }));
   if(g !== bioEstado.geracao) return;
   bioEstado.rows = r && !r.error && Array.isArray(r.data) ? r.data : [];
   bioRender();
@@ -20755,6 +20756,7 @@ document.getElementById('notaCard').addEventListener('change', async (e) => {
 });
 document.getElementById('bioCard').addEventListener('change', (e) => {
   if(e.target.id === 'bioMes'){ bioEstado.mes = e.target.value; bioCarregar(); }
+  else if(e.target.id === 'bioBase'){ bioEstado.base = e.target.value; bioCarregar(); }
   else if(e.target.id === 'bioSel'){ bioEstado.sel = e.target.value; bioRender(); }
   else if(e.target.id === 'bioOrdem'){ bioEstado.ordem = e.target.value; bioRender(); }
 });
