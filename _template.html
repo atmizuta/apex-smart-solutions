@@ -737,6 +737,25 @@
   .ppAcoes{white-space:nowrap;}
   .ppAcoes .btn{margin-right:4px;}
   .ppRodape{margin-top:var(--space-4);font-size:var(--fs-xs);}
+  /* §184 Alerta de Biometria (03/12/2026) — tela cheia + selo; só tokens do design */
+  .baTela{position:fixed;inset:0;z-index:950;background:var(--c-grafite);color:var(--c-branco);display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:var(--space-8) var(--space-4);}
+  .baTela[hidden],.baSelo[hidden],.baErro[hidden]{display:none;}
+  .baCaixa{width:100%;max-width:760px;}
+  .baTopo{display:flex;justify-content:space-between;align-items:center;gap:var(--space-4);flex-wrap:wrap;}
+  .baTopo h2{margin:0;font-family:var(--font-head);font-size:clamp(28px,5vw,48px);letter-spacing:.04em;line-height:1.1;color:var(--c-branco);}
+  .baTopo h2 span{color:var(--c-sinal);}
+  .baSub{color:var(--c-cinza-claro);margin:var(--space-2) 0 var(--space-6);font-size:var(--fs-md);}
+  .baErro{background:var(--st-perdido);color:var(--c-branco);padding:var(--space-2) var(--space-3);margin:0 0 var(--space-4);font-weight:600;}
+  .baCartao{background:var(--c-branco);color:var(--text);border:2px solid var(--c-sinal);padding:var(--space-5);margin:0 0 var(--space-4);}
+  .baCartao h3{margin:0 0 var(--space-1);font-size:var(--fs-lg);}
+  .baInfo{color:var(--muted);font-size:var(--fs-sm);margin:0 0 var(--space-3);}
+  .baSemTel{color:var(--st-perdido);font-size:var(--fs-sm);font-weight:600;margin:0 0 var(--space-3);}
+  .baAcoes,.baRodape{display:flex;gap:var(--space-3);flex-wrap:wrap;}
+  .baAcoes .btn,.baRodape .btn,.baTopo .btn{width:auto;}
+  .baRodape{margin-top:var(--space-4);}
+  .baSelo{position:fixed;top:var(--space-3);left:50%;transform:translateX(-50%);z-index:95;background:var(--st-perdido);color:var(--c-branco);border:0;padding:var(--space-3) var(--space-5);font-weight:700;font-size:var(--fs-md);cursor:pointer;box-shadow:var(--shadow-lg);animation:baPulsa 1.6s ease-in-out infinite;}
+  @keyframes baPulsa{50%{opacity:.75;}}
+  @media (prefers-reduced-motion:reduce){ .baSelo{animation:none;} }
   @media (max-width:640px){ .ppEtapaRow{grid-template-columns:1fr;gap:var(--space-2);} .ppEtapaVal{text-align:left;} }
 </style>
 <style id="cadernoStyles">
@@ -1874,6 +1893,20 @@
       <path d="M50 40 L28 82 H72 Z" fill="#ffffff" fill-opacity="0.5"/>
     </svg>
   </button>
+  <!-- §184 Alerta de Biometria (03/12/2026): tela cheia + som quando um pedido do consultor entra em BIOMETRIA (NEOCRM) -->
+  <div id="baTela" class="baTela" role="alertdialog" aria-modal="true" aria-labelledby="baTitulo" aria-describedby="baSub" hidden>
+    <div class="baCaixa">
+      <div class="baTopo">
+        <h2 id="baTitulo">BIOMETRIA <span>— LIGUE AGORA</span></h2>
+        <button type="button" class="btn btn-sm" id="baMinimizar">Minimizar (Esc)</button>
+      </div>
+      <p class="baSub" id="baSub"></p>
+      <div class="baErro" id="baErro" role="alert" hidden></div>
+      <div id="baLista"></div>
+      <div class="baRodape"><button type="button" class="btn btn-sm" id="baAbrirAba">Abrir aba Biometria (imagem e link)</button></div>
+    </div>
+  </div>
+  <button type="button" id="baSelo" class="baSelo" hidden></button>
   <!-- Caderno de Ligação (06/10/2026, seção 72): botão fixo + gaveta; Alt+N abre/fecha, Alt+Shift+N novo atendimento.
        07/10/2026 (seção 74): virou botão redondo com ícone (pedido do Rafael), no lugar do #apexMindBubble. -->
   <button id="cdBotao" type="button" style="display:none" title="Caderno de Ligação (Alt+N)" aria-label="Abrir Caderno de Ligação">
@@ -2535,11 +2568,8 @@
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
               <span id="mesaStatus" style="font-size:12px;color:var(--muted)"></span>
               <button type="button" class="btn btn-sm btn-outline" id="btnMesaAtualizar" style="width:auto">Atualizar</button>
-              <!-- seção 106: puxa a produção do NeoCRM na hora (mesma sincronização do minuto 59) -->
-              <button type="button" class="btn btn-sm" data-sync-agora style="width:auto">Atualizar dashboard agora</button>
             </div>
           </div>
-          <div data-sync-agora-status style="font-size:12px;color:var(--muted);text-align:right;margin-top:6px"></div>
           <div class="filterPills" id="mesaSubPills" style="margin-top:10px">
             <button type="button" class="filterPill active" data-mesa-sub="equipe">Equipe</button>
             <button type="button" class="filterPill" data-mesa-sub="bio">Biometria</button>
@@ -2714,11 +2744,6 @@
         <div class="dfHead"><h3 id="meuDiaTitulo">Meu dia</h3><a data-tab="pedidosparados" id="meuDiaLink">Abrir Pedidos Parados →</a></div>
         <div class="dfRow" id="meuDiaStats"></div>
         <div class="dfAlert" id="meuDiaAlerta" data-tab="pedidosparados" style="display:none"></div>
-      </div>
-      <!-- seção 106: "Atualizar dashboard agora" (só admin/supervisor; syncAgoraMostrar) -->
-      <div data-sync-agora-barra style="display:none;justify-content:flex-end;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px">
-        <span data-sync-agora-status style="font-size:12px;color:var(--muted)"></span>
-        <button type="button" class="btn btn-sm" data-sync-agora style="width:auto">Atualizar dashboard agora</button>
       </div>
       <div class="card" id="producaoEmptyCard" style="display:none">
         <h3>Dashboard de Produção</h3>
@@ -16583,7 +16608,6 @@ async function loadProducaoDashboard(){
   const frame = document.getElementById('producaoFrame');
   const geracao = ++producaoGeracao;
   opAtualizarSeletores();
-  syncAgoraMostrar();
 
   const adminMode = producaoAdminMode();
   const cols = producaoColunas(adminMode);
@@ -16723,68 +16747,6 @@ async function producaoChecarNovidadeAgora(forcar){
   }catch(err){ console.error('Erro ao atualizar automaticamente o Dashboard de Produção:', err); return false; }
 }
 
-/* ============ "Atualizar dashboard agora" (22/10/2026, seção 106) — admin/supervisor, Dashboard e Mesa ============ */
-// Dispara na hora a mesma sincronização do minuto 59 (RPC producao_sync_agora -> Edge Function sync-producao). O banco
-// recusa perto das automáticas e se já houve consulta nos últimos 3 min (a NeoSales só aceita uma a cada ~2 min).
-// Depois acompanha producao_sync_log até a execução terminar e empurra os pedidos para o dashboard desta tela; as outras
-// telas abertas pegam pelo carimbo em até 2 min (producaoChecarNovidade). Textos vindos do banco entram por textContent.
-const SYNC_AGORA_POLL_MS = 5000, SYNC_AGORA_LIMITE_MS = 180000;
-const syncAgoraEstado = { rodando: false };
-let syncAgoraDormir = ms => new Promise(r => setTimeout(r, ms)); // os testes trocam
-function syncAgoraMensagemRecusa(r){
-  if(r && r.motivo === 'noite') return 'Entre 20:30 e 21:30 a produção já se atualiza sozinha a cada 10 minutos.';
-  if(r && r.motivo === 'automatica') return 'A atualização automática está rodando agora. Tente de novo em uns 3 minutos.';
-  if(r && r.motivo === 'recente'){
-    const min = Math.max(1, Math.ceil((Number(r.espera_seg) || 0) / 60));
-    return 'Acabou de atualizar. O NeoCRM só aceita uma consulta a cada 2 minutos: tente de novo em ' + min + ' min.';
-  }
-  return 'Não foi possível atualizar agora. Tente de novo em instantes.';
-}
-function syncAgoraStatus(texto, cor){
-  document.querySelectorAll('[data-sync-agora-status]').forEach(el => { el.textContent = texto; el.style.color = cor || 'var(--muted)'; });
-}
-function syncAgoraBotoes(rodando){
-  document.querySelectorAll('[data-sync-agora]').forEach(b => { b.disabled = rodando; b.textContent = rodando ? 'Atualizando…' : 'Atualizar dashboard agora'; });
-}
-function syncAgoraMostrar(){
-  const ve = !!currentUser && producaoAdminMode();
-  document.querySelectorAll('[data-sync-agora-barra]').forEach(el => { el.style.display = ve ? 'flex' : 'none'; });
-}
-async function syncAgoraEsperar(pedidoEm){
-  const desde = new Date(new Date(pedidoEm).getTime() - 5000).toISOString();
-  const fim = Date.now() + SYNC_AGORA_LIMITE_MS;
-  while(Date.now() < fim){
-    await syncAgoraDormir(SYNC_AGORA_POLL_MS);
-    const r = await ppSeguro(() => sb.from('producao_sync_log').select('ok,gravadas,erro,terminou_em')
-      .gte('iniciou_em', desde).not('terminou_em', 'is', null).order('id', { ascending: false }).limit(1).maybeSingle());
-    if(r && !r.error && r.data) return r.data;
-  }
-  return null;
-}
-async function syncAgora(){
-  if(syncAgoraEstado.rodando || !currentUser || !producaoAdminMode()) return;
-  syncAgoraEstado.rodando = true;
-  syncAgoraBotoes(true);
-  syncAgoraStatus('Buscando no NeoCRM… leva cerca de 1 minuto.');
-  const erro = 'var(--st-perdido)';
-  try{
-    const r = await ppSeguro(() => sb.rpc('producao_sync_agora'));
-    if(!r || r.error || !r.data){ if(r && r.error) console.error('producao_sync_agora:', r.error); syncAgoraStatus(syncAgoraMensagemRecusa(null), erro); return; }
-    if(!r.data.ok){ syncAgoraStatus(syncAgoraMensagemRecusa(r.data), erro); return; }
-    const log = await syncAgoraEsperar(r.data.pedido_em);
-    if(!log){ syncAgoraStatus('O NeoCRM está demorando para responder. O dashboard se atualiza sozinho quando os dados chegarem.', erro); return; }
-    if(!log.ok){ syncAgoraStatus('O NeoCRM recusou a consulta agora (' + (log.erro || 'erro desconhecido') + '). A próxima atualização automática é em até 10 minutos.', erro); return; }
-    await producaoChecarNovidade(true);
-    if(mesaVisivel() && typeof loadMesa === 'function') loadMesa(true).catch(err => console.error(err));
-    const hora = new Date(log.terminou_em).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
-    const n = Number(log.gravadas) || 0;
-    syncAgoraStatus('Atualizado às ' + hora + ' — ' + n + (n === 1 ? ' pedido novo ou alterado.' : ' pedidos novos ou alterados.'));
-  }finally{
-    syncAgoraEstado.rodando = false;
-    syncAgoraBotoes(false);
-  }
-}
-document.querySelectorAll('[data-sync-agora]').forEach(b => b.addEventListener('click', () => { syncAgora().catch(err => console.error(err)); }));
 
 /* ============ Status da sincronização automática da produção (NeoSales) — aba Upload Dash ============ */
 // A produção é espelhada sozinha pela Edge Function sync-producao (pg_cron, de 10 em 10 min de dia — seção 107 —, ver
@@ -18994,6 +18956,7 @@ async function plCarregar(){
 }
 function plResetar(){
   vlResetar();
+  baResetar();
   plEstado.geracao++;
   Object.assign(plEstado, { vinculado: false, erro: false, leads: [], followups: [], aba: null, placar: null });
   ['plResumo', 'plLista', 'plAbaPills', 'plPlacar'].forEach(id => { document.getElementById(id).innerHTML = ''; });
@@ -19177,6 +19140,171 @@ function vlResetar(){
   document.getElementById('vlLista').innerHTML = '';
   document.getElementById('vlCard').style.display = 'none';
 }
+
+/* ============ §184 Alerta de Biometria (03/12/2026) — tela cheia + som para o consultor ============ */
+// Pedido do consultor entrou em BIOMETRIA (NEOCRM) → tela cheia até ele ligar, mandar WhatsApp ou marcar "Já falei".
+// O banco decide o que está pendente (minhas_biometrias_pendentes); aqui: consulta a cada 30 s (mesmo com a aba
+// escondida), tela, som, selo e notificação. Chave = pedido|entrada: voltar para a biometria alerta de novo.
+const BA_POLL_MS = 30000, BA_REABRIR_MS = 600000, BA_SOM_MS = 20000, BA_SOM_TRAVA_MS = 15000;
+const baEstado = { geracao: 0, lista: [], vistos: new Set(), registrados: new Set(), aberto: false, minimizadoEm: null, timerPoll: null, timerSom: null, canal: null };
+const baChave = p => p.numero_pedido + '|' + p.entrou_em;
+function baNovos(lista, vistos){ return (lista || []).filter(p => !vistos.has(baChave(p))); }
+function baDeveReabrir(minimizadoEm, agora){ return minimizadoEm != null && agora - minimizadoEm >= BA_REABRIR_MS; }
+function baTempo(iso, agora){
+  const min = Math.max(0, Math.floor((agora - new Date(iso).getTime()) / 60000));
+  if(min < 1) return 'agora';
+  if(min < 60) return 'há ' + min + ' min';
+  return 'há ' + Math.floor(min / 60) + ' h' + (min % 60 ? ' ' + (min % 60) + ' min' : '');
+}
+function baPendentes(){ return baEstado.lista.filter(p => !baEstado.registrados.has(baChave(p))); }
+function baPrefixoTitulo(){ const n = baPendentes().length; return n ? '(' + n + ') BIOMETRIA · ' : ''; }
+function baPode(){ return canSeePedidosParados() && plEstado.vinculado; }
+function baBip(){
+  // várias abas do painel abertas: só uma toca (trava curta no navegador)
+  try{
+    const ult = Number(localStorage.getItem('apexBaSomEm')) || 0;
+    if(Date.now() - ult < BA_SOM_TRAVA_MS) return;
+    localStorage.setItem('apexBaSomEm', String(Date.now()));
+  }catch(_e){ /* sem storage: toca mesmo assim */ }
+  try{
+    const C = window.AudioContext || window.webkitAudioContext;
+    if(!C) return;
+    const ctx = new C(), g = ctx.createGain();
+    g.gain.value = 0.25; g.connect(ctx.destination);
+    [880, 660, 880].forEach((f, i) => {
+      const o = ctx.createOscillator();
+      o.frequency.value = f; o.connect(g);
+      o.start(ctx.currentTime + i * 0.35); o.stop(ctx.currentTime + i * 0.35 + 0.25);
+      if(i === 2) o.onended = () => { try{ ctx.close(); }catch(_e){ /* já fechado */ } };
+    });
+  }catch(_e){ /* sem áudio: a tela cheia basta */ }
+}
+function baSom(){
+  if(baEstado.aberto && !baEstado.timerSom) baEstado.timerSom = setInterval(baBip, BA_SOM_MS);
+  else if(!baEstado.aberto && baEstado.timerSom){ clearInterval(baEstado.timerSom); baEstado.timerSom = null; }
+}
+function baNotificar(novos){
+  if(!('Notification' in window) || Notification.permission !== 'granted') return;
+  novos.forEach(p => {
+    try{
+      const n = new Notification('BIOMETRIA: ' + (p.cliente || 'pedido ' + p.numero_pedido), { body: 'Ligue agora ou mande o link da biometria — pedido ' + p.numero_pedido, tag: 'ba-' + baChave(p), requireInteraction: true });
+      n.onclick = () => { try{ window.focus(); }catch(_e){ /* ok */ } baAbrir(); n.close(); };
+    }catch(_e){ /* navegador sem suporte: a tela cheia basta */ }
+  });
+}
+function baRender(){
+  const pend = baPendentes(), agora = Date.now();
+  if(!pend.length){ baEstado.aberto = false; baEstado.minimizadoEm = null; }
+  document.getElementById('baTela').hidden = !baEstado.aberto;
+  const selo = document.getElementById('baSelo');
+  selo.hidden = baEstado.aberto || !pend.length;
+  selo.textContent = pend.length + (pend.length === 1 ? ' biometria esperando' : ' biometrias esperando') + ' — abrir';
+  document.getElementById('baSub').textContent = pend.length === 1
+    ? 'Um pedido seu entrou em biometria. Ligue para o cliente ou mande o link agora.'
+    : pend.length + ' pedidos seus entraram em biometria. Ligue para os clientes ou mande o link agora.';
+  document.getElementById('baLista').innerHTML = pend.map(p => {
+    const wa = ppEscolherTelefone([p.telefone]);
+    const tel = String(p.telefone || '').replace(/^p:/, '').replace(/[^\d+]/g, '');
+    const attrs = `data-ba-chave="${escapeHtml(baChave(p))}" data-ba-pedido="${escapeHtml(p.numero_pedido)}"`;
+    const info = ['Pedido ' + p.numero_pedido, p.cnpj ? 'CNPJ ' + p.cnpj : '', fmtBRL(Number(p.valor) || 0) + '/mês', 'entrou ' + baTempo(p.entrou_em, agora)].filter(Boolean).join(' · ');
+    return `<div class="baCartao"><h3>${escapeHtml(p.cliente || '(sem nome)')}</h3><p class="baInfo">${escapeHtml(info)}</p>
+      ${tel ? '' : '<p class="baSemTel">Sem telefone no painel — pegue o número no pedido do NEO.</p>'}
+      <div class="baAcoes">
+        ${tel ? `<a class="btn btn-sm" href="tel:${escapeHtml(tel)}" data-ba-acao="ligar" ${attrs}>Ligar ${escapeHtml(tel)}</a>` : ''}
+        ${wa ? `<a class="btn btn-sm" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${encodeURIComponent(ppMensagem('biometria', {}))}" data-ba-acao="whatsapp" ${attrs}>WhatsApp</a>` : ''}
+        <button type="button" class="btn btn-sm btn-outline" data-ba-acao="ja_falei" ${attrs}>Já falei com o cliente</button>
+      </div></div>`;
+  }).join('');
+  baSom();
+  if(typeof alAtualizarTitulo === 'function') alAtualizarTitulo(agAgora());
+}
+function baAbrir(){
+  if(!baPendentes().length) return;
+  baEstado.aberto = true; baEstado.minimizadoEm = null;
+  baRender();
+  try{ document.getElementById('baMinimizar').focus(); }catch(_e){ /* ok */ }
+}
+function baMinimizar(avisar){
+  if(!baEstado.aberto) return;
+  baEstado.aberto = false; baEstado.minimizadoEm = Date.now();
+  baRender();
+  if(avisar !== false && baEstado.canal) try{ baEstado.canal.postMessage({ minimizado: true }); }catch(_e){ /* ok */ }
+}
+async function baCarregar(){
+  if(!baPode()) return;
+  const geracao = baEstado.geracao;
+  const r = await ppSeguro(() => sb.rpc('minhas_biometrias_pendentes'));
+  if(geracao !== baEstado.geracao) return;   // trocou de usuário no meio
+  if(!r || r.error){ if(r && r.error) console.error('minhas_biometrias_pendentes:', r.error); return; }
+  baEstado.lista = r.data || [];
+  const novos = baNovos(baPendentes(), baEstado.vistos);
+  baEstado.lista.forEach(p => baEstado.vistos.add(baChave(p)));
+  if(novos.length || (!baEstado.aberto && baPendentes().length && baDeveReabrir(baEstado.minimizadoEm, Date.now()))){
+    baEstado.aberto = true; baEstado.minimizadoEm = null;
+    baBip();
+    if(novos.length) baNotificar(novos);
+  }
+  baRender();
+}
+// Registra a ação (otimista: o cartão some na hora; se o banco recusar, volta com o erro na própria tela,
+// porque os avisos de canto ficam por baixo da tela cheia).
+async function baRegistrar(chave, pedido, acao){
+  if(baEstado.registrados.has(chave)) return;
+  baEstado.registrados.add(chave);
+  document.getElementById('baErro').hidden = true;
+  baRender();
+  if(baEstado.canal) try{ baEstado.canal.postMessage({ registrado: chave }); }catch(_e){ /* ok */ }
+  const r = await ppSeguro(() => sb.rpc('registrar_biometria_contato', { p_numero_pedido: pedido, p_acao: acao }));
+  if(r && r.error){
+    console.error('registrar_biometria_contato:', r.error);
+    baEstado.registrados.delete(chave);
+    if(baEstado.canal) try{ baEstado.canal.postMessage({ desfeito: chave }); }catch(_e){ /* ok */ }
+    baEstado.aberto = true;
+    const err = document.getElementById('baErro');
+    err.textContent = 'Não foi possível registrar o pedido ' + pedido + ' — tente de novo.';
+    err.hidden = false;
+    baRender();
+    mostrarAviso('Não foi possível registrar o contato da biometria — tente de novo', 'erro');
+  }
+}
+function baReceber(ev){
+  const d = ev && ev.data;
+  if(!d) return;
+  if(d.registrado) baEstado.registrados.add(d.registrado);
+  if(d.desfeito) baEstado.registrados.delete(d.desfeito);
+  if(d.minimizado){ baMinimizar(false); return; }
+  baRender();
+}
+function baParar(){
+  clearInterval(baEstado.timerPoll); clearInterval(baEstado.timerSom);
+  baEstado.timerPoll = null; baEstado.timerSom = null;
+}
+function baIniciar(){
+  baParar();
+  if(!baPode()) return;
+  try{ if('BroadcastChannel' in window && !baEstado.canal){ baEstado.canal = new BroadcastChannel('apex-biometria'); baEstado.canal.onmessage = baReceber; } }catch(_e){ baEstado.canal = null; }
+  baCarregar().catch(err => console.error(err));
+  baEstado.timerPoll = setInterval(() => { baCarregar().catch(err => console.error(err)); }, BA_POLL_MS);
+}
+function baResetar(){
+  baEstado.geracao++;
+  baParar();
+  Object.assign(baEstado, { lista: [], vistos: new Set(), registrados: new Set(), aberto: false, minimizadoEm: null });
+  document.getElementById('baErro').hidden = true;
+  baRender();
+}
+document.getElementById('baLista').addEventListener('click', function(ev){
+  const el = ev.target.closest('[data-ba-acao]');
+  if(el) baRegistrar(el.dataset.baChave, el.dataset.baPedido, el.dataset.baAcao);   // não bloqueia: o link (tel:/WhatsApp) abre normalmente
+});
+document.getElementById('baMinimizar').addEventListener('click', () => baMinimizar());
+document.getElementById('baSelo').addEventListener('click', () => baAbrir());
+document.getElementById('baAbrirAba').addEventListener('click', () => {
+  baMinimizar();
+  const bt = document.getElementById('tabBtnBiometria');
+  if(bt) bt.click();
+});
+document.addEventListener('keydown', ev => { if(ev.key === 'Escape' && baEstado.aberto){ ev.stopPropagation(); baMinimizar(); } }, true);
 
 document.getElementById('plLista').addEventListener('click', async function(ev){
   // 02/10/2026 (seção 68): todo WhatsApp enviado daqui também conta como contato (o 1º contato é o mais antigo)
@@ -20340,7 +20468,7 @@ async function ppIniciar(){
   await ppCarregarDados(true);
   ppRenderMeuDia();
   // 02/10/2026 (seção 68): relógio do lead novo + aviso, desde o login (não só quando abre a Digital)
-  plCarregar().then(() => { digitalSubBarra(); vlIniciar(); }).catch(err => console.error(err));
+  plCarregar().then(() => { digitalSubBarra(); vlIniciar(); baIniciar(); }).catch(err => console.error(err));
 }
 
 document.getElementById('panel-pedidosparados').addEventListener('click', function(ev){
@@ -24308,9 +24436,9 @@ function alNotificar(r){
   alBip();
 }
 function alAtualizarTitulo(agora){
-  if(!alEstado.tituloBase) alEstado.tituloBase = document.title.replace(/^(\[\d+ novos?\]\s*)?(\(\d+\)\s*)?/, '');
+  if(!alEstado.tituloBase) alEstado.tituloBase = document.title.replace(/^(\(\d+\) BIOMETRIA · )?(\[\d+ novos?\]\s*)?(\(\d+\)\s*)?/, '');
   const n = (alEstado.proximos || []).filter(r => r.status === 'pendente' && new Date(r.quando).getTime() - AL_ANTES_MS <= agora).length;
-  document.title = (typeof kbPrefixoTitulo === 'function' ? kbPrefixoTitulo() : '') + (n ? '(' + n + ') ' : '') + alEstado.tituloBase;
+  document.title = (typeof baPrefixoTitulo === 'function' ? baPrefixoTitulo() : '') + (typeof kbPrefixoTitulo === 'function' ? kbPrefixoTitulo() : '') + (n ? '(' + n + ') ' : '') + alEstado.tituloBase;
 }
 function alVerificar(){
   if(!currentUser) return;
