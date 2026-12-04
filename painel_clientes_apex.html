@@ -2574,6 +2574,7 @@
           <div class="filterPills" id="mesaSubPills" style="margin-top:10px">
             <button type="button" class="filterPill active" data-mesa-sub="equipe">Equipe</button>
             <button type="button" class="filterPill" data-mesa-sub="bio">Biometria</button>
+            <button type="button" class="filterPill" data-mesa-sub="viab">Viabilidade</button>
           </div>
         </div>
         <div id="mesaSubEquipe">
@@ -2612,6 +2613,27 @@
         </div>
         </div>
         <!-- §90: Biometria — pedidos do NeoCRM em BIOMETRIA / AGUARDANDO ASSINATURA dos consultores administrados, com celular -->
+        <!-- §186: Viabilidade de banda larga dos pedidos do NEO que têm endereço de instalação (geocodifica CEP+número e cruza com o KMZ) -->
+        <div id="mesaSubViab" style="display:none">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+              <h3 style="margin:0">Viabilidade de banda larga</h3>
+              <button type="button" class="btn btn-sm btn-outline" id="btnViabExportar" style="width:auto">Exportar Excel</button>
+            </div>
+            <p class="desc">Pedidos do NEO que têm endereço de instalação cadastrado. O painel geocodifica o CEP + número e mede a distância até o ponto de rede mais próximo do KMZ da cidade (raio de 150 m). Cidades sem KMZ cadastrado aparecem como "Sem KMZ". É uma estimativa por proximidade e não substitui a confirmação oficial da Claro.</p>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px">
+              <label style="font-size:12px;color:var(--muted)">Cadastro de <input type="date" id="viabDe" style="width:auto"></label>
+              <label style="font-size:12px;color:var(--muted)">até <input type="date" id="viabAte" style="width:auto"></label>
+              <button type="button" class="btn btn-sm" id="btnViabVerificar" style="width:auto">Verificar viabilidade</button>
+              <span id="viabStatus" style="font-size:12px;color:var(--muted)"></span>
+            </div>
+            <div class="filterPills" id="viabPills" style="margin:10px 0"></div>
+            <div class="mlTabelaWrap"><table class="tbl">
+              <thead><tr><th>Consultor</th><th>Cliente</th><th>Pedido</th><th>Endereço de instalação</th><th>Viabilidade</th></tr></thead>
+              <tbody id="viabTbody"><tr><td colspan="5" class="desc">Escolha o período de cadastro e clique em "Verificar viabilidade".</td></tr></tbody>
+            </table></div>
+          </div>
+        </div>
         <div id="mesaSubBio" style="display:none">
           <div class="card">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
@@ -21555,8 +21577,107 @@ document.getElementById('btnMesaBioLimpar').addEventListener('click', function()
   Object.assign(mesaEstado, { bioDe: '', bioAte: '', bioOrdem: 'antigas', bioCampo: 'desde' });
   mesaRenderBio();
 });
+/* §186: Mesa > Viabilidade — pedidos do NEO com endereço de instalação x KMZ de cobertura */
+const viabEstado = { linhas: [], res: {}, cidadesKmz: null, pontos: {}, filtro: 'todos', rodando: false };
+async function viabCidadesKmz(){
+  if(viabEstado.cidadesKmz) return viabEstado.cidadesKmz;
+  const { data, error } = await sb.from('cobertura_kmz').select('cidade');
+  if(error) throw error;
+  viabEstado.cidadesKmz = new Set((data || []).map(r => r.cidade));
+  return viabEstado.cidadesKmz;
+}
+async function viabPontosCidade(cidNorm){
+  if(!(cidNorm in viabEstado.pontos)){
+    const { data, error } = await sb.from('cobertura_kmz').select('pontos').eq('cidade', cidNorm).maybeSingle();
+    if(error) throw error;
+    viabEstado.pontos[cidNorm] = data ? (data.pontos || []) : null;
+  }
+  return viabEstado.pontos[cidNorm];
+}
+// Resultado de uma linha: {status:'coberto'|'sem_cobertura'|'sem_kmz'|'erro', dist, rede, msg}
+async function viabChecarLinha(l, cidades){
+  const cidNeo = normalizarCidade(l.cidade);
+  if(!cidades.has(cidNeo)) return { status: 'sem_kmz' };
+  try{
+    const geo = await geocodeEndereco(l.cep, l.numero);
+    const cidGeo = normalizarCidade(geo.cidade);
+    const cid = cidades.has(cidGeo) ? cidGeo : cidNeo;
+    const pontos = await viabPontosCidade(cid);
+    if(!pontos || !pontos.length) return { status: 'sem_kmz' };
+    let min = Infinity, rede = null;
+    pontos.forEach(([plat, plng, r]) => { const d = distanciaMetros(geo.lat, geo.lng, plat, plng); if(d < min){ min = d; rede = r; } });
+    return { status: min <= RAIO_COBERTURA_M ? 'coberto' : 'sem_cobertura', dist: Math.round(min), rede };
+  }catch(e){
+    return { status: 'erro', msg: String((e && e.message) || e) };
+  }
+}
+function viabResultadoHtml(r){
+  if(!r) return '<span class="desc">aguardando</span>';
+  if(r.status === 'coberto') return `<span class="badge apto">Provável cobertura</span><div style="font-size:var(--fs-xs);color:var(--muted)">${escapeHtml(r.rede)} a ${r.dist} m</div>`;
+  if(r.status === 'sem_cobertura') return `<span class="badge naoapto">Sem cobertura próxima</span><div style="font-size:var(--fs-xs);color:var(--muted)">${escapeHtml(r.rede)} a ${r.dist} m</div>`;
+  if(r.status === 'sem_kmz') return '<span class="badge neutro">Sem KMZ da cidade</span>';
+  return `<span class="badge neutro">Não verificado</span><div style="font-size:var(--fs-xs);color:var(--muted)">${escapeHtml(r.msg || '')}</div>`;
+}
+const VIAB_ROTULO = { coberto: 'Provável cobertura', sem_cobertura: 'Sem cobertura próxima', sem_kmz: 'Sem KMZ da cidade', erro: 'Não verificado' };
+function viabRender(){
+  const tb = document.getElementById('viabTbody');
+  const ls = viabEstado.linhas;
+  const cont = { todos: ls.length, coberto: 0, sem_cobertura: 0, sem_kmz: 0, erro: 0 };
+  ls.forEach(l => { const r = viabEstado.res[l.numero_pedido]; if(r) cont[r.status]++; });
+  document.getElementById('viabPills').innerHTML = [['todos', 'Todos'], ['coberto', 'Provável cobertura'], ['sem_cobertura', 'Sem cobertura próxima'], ['sem_kmz', 'Sem KMZ'], ['erro', 'Não verificado']]
+    .map(([k, t]) => `<button type="button" class="filterPill${viabEstado.filtro === k ? ' active' : ''}" data-viab-filtro="${k}">${t} (${cont[k]})</button>`).join('');
+  const vis = ls.filter(l => viabEstado.filtro === 'todos' || (viabEstado.res[l.numero_pedido] || {}).status === viabEstado.filtro)
+    .sort((a, b) => String(a.consultor || '').localeCompare(String(b.consultor || ''), 'pt-BR') || String(a.cliente || '').localeCompare(String(b.cliente || ''), 'pt-BR'));
+  tb.innerHTML = vis.length ? vis.map(l => {
+    const end = [l.logradouro, l.numero].filter(Boolean).join(', ');
+    const sub = t => `<div style="font-size:var(--fs-xs);color:var(--muted)">${t}</div>`;
+    return `<tr><td>${escapeHtml(l.consultor || '—')}</td><td>${escapeHtml(l.cliente || '—')}${sub(escapeHtml(l.cnpj || ''))}</td>
+      <td>${escapeHtml(l.numero_pedido)}${sub(escapeHtml(l.etapa || ''))}</td>
+      <td>${escapeHtml(end || '—')}${sub(escapeHtml([l.bairro, (l.cidade || '') + (l.uf ? '/' + l.uf : ''), 'CEP ' + l.cep].filter(Boolean).join(' · ')))}</td>
+      <td>${viabResultadoHtml(viabEstado.res[l.numero_pedido])}</td></tr>`;
+  }).join('') : '<tr><td colspan="5" class="desc">Nenhum pedido com endereço de instalação nesse filtro.</td></tr>';
+}
+async function viabVerificar(){
+  if(viabEstado.rodando) return;
+  const de = document.getElementById('viabDe').value || null, ate = document.getElementById('viabAte').value || null;
+  const st = document.getElementById('viabStatus');
+  viabEstado.rodando = true; viabEstado.res = {}; viabEstado.filtro = 'todos';
+  const btn = document.getElementById('btnViabVerificar'); btn.disabled = true;
+  try{
+    st.textContent = 'Buscando pedidos...';
+    const { data, error } = await sb.rpc('mesa_viabilidade_enderecos', { p_de: de, p_ate: ate });
+    if(error) throw error;
+    viabEstado.linhas = data || [];
+    viabRender();
+    const cidades = await viabCidadesKmz();
+    let i = 0;
+    for(const l of viabEstado.linhas){
+      i++; st.textContent = `Verificando ${i} de ${viabEstado.linhas.length}...`;
+      viabEstado.res[l.numero_pedido] = await viabChecarLinha(l, cidades);
+      if(viabEstado.res[l.numero_pedido].status !== 'sem_kmz' || i === viabEstado.linhas.length) viabRender();
+    }
+    st.textContent = viabEstado.linhas.length ? `${viabEstado.linhas.length} pedido(s) com endereço de instalação.` : 'Nenhum pedido com endereço de instalação nesse período.';
+    viabRender();
+  }catch(e){
+    console.error(e); mostrarAviso('Não foi possível verificar a viabilidade agora.', 'erro'); st.textContent = '';
+  }finally{ viabEstado.rodando = false; btn.disabled = false; }
+}
+document.getElementById('btnViabVerificar').addEventListener('click', viabVerificar);
+document.getElementById('viabPills').addEventListener('click', function(ev){
+  const p = ev.target.closest('[data-viab-filtro]');
+  if(p){ viabEstado.filtro = p.dataset.viabFiltro; viabRender(); }
+});
+document.getElementById('btnViabExportar').addEventListener('click', function(){
+  const linhas = viabEstado.linhas.map(l => { const r = viabEstado.res[l.numero_pedido] || {};
+    return { Consultor: l.consultor || '', Cliente: l.cliente || '', CNPJ: l.cnpj || '', Pedido: l.numero_pedido, Etapa: l.etapa || '',
+      Endereço: [l.logradouro, l.numero].filter(Boolean).join(', '), Bairro: l.bairro || '', Cidade: l.cidade || '', UF: l.uf || '', CEP: l.cep || '',
+      Viabilidade: VIAB_ROTULO[r.status] || 'Aguardando', 'Rede': r.rede || '', 'Distância (m)': r.dist === undefined ? '' : r.dist }; });
+  if(!linhas.length){ mostrarAviso('Verifique a viabilidade antes de exportar.', 'info'); return; }
+  mlBaixarXlsx('MesaViabilidade_' + (mesaEstado.hoje || '') + '.xlsx', [{ nome: 'Viabilidade', linhas }]);
+});
 function mesaSubAtivar(sub){
-  mesaEstado.sub = sub === 'bio' ? 'bio' : 'equipe';
+  mesaEstado.sub = sub === 'bio' ? 'bio' : (sub === 'viab' ? 'viab' : 'equipe');
+  document.getElementById('mesaSubViab').style.display = mesaEstado.sub === 'viab' ? '' : 'none';
   document.querySelectorAll('#mesaSubPills [data-mesa-sub]').forEach(b => b.classList.toggle('active', b.dataset.mesaSub === mesaEstado.sub));
   document.getElementById('mesaSubEquipe').style.display = mesaEstado.sub === 'equipe' ? '' : 'none';
   document.getElementById('mesaSubBio').style.display = mesaEstado.sub === 'bio' ? '' : 'none';

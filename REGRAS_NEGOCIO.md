@@ -5754,3 +5754,9 @@ inteira e que ele tenha que minimizar o aviso ou fechar para voltar ao painel."
 - **04/12/2026 — Dashboard > Conversão da biometria: base cadastro ou atualização**: o card ganhou o seletor **Cadastro do pedido** (padrão) / **Atualização do pedido**, que define qual data coloca o contrato no mês (e no mês anterior da comparação). Em *Atualização*, entram contratos de qualquer cadastro que tiveram atualização no mês, então o total de contratos sobe e a conversão deixa de ser "dos cadastrados no mês". RPC `biometria_conversao_mes(p_mes, p_base)`; migration `20261204110000_biometria_conversao_base.sql`.
 
 - **04/12/2026 — Conversão da biometria: filtro de datas (de/até)**: o card aceita um período livre no lugar do mês (para ver a conversão depois de um alinhamento). Com "de" preenchido, o mês fica desabilitado; "até" vazio vale até hoje; os dois dias entram. A comparação passa a ser com o **período anterior de mesmo tamanho**, logo antes. "Limpar datas" volta ao mês. Vale junto com a base cadastro/atualização. RPC `biometria_conversao_mes(p_mes, p_base, p_de, p_ate)`; migration `20261204120000_biometria_conversao_periodo.sql`.
+
+## 186. Mesa > Viabilidade de banda larga (04/12/2026)
+
+- Nova sub-aba **Viabilidade** na Mesa do Supervisor (admin e supervisor). RPC `mesa_viabilidade_enderecos(p_de, p_ate)` lê o endereço de instalação (`cepInstalacao`, `numeroInstalacao`, `logradouroInstalacao`, cidade/UF) de `producao_neo_raw` e devolve um registro por pedido, filtrado pela data de cadastro.
+- No navegador, cada pedido é geocodificado (CEP + número, chave Google já cadastrada) e comparado com o KMZ da cidade (raio de 150 m, mesma regra da ferramenta de cobertura). Cidade sem KMZ não é geocodificada e aparece como "Sem KMZ da cidade".
+- Resultado é estimativa por proximidade; não substitui a confirmação oficial da Claro. Exporta Excel por consultor. Teste: `test_viabilidade.js`.
