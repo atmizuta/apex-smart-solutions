@@ -387,19 +387,19 @@ try{
   document.getElementById('diariaDate').value = '2026-09-21';
   renderVisaoDiaria();
   const kpiHtmlConv = document.getElementById('diariaKpis').innerHTML;
-  // contratos: 1 (AAA fundido) + 2 (BBB) + 2 (CCC) = 5 — não 6
-  assert(kpiHtmlConv.includes('>5<'), 'dia de convergência: KPI Contratos mostra 5 (AAA fundido + BBB + CCC), não 6 — ' + kpiHtmlConv);
+  // §187: cada pedido do NEO é 1 contrato — AAA não funde mais: 2 (AAA) + 2 (BBB) + 2 (CCC) = 6
+  assert(kpiHtmlConv.includes('>6<'), '§187: KPI Contratos mostra 6 (um por pedido do NEO, sem fundir convergência) — ' + kpiHtmlConv);
   // Linhas (28/09/2026: só VOZ - *): CONV-A2, CONV-B1, CONV-B2 = 3 (as 3 linhas de banda larga,
   // CONV-A1/C1/C2, não entram mais nessa soma)
   assert(kpiHtmlConv.includes('>3<'), 'dia de convergência: KPI Linhas mostra 3 (só as 3 linhas VOZ, sem contar banda larga)');
 
   const hourElsConv = Array.from(document.querySelectorAll('.diaria-hour-col'));
   const hora10Conv = hourElsConv.find(el => el.dataset.hora === '10');
-  assert(hora10Conv && hora10Conv.dataset.contratos === '5', 'coluna das 10h mostra 5 contratos (AAA fundido + BBB + CCC) — obtido ' + (hora10Conv && hora10Conv.dataset.contratos));
+  assert(hora10Conv && hora10Conv.dataset.contratos === '6', '§187: coluna das 10h mostra 6 contratos (um por pedido) — obtido ' + (hora10Conv && hora10Conv.dataset.contratos));
   assert(hora10Conv && hora10Conv.dataset.linhas === '6', 'coluna das 10h soma 6 linhas — obtido ' + (hora10Conv && hora10Conv.dataset.linhas));
 
   const consultorHtmlConv = document.getElementById('diariaConsultores').innerHTML;
-  assert(consultorHtmlConv.includes('5 contratos') && !consultorHtmlConv.includes('6 contratos'), 'ranking por consultor: Caio aparece com 5 contratos (não 6) — AAA fundido em 1 só — ' + consultorHtmlConv);
+  assert(consultorHtmlConv.includes('6 contratos'), '§187: ranking por consultor: Caio aparece com 6 contratos (um por pedido) — ' + consultorHtmlConv);
 
   // por produto (grupo): BANDA LARGA - Novo tem as linhas CONV-A1, CONV-C1, CONV-C2 — a chave
   // CONV_AAA111 (fusão por convergência, calculada sobre TODAS as linhas do dia) conta 1x dentro
@@ -408,7 +408,7 @@ try{
   // a fusão "vazou" indevidamente pro CCC333) nem 1 (o que seria fusão de menos).
   const lbRowsProduto = Array.from(document.getElementById('diariaProdutos').querySelectorAll('.lb-row'));
   const lbBanda = lbRowsProduto.find(el => el.querySelector('.lb-name').textContent === 'BANDA LARGA - Novo');
-  assert(lbBanda && lbBanda.querySelector('.lb-count').textContent === '3 contratos', 'ranking por produto: BANDA LARGA - Novo mostra 3 contratos (CONV_AAA111 fundido + CONV-C1 + CONV-C2 separados) — obtido ' + (lbBanda && lbBanda.querySelector('.lb-count').textContent));
+  assert(lbBanda && lbBanda.querySelector('.lb-count').textContent === '3 contratos', '§187: ranking por produto: BANDA LARGA - Novo mostra 3 contratos (CONV-A1, CONV-C1, CONV-C2) — obtido ' + (lbBanda && lbBanda.querySelector('.lb-count').textContent));
 
   console.log('--- (convergência) RESULTADO parcial:', ok, 'passaram,', fail, 'falharam ---');
 
@@ -460,8 +460,8 @@ try{
   const tipoNovo = r20.porTipo.find(t => t.grupo === 'VOZ - Novo');
   assert(r20.porTipo.length === 9 && tipoNovo && tipoNovo.qtd === 3, 'resumoDiaria: por tipo de venda igual aos cards (Linha Nova 3 linhas)');
   const r21 = resumoDiaria('2026-09-21');
-  assert(r21.contratos === 5, 'resumoDiaria: convergência funde CONV-A1/A2 (5 contratos em 21/09) — obtido ' + r21.contratos);
-  assert(r21.porContrato.length === 5 && r21.porContrato.some(c => c.chave === 'CONV_AAA111' && Math.abs(c.valor - 110) < 0.001), 'resumoDiaria: porContrato traz o contrato de convergência com o valor somado (R$ 110)');
+  assert(r21.contratos === 6, '§187: resumoDiaria conta 1 contrato por pedido do NEO (6 em 21/09, sem fundir CONV-A1/A2) — obtido ' + r21.contratos);
+  assert(r21.porContrato.length === 6 && !r21.porContrato.some(c => String(c.chave).indexOf('CONV_') === 0), '§187: porContrato sem chave de convergência (um por pedido)');
   const rH = resumoDiaria('2026-10-02');
   assert(rH.contratos === 4 && Math.abs(rH.valor - 650) < 0.001, 'dia com hora só na entrada: 4 contratos, R$ 650 (todos contam no total)');
   assert(rH.porHora[15].contratos === 1 && rH.porHora[18].contratos === 1 && rH.porHora[0].contratos === 0, 'hora vem da entrada na sincronização: 15h e 18h, nada às 00h');
