@@ -316,6 +316,8 @@
   #panel-aparelhos .apDet h5{margin:8px 0 2px;font-size:var(--fs-sm);text-transform:uppercase;color:var(--muted);}
   #panel-aparelhos .apRegras{margin-top:var(--space-3);font-size:var(--fs-sm);color:var(--muted);}
   #panel-aparelhos .apRegras ul{margin:6px 0 0 18px;}
+  #panel-aparelhos .acCor{display:inline-flex;align-items:baseline;gap:6px;margin:2px 6px 2px 0;padding:3px 9px;border:1px solid var(--c-linha-forte);border-radius:var(--radius-sm);font-size:var(--fs-sm);white-space:nowrap;}
+  #panel-aparelhos .acCor b{font-family:var(--font-head);font-weight:600;}
   .filterPills{display:flex;gap:var(--space-2);flex-wrap:wrap;margin:var(--space-3) 2px 0;}
   .filterPill{background:var(--c-branco);border:1px solid var(--c-linha-forte);color:var(--muted);font-size:var(--fs-sm);font-weight:600;padding:6px 14px;border-radius:var(--radius);cursor:pointer;
     transition:background var(--dur-fast),border-color var(--dur-fast),color var(--dur-fast),transform var(--dur-fast);}
@@ -735,6 +737,25 @@
   .ppAcoes{white-space:nowrap;}
   .ppAcoes .btn{margin-right:4px;}
   .ppRodape{margin-top:var(--space-4);font-size:var(--fs-xs);}
+  /* §184 Alerta de Biometria (03/12/2026) — tela cheia + selo; só tokens do design */
+  .baTela{position:fixed;inset:0;z-index:950;background:var(--c-grafite);color:var(--c-branco);display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:var(--space-8) var(--space-4);}
+  .baTela[hidden],.baSelo[hidden],.baErro[hidden]{display:none;}
+  .baCaixa{width:100%;max-width:760px;}
+  .baTopo{display:flex;justify-content:space-between;align-items:center;gap:var(--space-4);flex-wrap:wrap;}
+  .baTopo h2{margin:0;font-family:var(--font-head);font-size:clamp(28px,5vw,48px);letter-spacing:.04em;line-height:1.1;color:var(--c-branco);}
+  .baTopo h2 span{color:var(--c-sinal);}
+  .baSub{color:var(--c-cinza-claro);margin:var(--space-2) 0 var(--space-6);font-size:var(--fs-md);}
+  .baErro{background:var(--st-perdido);color:var(--c-branco);padding:var(--space-2) var(--space-3);margin:0 0 var(--space-4);font-weight:600;}
+  .baCartao{background:var(--c-branco);color:var(--text);border:2px solid var(--c-sinal);padding:var(--space-5);margin:0 0 var(--space-4);}
+  .baCartao h3{margin:0 0 var(--space-1);font-size:var(--fs-lg);}
+  .baInfo{color:var(--muted);font-size:var(--fs-sm);margin:0 0 var(--space-3);}
+  .baSemTel{color:var(--st-perdido);font-size:var(--fs-sm);font-weight:600;margin:0 0 var(--space-3);}
+  .baAcoes,.baRodape{display:flex;gap:var(--space-3);flex-wrap:wrap;}
+  .baAcoes .btn,.baRodape .btn,.baTopo .btn{width:auto;}
+  .baRodape{margin-top:var(--space-4);}
+  .baSelo{position:fixed;top:var(--space-3);left:50%;transform:translateX(-50%);z-index:95;background:var(--st-perdido);color:var(--c-branco);border:0;padding:var(--space-3) var(--space-5);font-weight:700;font-size:var(--fs-md);cursor:pointer;box-shadow:var(--shadow-lg);animation:baPulsa 1.6s ease-in-out infinite;}
+  @keyframes baPulsa{50%{opacity:.75;}}
+  @media (prefers-reduced-motion:reduce){ .baSelo{animation:none;} }
   @media (max-width:640px){ .ppEtapaRow{grid-template-columns:1fr;gap:var(--space-2);} .ppEtapaVal{text-align:left;} }
 </style>
 <style id="cadernoStyles">
@@ -1872,6 +1893,20 @@
       <path d="M50 40 L28 82 H72 Z" fill="#ffffff" fill-opacity="0.5"/>
     </svg>
   </button>
+  <!-- §184 Alerta de Biometria (03/12/2026): tela cheia + som quando um pedido do consultor entra em BIOMETRIA (NEOCRM) -->
+  <div id="baTela" class="baTela" role="alertdialog" aria-modal="true" aria-labelledby="baTitulo" aria-describedby="baSub" hidden>
+    <div class="baCaixa">
+      <div class="baTopo">
+        <h2 id="baTitulo">BIOMETRIA <span>— LIGUE AGORA</span></h2>
+        <button type="button" class="btn btn-sm" id="baMinimizar">Minimizar (Esc)</button>
+      </div>
+      <p class="baSub" id="baSub"></p>
+      <div class="baErro" id="baErro" role="alert" hidden></div>
+      <div id="baLista"></div>
+      <div class="baRodape"><button type="button" class="btn btn-sm" id="baAbrirAba">Abrir aba Biometria (imagem e link)</button></div>
+    </div>
+  </div>
+  <button type="button" id="baSelo" class="baSelo" hidden></button>
   <!-- Caderno de Ligação (06/10/2026, seção 72): botão fixo + gaveta; Alt+N abre/fecha, Alt+Shift+N novo atendimento.
        07/10/2026 (seção 74): virou botão redondo com ícone (pedido do Rafael), no lugar do #apexMindBubble. -->
   <button id="cdBotao" type="button" style="display:none" title="Caderno de Ligação (Alt+N)" aria-label="Abrir Caderno de Ligação">
@@ -1954,7 +1989,6 @@
       <span class="sbIndicator" id="sbIndicator" aria-hidden="true"></span>
       <div class="navGroupLabel">Visão geral</div>
       <button data-tab="producao" id="tabBtnProducao" class="active" data-sub="Vendas, contratos e ranking do time"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg><span class="sbLabel">Dashboard</span></button>
-      <button data-tab="mesa" id="tabBtnMesa" style="display:none" data-sub="Pendências da equipe e cobrança em 1 clique"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10"/><path d="M7 13h6"/><circle cx="17" cy="15" r="2"/></svg><span class="sbLabel">Mesa do Supervisor</span></button>
       <!-- 08/10/2026, seção 76 (v2 em 09/10, seção 77): Boletim da Manhã — admin/supervisor, resumo do dia anterior. -->
       <button data-tab="boletim" id="tabBtnBoletim" style="display:none" data-sub="Resumo do dia anterior para a supervisão"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3"/><path d="m5.6 6.6 1.4 1.4"/><path d="m18.4 6.6-1.4 1.4"/><path d="M3 14h2"/><path d="M19 14h2"/><path d="M7 14a5 5 0 0 1 10 0"/><path d="M3 18h18"/><path d="M8 21h8"/></svg><span class="sbLabel">Boletim da Manhã</span></button>
       <!-- 15/10/2026, seção 87: Discador automático do ProContact — admin/supervisor -->
@@ -1963,7 +1997,6 @@
       <button data-tab="movpedidos" id="tabBtnMovPedidos" style="display:none" data-sub="Movimentações no NEO, tempo por etapa e vendas perdidas"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg><span class="sbLabel">Movimentações</span></button>
       <!-- 20/10/2026, seção 102: Base de Mailing — admin/supervisor -->
       <button data-tab="mailing" id="tabBtnMailing" style="display:none" data-sub="Filtrar e exportar mailing no layout do ProContact"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v12H4z"/><path d="M4 7l8 6 8-6"/></svg><span class="sbLabel">Mailing</span></button>
-      <button data-tab="conversao" id="tabBtnConversao" style="display:none" data-sub="Leads das campanhas e conversão em vendas"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg><span class="sbLabel">Digital</span></button>
       <!-- 12/11/2026, §149: TV Vendas — ranking de conversão ao vivo para a TV da sala (admin/supervisor da Apex) -->
       <button data-tab="tvvendas" id="tabBtnTvVendas" style="display:none" data-sub="Ranking de conversão ao vivo para a TV da sala"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8M12 18v3"/></svg><span class="sbLabel">TV Vendas</span></button>
       <button data-tab="meusleads" id="tabBtnMeusLeads" style="display:none" data-sub="Pegue e classifique os leads das campanhas"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="7" rx="1"/></svg><span class="sbLabel">Meus leads</span></button>
@@ -2423,82 +2456,6 @@
 
     <!-- MESA DO SUPERVISOR (02/10/2026, seção 68) — admin/supervisor: pendências da equipe e cobrança em 1 clique.
          Para o consultor o botão some e o painel fica vazio (mesaResetar); a proteção real são as RPCs. -->
-    <section class="panel" id="panel-mesa">
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-          <h3 style="margin:0">Mesa do Supervisor</h3>
-          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-            <span id="mesaStatus" style="font-size:12px;color:var(--muted)"></span>
-            <button type="button" class="btn btn-sm btn-outline" id="btnMesaAtualizar" style="width:auto">Atualizar</button>
-            <!-- seção 106: puxa a produção do NeoCRM na hora (mesma sincronização do minuto 59) -->
-            <button type="button" class="btn btn-sm" data-sync-agora style="width:auto">Atualizar dashboard agora</button>
-          </div>
-        </div>
-        <div data-sync-agora-status style="font-size:12px;color:var(--muted);text-align:right;margin-top:6px"></div>
-        <div class="filterPills" id="mesaSubPills" style="margin-top:10px">
-          <button type="button" class="filterPill active" data-mesa-sub="equipe">Equipe</button>
-          <button type="button" class="filterPill" data-mesa-sub="bio">Biometria</button>
-        </div>
-      </div>
-      <div id="mesaSubEquipe">
-      <div class="card">
-        <p class="desc" id="mesaAtraso"></p>
-        <div class="kpiGrid" id="mesaKpis"></div>
-      </div>
-      <div class="card">
-        <h3>Lead × Mailing</h3>
-        <p class="desc">De onde vieram as vendas e as vendas perdidas da operação Apex: o período do boletim de hoje e os últimos 7 dias. Mesma tabela do Boletim da Manhã.</p>
-        <div id="mesaOrig"></div>
-        <div id="mesaKb"></div>
-      </div>
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-          <h3 style="margin:0">Semáforo por consultor</h3>
-          <button type="button" class="btn btn-sm btn-outline" id="btnMesaExportar" style="width:auto">Exportar Excel</button>
-        </div>
-        <p class="desc">Só os consultores administrados (equipe de leads). Clique numa linha para ver os itens. "Cobrar" copia a mensagem e abre o WhatsApp para você escolher o contato.</p>
-        <div class="mlTabelaWrap"><table class="tbl">
-          <thead><tr><th></th><th>Consultor</th><th>Esperando agora</th><th>No prazo 7 d</th><th>Retornos atrasados</th><th>Leads esfriando</th><th>Propostas paradas</th><th>Pedidos em risco</th><th>Ligações hoje</th><th>Vendas no mês / meta</th><th></th></tr></thead>
-          <tbody id="mesaSemaforoTbody"></tbody>
-        </table></div>
-      </div>
-      <div class="card">
-        <h3>Velocidade × conversão</h3>
-        <p class="desc">Conversão dos leads do mês pelo tempo até o 1º contato registrado (clique no painel ou ligação).</p>
-        <div class="filterPills" id="mesaVelPills" style="margin:10px 0"></div>
-        <div id="mesaVelTabela"></div>
-        <p class="desc">Amostra pequena: só leia diferenças com 30+ leads por faixa.</p>
-      </div>
-      <div class="card">
-        <h3>Retornos e objeções</h3>
-        <p class="desc">Retornos da Agenda por consultor (seção 72) e as objeções que mais apareceram nos últimos 7 dias.</p>
-        <div id="mesaRetObj"></div>
-      </div>
-      </div>
-      <!-- §90: Biometria — pedidos do NeoCRM em BIOMETRIA / AGUARDANDO ASSINATURA dos consultores administrados, com celular -->
-      <div id="mesaSubBio" style="display:none">
-        <div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-            <h3 style="margin:0">Biometria e assinatura</h3>
-            <button type="button" class="btn btn-sm btn-outline" id="btnMesaBioExportar" style="width:auto">Exportar Excel</button>
-          </div>
-          <p class="desc">Pedidos parados em BIOMETRIA ou AGUARDANDO ASSINATURA no NEO, de todos os consultores da operação Apex. Escolha o consultor. O celular vem da planilha de leads (pelo CNPJ ou, se o CNPJ foi digitado diferente, pelo nome do cliente no mesmo consultor); sem lead, do Caderno ou da base de clientes. "Ligações desde a etapa" cruza todos os números do cliente na planilha com o relatório de ligações manuais e diz quem ligou; ligação feita fora da telefonia (celular, WhatsApp) ou por login que não vem no relatório não aparece.</p>
-          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px">
-            <label style="font-size:12px;color:var(--muted)">Filtrar por <select id="mesaBioCampo" style="width:auto"><option value="desde">Entrada na etapa</option><option value="cadastro">Cadastro do pedido</option><option value="atualizacao">Atualização do pedido</option></select></label>
-            <label style="font-size:12px;color:var(--muted)">de <input type="date" id="mesaBioDe" style="width:auto"></label>
-            <label style="font-size:12px;color:var(--muted)">até <input type="date" id="mesaBioAte" style="width:auto"></label>
-            <select id="mesaBioOrdem" style="width:auto"><option value="antigas">Mais antigas primeiro</option><option value="novas">Mais novas primeiro</option></select>
-            <button type="button" class="btn btn-sm btn-ghost" id="btnMesaBioLimpar" style="width:auto">Limpar</button>
-          </div>
-          <div class="filterPills" id="mesaBioPills" style="margin:10px 0"></div>
-          <p class="desc" id="mesaBioResumo"></p>
-          <div class="mlTabelaWrap"><table class="tbl">
-            <thead><tr><th>Cliente</th><th>Etapa</th><th>Na etapa há</th><th>Ligações desde a etapa</th><th>Pedido</th><th>Valor</th><th>Celular</th></tr></thead>
-            <tbody id="mesaBioTbody"></tbody>
-          </table></div>
-        </div>
-      </div>
-    </section>
 
     <!-- BOLETIM DA MANHÃ (08/10/2026, seção 76) — admin/supervisor: retrato do período anterior às 10h de todo dia útil.
          Para o consultor o botão some e o painel fica vazio (bmResetar); a proteção real são a RLS e as RPCs. -->
@@ -2556,6 +2513,7 @@
           <button type="button" data-kb-aba="todos">Lista</button>
           <button type="button" data-kb-aba="conversao">Conversão</button>
           <button type="button" data-kb-aba="prospec" style="display:none">Prospecção</button>
+          <button type="button" data-kb-aba="mesa" style="display:none">Mesa do Supervisor</button>
         </nav>
         <span class="kbStatusLinha" id="kbStatus"></span>
         <div class="kbAviso kbPausaAviso" id="kbPausaAviso" role="status" hidden>Pegar leads está pausado pelo supervisor. Os leads que você já tem continuam aqui.</div>
@@ -2602,6 +2560,80 @@
         <div class="prospecBoard" id="prospecBoard"></div>
       </div>
       <div class="kbBoard" id="kbBoard"></div>
+      <!-- §185: a Mesa do Supervisor virou sub-aba de Meus leads (só admin/supervisor) -->
+      <div id="panel-mesa" style="display:none">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+            <h3 style="margin:0">Mesa do Supervisor</h3>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+              <span id="mesaStatus" style="font-size:12px;color:var(--muted)"></span>
+              <button type="button" class="btn btn-sm btn-outline" id="btnMesaAtualizar" style="width:auto">Atualizar</button>
+            </div>
+          </div>
+          <div class="filterPills" id="mesaSubPills" style="margin-top:10px">
+            <button type="button" class="filterPill active" data-mesa-sub="equipe">Equipe</button>
+            <button type="button" class="filterPill" data-mesa-sub="bio">Biometria</button>
+          </div>
+        </div>
+        <div id="mesaSubEquipe">
+        <div class="card">
+          <p class="desc" id="mesaAtraso"></p>
+          <div class="kpiGrid" id="mesaKpis"></div>
+        </div>
+        <div class="card">
+          <h3>Lead × Mailing</h3>
+          <p class="desc">De onde vieram as vendas e as vendas perdidas da operação Apex: o período do boletim de hoje e os últimos 7 dias. Mesma tabela do Boletim da Manhã.</p>
+          <div id="mesaOrig"></div>
+          <div id="mesaKb"></div>
+        </div>
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+            <h3 style="margin:0">Semáforo por consultor</h3>
+            <button type="button" class="btn btn-sm btn-outline" id="btnMesaExportar" style="width:auto">Exportar Excel</button>
+          </div>
+          <p class="desc">Só os consultores administrados (equipe de leads). Clique numa linha para ver os itens. "Cobrar" copia a mensagem e abre o WhatsApp para você escolher o contato.</p>
+          <div class="mlTabelaWrap"><table class="tbl">
+            <thead><tr><th></th><th>Consultor</th><th>Esperando agora</th><th>No prazo 7 d</th><th>Retornos atrasados</th><th>Leads esfriando</th><th>Propostas paradas</th><th>Pedidos em risco</th><th>Ligações hoje</th><th>Vendas no mês / meta</th><th></th></tr></thead>
+            <tbody id="mesaSemaforoTbody"></tbody>
+          </table></div>
+        </div>
+        <div class="card">
+          <h3>Velocidade × conversão</h3>
+          <p class="desc">Conversão dos leads do mês pelo tempo até o 1º contato registrado (clique no painel ou ligação).</p>
+          <div class="filterPills" id="mesaVelPills" style="margin:10px 0"></div>
+          <div id="mesaVelTabela"></div>
+          <p class="desc">Amostra pequena: só leia diferenças com 30+ leads por faixa.</p>
+        </div>
+        <div class="card">
+          <h3>Retornos e objeções</h3>
+          <p class="desc">Retornos da Agenda por consultor (seção 72) e as objeções que mais apareceram nos últimos 7 dias.</p>
+          <div id="mesaRetObj"></div>
+        </div>
+        </div>
+        <!-- §90: Biometria — pedidos do NeoCRM em BIOMETRIA / AGUARDANDO ASSINATURA dos consultores administrados, com celular -->
+        <div id="mesaSubBio" style="display:none">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+              <h3 style="margin:0">Biometria e assinatura</h3>
+              <button type="button" class="btn btn-sm btn-outline" id="btnMesaBioExportar" style="width:auto">Exportar Excel</button>
+            </div>
+            <p class="desc">Pedidos parados em BIOMETRIA ou AGUARDANDO ASSINATURA no NEO, de todos os consultores da operação Apex. Escolha o consultor. O celular vem da planilha de leads (pelo CNPJ ou, se o CNPJ foi digitado diferente, pelo nome do cliente no mesmo consultor); sem lead, do Caderno ou da base de clientes. "Ligações desde a etapa" cruza todos os números do cliente na planilha com o relatório de ligações manuais e diz quem ligou; ligação feita fora da telefonia (celular, WhatsApp) ou por login que não vem no relatório não aparece.</p>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px">
+              <label style="font-size:12px;color:var(--muted)">Filtrar por <select id="mesaBioCampo" style="width:auto"><option value="desde">Entrada na etapa</option><option value="cadastro">Cadastro do pedido</option><option value="atualizacao">Atualização do pedido</option></select></label>
+              <label style="font-size:12px;color:var(--muted)">de <input type="date" id="mesaBioDe" style="width:auto"></label>
+              <label style="font-size:12px;color:var(--muted)">até <input type="date" id="mesaBioAte" style="width:auto"></label>
+              <select id="mesaBioOrdem" style="width:auto"><option value="antigas">Mais antigas primeiro</option><option value="novas">Mais novas primeiro</option></select>
+              <button type="button" class="btn btn-sm btn-ghost" id="btnMesaBioLimpar" style="width:auto">Limpar</button>
+            </div>
+            <div class="filterPills" id="mesaBioPills" style="margin:10px 0"></div>
+            <p class="desc" id="mesaBioResumo"></p>
+            <div class="mlTabelaWrap"><table class="tbl">
+              <thead><tr><th>Cliente</th><th>Etapa</th><th>Na etapa há</th><th>Ligações desde a etapa</th><th>Pedido</th><th>Valor</th><th>Celular</th></tr></thead>
+              <tbody id="mesaBioTbody"></tbody>
+            </table></div>
+          </div>
+        </div>
+      </div>
     </section>
     <div id="kbFichaCasa"><aside class="kbFicha" id="kbFicha" aria-label="Ficha do lead"><div class="kbFichaCorpo" id="kbFichaCorpo"></div></aside></div>
     <div class="kbPassar" id="kbPassar" role="dialog" aria-label="Passar leads para outro consultor" hidden></div>
@@ -2713,11 +2745,6 @@
         <div class="dfHead"><h3 id="meuDiaTitulo">Meu dia</h3><a data-tab="pedidosparados" id="meuDiaLink">Abrir Pedidos Parados →</a></div>
         <div class="dfRow" id="meuDiaStats"></div>
         <div class="dfAlert" id="meuDiaAlerta" data-tab="pedidosparados" style="display:none"></div>
-      </div>
-      <!-- seção 106: "Atualizar dashboard agora" (só admin/supervisor; syncAgoraMostrar) -->
-      <div data-sync-agora-barra style="display:none;justify-content:flex-end;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px">
-        <span data-sync-agora-status style="font-size:12px;color:var(--muted)"></span>
-        <button type="button" class="btn btn-sm" data-sync-agora style="width:auto">Atualizar dashboard agora</button>
       </div>
       <div class="card" id="producaoEmptyCard" style="display:none">
         <h3>Dashboard de Produção</h3>
@@ -3148,6 +3175,12 @@
 
     <!-- APARELHOS (03/12/2026, §182): tabela de preços por marca, modelo e plano, com 12x e 24x -->
     <section class="panel" id="panel-aparelhos">
+      <!-- §183: sub-abas Preços (§182) e Cores e códigos (estoque do dia) -->
+      <div class="filterPills" id="apSubTabs" role="group" aria-label="Sub-abas de Aparelhos" style="margin-bottom:14px">
+        <button type="button" class="filterPill active" data-ap-sub="precos">Preços</button>
+        <button type="button" class="filterPill" data-ap-sub="cores">Cores e códigos</button>
+      </div>
+      <div id="apSubPrecos">
       <div class="card" id="apCard">
         <h3>Aparelhos</h3>
         <p class="desc" id="apVigencia">Carregando a tabela...</p>
@@ -3168,6 +3201,24 @@
         <p class="desc">Para admin e supervisor. Envie a planilha de preços (.xlsx, mesmo layout da "Tabela PME"). Ela substitui a tabela atual para todos os consultores.</p>
         <input type="file" id="apArquivo" accept=".xlsx,.xls">
         <div id="apPrevia" style="margin-top:10px"></div>
+      </div>
+      </div>
+      <div id="apSubCores" style="display:none">
+        <div class="card">
+          <h3>Cores e códigos</h3>
+          <p class="desc" id="acInfo">Carregando a lista...</p>
+          <div class="filterPills" id="acMarcas" role="group" aria-label="Marca"></div>
+          <div class="apLinha">
+            <div class="field"><label for="acBusca">Modelo, cor ou código</label><input type="search" id="acBusca" placeholder="Ex.: iPhone 17, preto, 19460" autocomplete="off"></div>
+          </div>
+          <div id="acLista" style="overflow-x:auto;margin-top:var(--space-3)"></div>
+        </div>
+        <div class="card" id="acAdmin" style="margin-top:16px;display:none">
+          <h3>Subir estoque do dia</h3>
+          <p class="desc">Para admin e supervisor. Envie o "Estoque de aparelhos diário" (.xlsx). O painel lê só as abas com as colunas "Cod Aparelho" e "Aparelho" (a aba de reservas fica de fora) e substitui a lista atual para todos.</p>
+          <input type="file" id="acArquivo" accept=".xlsx,.xls">
+          <div id="acPrevia" style="margin-top:10px"></div>
+        </div>
       </div>
     </section>
 
@@ -4054,7 +4105,6 @@ function enterApp(){
     document.getElementById('tabBtnConsultores').style.display = canSeeConsultores ? 'inline-block' : 'none';
     document.getElementById('tabBtnBaseDados').style.display = canSeeBaseDados ? 'inline-block' : 'none';
     document.getElementById('tabBtnMovimentacao').style.display = canSeeBaseDados ? 'inline-block' : 'none';
-    document.getElementById('tabBtnConversao').style.display = canSeeConversao() ? 'inline-block' : 'none';
     // Fechamento (18/09/2026): só admin — é o relatório de comissionamento, dado sensível de
     // pagamento do consultor (ver REGRAS_NEGOCIO.md seção 16.14).
     document.getElementById('tabBtnFechamento').style.display = canSeeFechamento() ? 'inline-block' : 'none';
@@ -4318,14 +4368,12 @@ document.getElementById('tabsNav').addEventListener('click', function(e){
   if(btn.dataset.tab === 'funil') loadFunil();
   if(btn.dataset.tab === 'movimentacao') loadMovimentacao();
   if(btn.dataset.tab === 'producao'){ loadProducaoDashboard(); ntAbrir(); }
-  if(btn.dataset.tab === 'conversao') loadConversaoVendas();
     if(btn.dataset.tab === 'meusleads'){
       if(cvSoConversao()) kbTrocarAba('conversao');
-      else { kbCarregar(); kbAgendar(); if(kbEstado.aba === 'conversao') cvCarregar(); }
+      else { kbCarregar(); kbAgendar(); if(kbEstado.aba === 'conversao') cvCarregar(); if(kbEstado.aba === 'mesa') loadMesa(true); }
     }
   if(btn.dataset.tab === 'fechamento') loadFechamento();
   if(btn.dataset.tab === 'config') carregarEmailConfigStatus();
-  if(btn.dataset.tab === 'mesa') loadMesa(true);
   if(btn.dataset.tab === 'boletim') bmGarantirDoDia().catch(err => { console.error(err); bmStatus('Não foi possível montar o boletim agora.'); });
   if(btn.dataset.tab === 'discador') dcCarregar();
   if(btn.dataset.tab === 'tvvendas') tvAbrir(); else tvParar(); // §149
@@ -4478,9 +4526,10 @@ function rnAplicarPermissao(){
   pbAplicarPermissao();
   document.getElementById('tabBtnRenovacao').style.display = rnPodeVer() ? 'inline-block' : 'none';
   const abaAtv = document.getElementById('rnAbaAtividade'); if(abaAtv) abaAtv.style.display = rnGestor() ? '' : 'none';   // §165: só admin/supervisor
-  // §143.2: o time de renovação trabalha só pela aba Renovação (Busca, Proposta, Funil e Agenda saem do menu dele)
-  const soRenovacao = rnSoRenovacao();
-  ['busca', 'proposta', 'funil', 'agenda'].forEach(t => { const b = document.querySelector(`#tabsNav button[data-tab="${t}"]`); if(b) b.style.display = soRenovacao ? 'none' : ''; });
+  // §143.2: o time de renovação trabalha só pela aba Renovação (Busca e Agenda saem do menu dele)
+  // §185: Gerar Proposta e Funil saem do menu de todos que veem a Renovação — os dois já estão dentro dela
+  const soRenovacao = rnSoRenovacao(), veRenovacao = rnPodeVer();
+  ['busca', 'proposta', 'funil', 'agenda'].forEach(t => { const b = document.querySelector(`#tabsNav button[data-tab="${t}"]`); if(b) b.style.display = (t === 'proposta' || t === 'funil' ? veRenovacao : soRenovacao) ? 'none' : ''; });
   rnSociosParar();
   Object.assign(rnEstado, { aba: 'kanban', kbLimite: {}, lista: [], propostas: [], perfis: [], carregado: false, filtros: rnFiltrosVazios(), pagina: 1, fichaId: null, ficha: null, socios: null,
     importacao: null, buscaHoje: '', fichaAba: 'atendimento', fichaStatus: null, atv: null });
@@ -9545,9 +9594,10 @@ function cvGestor(){ return !!currentUser && (currentUser.role === 'admin' || cu
 function kbAgencia(){ return !!currentUser && currentUser.role === 'agencia'; }
 function kbAbasVisiveis(){
   if(kbAgencia()) return ['todos', 'conversao'];
-  if(cvSoConversao()) return ['conversao'];
+  const mesa = canSeeMesa() ? ['mesa'] : [];   // §185: a Mesa não depende do modo do Kanban (kbPodeVer)
+  if(cvSoConversao()) return ['conversao'].concat(mesa);
   const abas = kbAbasDoPerfil(kbGestor());
-  return (cvPodeVer() ? abas.concat('conversao') : abas).concat(kbEstado.prospecPode ? ['prospec'] : []);   // §161
+  return (cvPodeVer() ? abas.concat('conversao') : abas).concat(kbEstado.prospecPode ? ['prospec'] : []).concat(mesa);   // §161
 }
 function kbAbaInicial(){ return cvSoConversao() ? 'conversao' : kbAbaPadrao(kbGestor()); }
 function cvHtml(est){
@@ -9817,7 +9867,7 @@ function kbTrocarAba(aba){
   const no = kbFichaNo();
   if(kbEstado.aba !== 'hoje' && no.classList.contains('noPainel') && !kbEstado.fichaJanela && !kbFichaSuja()){ kbEstado.fichaAlvo = null; no.classList.remove('aberta'); }
   kbFichaLugar();
-  document.getElementById('kbResumo').style.display = kbEstado.aba === 'hoje' || kbEstado.aba === 'prospec' ? 'none' : '';
+  document.getElementById('kbResumo').style.display = kbEstado.aba === 'hoje' || kbEstado.aba === 'prospec' || kbEstado.aba === 'mesa' ? 'none' : '';
   document.querySelectorAll('#kbAbas [data-kb-aba]').forEach(b => {
     b.style.display = abas.includes(b.dataset.kbAba) ? '' : 'none';
     b.classList.toggle('active', b.dataset.kbAba === kbEstado.aba);
@@ -9832,12 +9882,14 @@ function kbTrocarAba(aba){
   document.getElementById('kbTodos').style.display = kbEhTabela(kbEstado.aba) ? '' : 'none';
   document.getElementById('cvConversao').style.display = kbEstado.aba === 'conversao' ? '' : 'none';
   document.getElementById('kbProspec').style.display = kbEstado.aba === 'prospec' ? '' : 'none';   // §161
-  document.getElementById('panel-meusleads').classList.toggle('cvAtiva', kbEstado.aba === 'conversao' || kbAgencia());   // §139: a agência não usa busca global nem resumo da equipe
+  document.getElementById('panel-mesa').style.display = kbEstado.aba === 'mesa' ? '' : 'none';   // §185
+  document.getElementById('panel-meusleads').classList.toggle('cvAtiva', kbEstado.aba === 'conversao' || kbEstado.aba === 'mesa' || kbAgencia());   // §139: a agência não usa busca global nem resumo da equipe; §185: a Mesa tem os filtros dela
   document.getElementById('kbAbas').style.display = abas.length > 1 ? '' : 'none';   // agência/consultor fora da equipe: sem barra de uma aba só
   if(kbEstado.aba === 'hoje') kbCarregarHoje();
   if(kbEstado.aba === 'equipe') kbCarregarEquipe();
   if(kbEhTabela(kbEstado.aba)) kbCarregarTodos();
   if(kbEstado.aba === 'conversao') cvCarregar();
+  if(kbEstado.aba === 'mesa') loadMesa(true);   // §185
   if(kbEstado.aba === 'prospec') prospecCarregar(); else prospecPararTimer();   // §161
 }
 function kbFonteFiltros(){ return kbEstado.aba === 'todos' ? (kbEstado.todos || []) : kbEstado.leads; }
@@ -15893,7 +15945,7 @@ function renderDashFunil(){
 }
 document.querySelectorAll('#dashFunil [data-tab="funil"]').forEach(el => {
   el.addEventListener('click', () => {
-    if(rnSoRenovacao()){ document.getElementById('tabBtnRenovacao').click(); rnTrocarAba('kanban'); return; }   // §143.2
+    if(rnPodeVer()){ document.getElementById('tabBtnRenovacao').click(); rnTrocarAba('kanban'); return; }   // §143.2; §185: quem vê a Renovação não tem mais o Funil
     document.querySelector('#tabsNav button[data-tab="funil"]').click();
   });
 });
@@ -16557,7 +16609,6 @@ async function loadProducaoDashboard(){
   const frame = document.getElementById('producaoFrame');
   const geracao = ++producaoGeracao;
   opAtualizarSeletores();
-  syncAgoraMostrar();
 
   const adminMode = producaoAdminMode();
   const cols = producaoColunas(adminMode);
@@ -16697,69 +16748,6 @@ async function producaoChecarNovidadeAgora(forcar){
   }catch(err){ console.error('Erro ao atualizar automaticamente o Dashboard de Produção:', err); return false; }
 }
 
-/* ============ "Atualizar dashboard agora" (22/10/2026, seção 106) — admin/supervisor, Dashboard e Mesa ============ */
-// Dispara na hora a mesma sincronização do minuto 59 (RPC producao_sync_agora -> Edge Function sync-producao). O banco
-// recusa perto das automáticas e se já houve consulta nos últimos 3 min (a NeoSales só aceita uma a cada ~2 min).
-// Depois acompanha producao_sync_log até a execução terminar e empurra os pedidos para o dashboard desta tela; as outras
-// telas abertas pegam pelo carimbo em até 2 min (producaoChecarNovidade). Textos vindos do banco entram por textContent.
-const SYNC_AGORA_POLL_MS = 5000, SYNC_AGORA_LIMITE_MS = 180000;
-const syncAgoraEstado = { rodando: false };
-let syncAgoraDormir = ms => new Promise(r => setTimeout(r, ms)); // os testes trocam
-function syncAgoraMensagemRecusa(r){
-  if(r && r.motivo === 'noite') return 'Entre 20:30 e 21:30 a produção já se atualiza sozinha a cada 10 minutos.';
-  if(r && r.motivo === 'automatica') return 'A atualização automática está rodando agora. Tente de novo em uns 3 minutos.';
-  if(r && r.motivo === 'recente'){
-    const min = Math.max(1, Math.ceil((Number(r.espera_seg) || 0) / 60));
-    return 'Acabou de atualizar. O NeoCRM só aceita uma consulta a cada 2 minutos: tente de novo em ' + min + ' min.';
-  }
-  return 'Não foi possível atualizar agora. Tente de novo em instantes.';
-}
-function syncAgoraStatus(texto, cor){
-  document.querySelectorAll('[data-sync-agora-status]').forEach(el => { el.textContent = texto; el.style.color = cor || 'var(--muted)'; });
-}
-function syncAgoraBotoes(rodando){
-  document.querySelectorAll('[data-sync-agora]').forEach(b => { b.disabled = rodando; b.textContent = rodando ? 'Atualizando…' : 'Atualizar dashboard agora'; });
-}
-function syncAgoraMostrar(){
-  const ve = !!currentUser && producaoAdminMode();
-  document.querySelectorAll('[data-sync-agora-barra]').forEach(el => { el.style.display = ve ? 'flex' : 'none'; });
-}
-async function syncAgoraEsperar(pedidoEm){
-  const desde = new Date(new Date(pedidoEm).getTime() - 5000).toISOString();
-  const fim = Date.now() + SYNC_AGORA_LIMITE_MS;
-  while(Date.now() < fim){
-    await syncAgoraDormir(SYNC_AGORA_POLL_MS);
-    const r = await ppSeguro(() => sb.from('producao_sync_log').select('ok,gravadas,erro,terminou_em')
-      .gte('iniciou_em', desde).not('terminou_em', 'is', null).order('id', { ascending: false }).limit(1).maybeSingle());
-    if(r && !r.error && r.data) return r.data;
-  }
-  return null;
-}
-async function syncAgora(){
-  if(syncAgoraEstado.rodando || !currentUser || !producaoAdminMode()) return;
-  syncAgoraEstado.rodando = true;
-  syncAgoraBotoes(true);
-  syncAgoraStatus('Buscando no NeoCRM… leva cerca de 1 minuto.');
-  const erro = 'var(--st-perdido)';
-  try{
-    const r = await ppSeguro(() => sb.rpc('producao_sync_agora'));
-    if(!r || r.error || !r.data){ if(r && r.error) console.error('producao_sync_agora:', r.error); syncAgoraStatus(syncAgoraMensagemRecusa(null), erro); return; }
-    if(!r.data.ok){ syncAgoraStatus(syncAgoraMensagemRecusa(r.data), erro); return; }
-    const log = await syncAgoraEsperar(r.data.pedido_em);
-    if(!log){ syncAgoraStatus('O NeoCRM está demorando para responder. O dashboard se atualiza sozinho quando os dados chegarem.', erro); return; }
-    if(!log.ok){ syncAgoraStatus('O NeoCRM recusou a consulta agora (' + (log.erro || 'erro desconhecido') + '). A próxima atualização automática é em até 10 minutos.', erro); return; }
-    await producaoChecarNovidade(true);
-    const mesa = document.getElementById('panel-mesa');
-    if(mesa && mesa.classList.contains('active') && typeof loadMesa === 'function') loadMesa(true).catch(err => console.error(err));
-    const hora = new Date(log.terminou_em).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
-    const n = Number(log.gravadas) || 0;
-    syncAgoraStatus('Atualizado às ' + hora + ' — ' + n + (n === 1 ? ' pedido novo ou alterado.' : ' pedidos novos ou alterados.'));
-  }finally{
-    syncAgoraEstado.rodando = false;
-    syncAgoraBotoes(false);
-  }
-}
-document.querySelectorAll('[data-sync-agora]').forEach(b => b.addEventListener('click', () => { syncAgora().catch(err => console.error(err)); }));
 
 /* ============ Status da sincronização automática da produção (NeoSales) — aba Upload Dash ============ */
 // A produção é espelhada sozinha pela Edge Function sync-producao (pg_cron, de 10 em 10 min de dia — seção 107 —, ver
@@ -18969,6 +18957,7 @@ async function plCarregar(){
 }
 function plResetar(){
   vlResetar();
+  baResetar();
   plEstado.geracao++;
   Object.assign(plEstado, { vinculado: false, erro: false, leads: [], followups: [], aba: null, placar: null });
   ['plResumo', 'plLista', 'plAbaPills', 'plPlacar'].forEach(id => { document.getElementById(id).innerHTML = ''; });
@@ -19152,6 +19141,171 @@ function vlResetar(){
   document.getElementById('vlLista').innerHTML = '';
   document.getElementById('vlCard').style.display = 'none';
 }
+
+/* ============ §184 Alerta de Biometria (03/12/2026) — tela cheia + som para o consultor ============ */
+// Pedido do consultor entrou em BIOMETRIA (NEOCRM) → tela cheia até ele ligar, mandar WhatsApp ou marcar "Já falei".
+// O banco decide o que está pendente (minhas_biometrias_pendentes); aqui: consulta a cada 30 s (mesmo com a aba
+// escondida), tela, som, selo e notificação. Chave = pedido|entrada: voltar para a biometria alerta de novo.
+const BA_POLL_MS = 30000, BA_REABRIR_MS = 600000, BA_SOM_MS = 20000, BA_SOM_TRAVA_MS = 15000;
+const baEstado = { geracao: 0, lista: [], vistos: new Set(), registrados: new Set(), aberto: false, minimizadoEm: null, timerPoll: null, timerSom: null, canal: null };
+const baChave = p => p.numero_pedido + '|' + p.entrou_em;
+function baNovos(lista, vistos){ return (lista || []).filter(p => !vistos.has(baChave(p))); }
+function baDeveReabrir(minimizadoEm, agora){ return minimizadoEm != null && agora - minimizadoEm >= BA_REABRIR_MS; }
+function baTempo(iso, agora){
+  const min = Math.max(0, Math.floor((agora - new Date(iso).getTime()) / 60000));
+  if(min < 1) return 'agora';
+  if(min < 60) return 'há ' + min + ' min';
+  return 'há ' + Math.floor(min / 60) + ' h' + (min % 60 ? ' ' + (min % 60) + ' min' : '');
+}
+function baPendentes(){ return baEstado.lista.filter(p => !baEstado.registrados.has(baChave(p))); }
+function baPrefixoTitulo(){ const n = baPendentes().length; return n ? '(' + n + ') BIOMETRIA · ' : ''; }
+function baPode(){ return canSeePedidosParados() && plEstado.vinculado; }
+function baBip(){
+  // várias abas do painel abertas: só uma toca (trava curta no navegador)
+  try{
+    const ult = Number(localStorage.getItem('apexBaSomEm')) || 0;
+    if(Date.now() - ult < BA_SOM_TRAVA_MS) return;
+    localStorage.setItem('apexBaSomEm', String(Date.now()));
+  }catch(_e){ /* sem storage: toca mesmo assim */ }
+  try{
+    const C = window.AudioContext || window.webkitAudioContext;
+    if(!C) return;
+    const ctx = new C(), g = ctx.createGain();
+    g.gain.value = 0.25; g.connect(ctx.destination);
+    [880, 660, 880].forEach((f, i) => {
+      const o = ctx.createOscillator();
+      o.frequency.value = f; o.connect(g);
+      o.start(ctx.currentTime + i * 0.35); o.stop(ctx.currentTime + i * 0.35 + 0.25);
+      if(i === 2) o.onended = () => { try{ ctx.close(); }catch(_e){ /* já fechado */ } };
+    });
+  }catch(_e){ /* sem áudio: a tela cheia basta */ }
+}
+function baSom(){
+  if(baEstado.aberto && !baEstado.timerSom) baEstado.timerSom = setInterval(baBip, BA_SOM_MS);
+  else if(!baEstado.aberto && baEstado.timerSom){ clearInterval(baEstado.timerSom); baEstado.timerSom = null; }
+}
+function baNotificar(novos){
+  if(!('Notification' in window) || Notification.permission !== 'granted') return;
+  novos.forEach(p => {
+    try{
+      const n = new Notification('BIOMETRIA: ' + (p.cliente || 'pedido ' + p.numero_pedido), { body: 'Ligue agora ou mande o link da biometria — pedido ' + p.numero_pedido, tag: 'ba-' + baChave(p), requireInteraction: true });
+      n.onclick = () => { try{ window.focus(); }catch(_e){ /* ok */ } baAbrir(); n.close(); };
+    }catch(_e){ /* navegador sem suporte: a tela cheia basta */ }
+  });
+}
+function baRender(){
+  const pend = baPendentes(), agora = Date.now();
+  if(!pend.length){ baEstado.aberto = false; baEstado.minimizadoEm = null; }
+  document.getElementById('baTela').hidden = !baEstado.aberto;
+  const selo = document.getElementById('baSelo');
+  selo.hidden = baEstado.aberto || !pend.length;
+  selo.textContent = pend.length + (pend.length === 1 ? ' biometria esperando' : ' biometrias esperando') + ' — abrir';
+  document.getElementById('baSub').textContent = pend.length === 1
+    ? 'Um pedido seu entrou em biometria. Ligue para o cliente ou mande o link agora.'
+    : pend.length + ' pedidos seus entraram em biometria. Ligue para os clientes ou mande o link agora.';
+  document.getElementById('baLista').innerHTML = pend.map(p => {
+    const wa = ppEscolherTelefone([p.telefone]);
+    const tel = String(p.telefone || '').replace(/^p:/, '').replace(/[^\d+]/g, '');
+    const attrs = `data-ba-chave="${escapeHtml(baChave(p))}" data-ba-pedido="${escapeHtml(p.numero_pedido)}"`;
+    const info = ['Pedido ' + p.numero_pedido, p.cnpj ? 'CNPJ ' + p.cnpj : '', fmtBRL(Number(p.valor) || 0) + '/mês', 'entrou ' + baTempo(p.entrou_em, agora)].filter(Boolean).join(' · ');
+    return `<div class="baCartao"><h3>${escapeHtml(p.cliente || '(sem nome)')}</h3><p class="baInfo">${escapeHtml(info)}</p>
+      ${tel ? '' : '<p class="baSemTel">Sem telefone no painel — pegue o número no pedido do NEO.</p>'}
+      <div class="baAcoes">
+        ${tel ? `<a class="btn btn-sm" href="tel:${escapeHtml(tel)}" data-ba-acao="ligar" ${attrs}>Ligar ${escapeHtml(tel)}</a>` : ''}
+        ${wa ? `<a class="btn btn-sm" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${encodeURIComponent(ppMensagem('biometria', {}))}" data-ba-acao="whatsapp" ${attrs}>WhatsApp</a>` : ''}
+        <button type="button" class="btn btn-sm btn-outline" data-ba-acao="ja_falei" ${attrs}>Já falei com o cliente</button>
+      </div></div>`;
+  }).join('');
+  baSom();
+  if(typeof alAtualizarTitulo === 'function') alAtualizarTitulo(agAgora());
+}
+function baAbrir(){
+  if(!baPendentes().length) return;
+  baEstado.aberto = true; baEstado.minimizadoEm = null;
+  baRender();
+  try{ document.getElementById('baMinimizar').focus(); }catch(_e){ /* ok */ }
+}
+function baMinimizar(avisar){
+  if(!baEstado.aberto) return;
+  baEstado.aberto = false; baEstado.minimizadoEm = Date.now();
+  baRender();
+  if(avisar !== false && baEstado.canal) try{ baEstado.canal.postMessage({ minimizado: true }); }catch(_e){ /* ok */ }
+}
+async function baCarregar(){
+  if(!baPode()) return;
+  const geracao = baEstado.geracao;
+  const r = await ppSeguro(() => sb.rpc('minhas_biometrias_pendentes'));
+  if(geracao !== baEstado.geracao) return;   // trocou de usuário no meio
+  if(!r || r.error){ if(r && r.error) console.error('minhas_biometrias_pendentes:', r.error); return; }
+  baEstado.lista = r.data || [];
+  const novos = baNovos(baPendentes(), baEstado.vistos);
+  baEstado.lista.forEach(p => baEstado.vistos.add(baChave(p)));
+  if(novos.length || (!baEstado.aberto && baPendentes().length && baDeveReabrir(baEstado.minimizadoEm, Date.now()))){
+    baEstado.aberto = true; baEstado.minimizadoEm = null;
+    baBip();
+    if(novos.length) baNotificar(novos);
+  }
+  baRender();
+}
+// Registra a ação (otimista: o cartão some na hora; se o banco recusar, volta com o erro na própria tela,
+// porque os avisos de canto ficam por baixo da tela cheia).
+async function baRegistrar(chave, pedido, acao){
+  if(baEstado.registrados.has(chave)) return;
+  baEstado.registrados.add(chave);
+  document.getElementById('baErro').hidden = true;
+  baRender();
+  if(baEstado.canal) try{ baEstado.canal.postMessage({ registrado: chave }); }catch(_e){ /* ok */ }
+  const r = await ppSeguro(() => sb.rpc('registrar_biometria_contato', { p_numero_pedido: pedido, p_acao: acao }));
+  if(r && r.error){
+    console.error('registrar_biometria_contato:', r.error);
+    baEstado.registrados.delete(chave);
+    if(baEstado.canal) try{ baEstado.canal.postMessage({ desfeito: chave }); }catch(_e){ /* ok */ }
+    baEstado.aberto = true;
+    const err = document.getElementById('baErro');
+    err.textContent = 'Não foi possível registrar o pedido ' + pedido + ' — tente de novo.';
+    err.hidden = false;
+    baRender();
+    mostrarAviso('Não foi possível registrar o contato da biometria — tente de novo', 'erro');
+  }
+}
+function baReceber(ev){
+  const d = ev && ev.data;
+  if(!d) return;
+  if(d.registrado) baEstado.registrados.add(d.registrado);
+  if(d.desfeito) baEstado.registrados.delete(d.desfeito);
+  if(d.minimizado){ baMinimizar(false); return; }
+  baRender();
+}
+function baParar(){
+  clearInterval(baEstado.timerPoll); clearInterval(baEstado.timerSom);
+  baEstado.timerPoll = null; baEstado.timerSom = null;
+}
+function baIniciar(){
+  baParar();
+  if(!baPode()) return;
+  try{ if('BroadcastChannel' in window && !baEstado.canal){ baEstado.canal = new BroadcastChannel('apex-biometria'); baEstado.canal.onmessage = baReceber; } }catch(_e){ baEstado.canal = null; }
+  baCarregar().catch(err => console.error(err));
+  baEstado.timerPoll = setInterval(() => { baCarregar().catch(err => console.error(err)); }, BA_POLL_MS);
+}
+function baResetar(){
+  baEstado.geracao++;
+  baParar();
+  Object.assign(baEstado, { lista: [], vistos: new Set(), registrados: new Set(), aberto: false, minimizadoEm: null });
+  document.getElementById('baErro').hidden = true;
+  baRender();
+}
+document.getElementById('baLista').addEventListener('click', function(ev){
+  const el = ev.target.closest('[data-ba-acao]');
+  if(el) baRegistrar(el.dataset.baChave, el.dataset.baPedido, el.dataset.baAcao);   // não bloqueia: o link (tel:/WhatsApp) abre normalmente
+});
+document.getElementById('baMinimizar').addEventListener('click', () => baMinimizar());
+document.getElementById('baSelo').addEventListener('click', () => baAbrir());
+document.getElementById('baAbrirAba').addEventListener('click', () => {
+  baMinimizar();
+  const bt = document.getElementById('tabBtnBiometria');
+  if(bt) bt.click();
+});
+document.addEventListener('keydown', ev => { if(ev.key === 'Escape' && baEstado.aberto){ ev.stopPropagation(); baMinimizar(); } }, true);
 
 document.getElementById('plLista').addEventListener('click', async function(ev){
   // 02/10/2026 (seção 68): todo WhatsApp enviado daqui também conta como contato (o 1º contato é o mais antigo)
@@ -20315,7 +20469,7 @@ async function ppIniciar(){
   await ppCarregarDados(true);
   ppRenderMeuDia();
   // 02/10/2026 (seção 68): relógio do lead novo + aviso, desde o login (não só quando abre a Digital)
-  plCarregar().then(() => { digitalSubBarra(); vlIniciar(); }).catch(err => console.error(err));
+  plCarregar().then(() => { digitalSubBarra(); vlIniciar(); baIniciar(); }).catch(err => console.error(err));
 }
 
 document.getElementById('panel-pedidosparados').addEventListener('click', function(ev){
@@ -20764,6 +20918,120 @@ async function apImportar(){
   apEstado.aberto = null; apCarregar();
 }
 
+/* ============ Ferramentas > Aparelhos > Cores e códigos (03/12/2026, §183) ============
+   Catálogo modelo → memória → cor → código, lido do "Estoque de aparelhos diário" que admin/supervisor sobem
+   (aparelhos_cores, só usuário logado lê; escrita só por aparelhos_cores_importar). Só catálogo: sem quantidade. */
+const acEstado = { linhas: [], carregado: false, marca: '', busca: '', pendente: null };
+// Siglas de cor da planilha. Fora daqui: palavra longa vira Título (PRETO → Preto), sigla curta fica como veio (PT é preto ou prata?).
+const AC_SIGLAS = { PTO: 'Preto', BCO: 'Branco', BC: 'Branco', AZL: 'Azul', AZ: 'Azul', VDE: 'Verde', VD: 'Verde', CZA: 'Cinza',
+  GFTE: 'Grafite', GTFE: 'Grafite', GF: 'Grafite', CME: 'Creme', VIO: 'Violeta', VI: 'Violeta', RSA: 'Rosa', VERM: 'Vermelho', PK: 'Pink',
+  TIT: 'Titânio', DES: 'Deserto', NAT: 'Natural', ESC: 'Escuro', CL: 'Claro', MAR: 'Marinho', PTA: 'Prata', MNT: 'Menta',
+  LAR: 'Laranja', COSM: 'Cósmico', CS: 'Cósmico', INT: 'Intenso', IN: 'Intenso', NEV: 'Névoa', ULTMAR: 'Ultramarino', EST: 'Estelar',
+  GLACI: 'Glacial', DOURA: 'Dourado', IMP: '(importado)', DEMO: '(demo)' };
+function acCorNome(cor){
+  const t = String(cor || '').split(' ').filter(Boolean)
+    .map(w => AC_SIGLAS[w] || (w.length >= 4 && /^[A-Z]+$/.test(w) ? w[0] + w.slice(1).toLowerCase() : w));
+  return t.length ? t.join(' ') : '—';
+}
+// "AP 5G APPLE IPHONE 17 256GB SALVIA IMP" → marca Apple, modelo IPHONE 17, memória 256GB, cor SALVIA IMP. "DS" (dual chip) não é cor.
+function acSepararNome(desc){
+  const s = String(desc || '').replace(/\s+/g, ' ').trim().toUpperCase().replace(/^AP\s+\dG\s+/, '')
+    .replace(/IPHONE(?=\d)/, 'IPHONE ').replace(/PROMAX/, 'PRO MAX');   // a planilha escreve "IPHONE17 PROMAX" e "IPHONE 17 PRO MAX"
+  const marca = s.split(' ')[0], resto = s.slice(marca.length).trim();
+  const m = resto.match(/^(.*?)\s*\b(\d+\s?(?:GB|TB)|(?:64|128|256|512)(?=[A-Z]))\s*(.*)$/);   // "512PRETO" (sem GB) também separa
+  const cor = m ? m[3].split(' ').map(w => w.replace(/[^A-Z0-9]/g, '')).filter(w => w && w !== 'DS').join(' ') : '';
+  return { marca: apTitulo(marca), modelo: m ? m[1] : resto, memoria: m ? m[2].replace(/\s/g, '').replace(/^(\d+)$/, '$1GB') : '', cor };
+}
+function acParsearPlanilha(wb){
+  const porCodigo = new Map();
+  wb.SheetNames.forEach(nome => {
+    const m = XLSX.utils.sheet_to_json(wb.Sheets[nome], { header: 1, raw: true, defval: null });
+    const hi = m.findIndex(r => (r || []).some(c => apNorm(c) === 'COD APARELHO'));
+    if(hi < 0) return;   // RESERVAS ("Cod. Aparelho", com CNPJ) e abas auxiliares ficam de fora
+    const H = m[hi].map(apNorm), cCod = H.indexOf('COD APARELHO'), cNome = H.indexOf('APARELHO');
+    if(cNome < 0 || H.includes('CNPJ')) return;
+    for(let r = hi + 1; r < m.length; r++){
+      const row = m[r] || [], cod = row[cCod] == null ? '' : String(row[cCod]).trim(), desc = row[cNome];
+      if(!cod || typeof desc !== 'string' || !/^AP\s/i.test(desc.trim()) || porCodigo.has(cod)) continue;   // só celular (AP ...); roteador fica de fora
+      porCodigo.set(cod, Object.assign({ codigo: cod, descricao: desc.replace(/\s+/g, ' ').trim() }, acSepararNome(desc)));
+    }
+  });
+  if(!porCodigo.size) throw new Error('Não achei aparelhos (colunas "Cod Aparelho" e "Aparelho"): esta não parece a planilha de estoque.');
+  return [...porCodigo.values()];
+}
+function acMemOrdem(x){ const m = /^(\d+)(GB|TB)/.exec(x || ''); return m ? +m[1] * (m[2] === 'TB' ? 1024 : 1) : 0; }
+function acAgrupar(linhas){
+  const gr = new Map();
+  linhas.forEach(l => { const k = l.marca + '|' + l.modelo + '|' + l.memoria; if(!gr.has(k)) gr.set(k, { marca: l.marca, modelo: l.modelo, memoria: l.memoria, cores: [] }); gr.get(k).cores.push(l); });
+  const lista = [...gr.values()];
+  lista.forEach(g => g.cores.sort((a, b) => acCorNome(a.cor).localeCompare(acCorNome(b.cor), 'pt-BR') || a.codigo.localeCompare(b.codigo)));
+  return lista.sort((a, b) => a.marca.localeCompare(b.marca, 'pt-BR') || a.modelo.localeCompare(b.modelo, 'pt-BR', { numeric: true }) || acMemOrdem(a.memoria) - acMemOrdem(b.memoria));
+}
+async function acCarregar(){
+  // shortcut: o PostgREST devolve até 1000 linhas; o estoque tem ~200 códigos. Se passar de 1000, paginar com range().
+  const r = await ppSeguro(() => sb.from('aparelhos_cores').select('codigo,marca,modelo,memoria,cor,descricao,importado_em').order('codigo'));
+  acEstado.linhas = r && !r.error && Array.isArray(r.data) ? r.data : [];
+  acEstado.carregado = true;
+  acRender();
+}
+function acRender(){
+  const admin = !!currentUser && (currentUser.role === 'admin' || currentUser.role === 'supervisor');
+  document.getElementById('acAdmin').style.display = admin ? 'block' : 'none';
+  const L = acEstado.linhas, info = document.getElementById('acInfo'), box = document.getElementById('acLista');
+  if(!L.length){
+    info.textContent = admin ? 'Ainda não há lista. Suba o estoque do dia abaixo.' : 'Ainda não há lista de cores. Peça ao supervisor para subir o estoque do dia.';
+    document.getElementById('acMarcas').innerHTML = ''; box.innerHTML = '';
+    return;
+  }
+  const em = L.reduce((a, l) => (l.importado_em || '') > a ? l.importado_em : a, '');
+  info.textContent = acAgrupar(L).length + ' modelos · ' + L.length + ' códigos' + (em ? ' · estoque carregado em ' + new Date(em).toLocaleDateString('pt-BR') : '');
+  const marcas = [...new Set(L.map(l => l.marca))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  document.getElementById('acMarcas').innerHTML = ['', ...marcas].map(m => `<button type="button" class="filterPill${acEstado.marca === m ? ' active' : ''}" data-ac-marca="${escapeHtml(m)}">${m ? escapeHtml(m) : 'Todas'}</button>`).join('');
+  const q = apNorm(acEstado.busca);
+  const grupos = acAgrupar(L.filter(l => (!acEstado.marca || l.marca === acEstado.marca)
+    && (!q || apNorm([l.marca, l.modelo, l.memoria, l.cor, acCorNome(l.cor), l.codigo].join(' ')).indexOf(q) >= 0)));
+  box.innerHTML = !grupos.length ? '<p class="desc">Nenhum aparelho encontrado com esses filtros.</p>'
+    : '<table class="tbl"><thead><tr><th>Modelo</th><th>Memória</th><th>Cores · código</th></tr></thead><tbody>'
+      + grupos.map(g => `<tr><td>${escapeHtml(g.modelo)}<small>${escapeHtml(g.marca)}</small></td><td>${escapeHtml(g.memoria || '—')}</td><td>`
+        + g.cores.map(l => `<span class="acCor" title="${escapeHtml(l.descricao || '')}">${escapeHtml(acCorNome(l.cor))} <b>${escapeHtml(l.codigo)}</b></span>`).join('') + '</td></tr>').join('')
+      + '</tbody></table>';
+}
+function apSubAtivar(nome){
+  document.getElementById('apSubPrecos').style.display = nome === 'precos' ? '' : 'none';
+  document.getElementById('apSubCores').style.display = nome === 'cores' ? '' : 'none';
+  document.querySelectorAll('#apSubTabs [data-ap-sub]').forEach(b => b.classList.toggle('active', b.dataset.apSub === nome));
+  if(nome === 'cores'){ if(acEstado.carregado) acRender(); else acCarregar(); }
+}
+document.getElementById('apSubTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-ap-sub]'); if(b) apSubAtivar(b.dataset.apSub); });
+document.getElementById('apSubCores').addEventListener('click', (e) => {
+  const mb = e.target.closest('[data-ac-marca]');
+  if(mb){ acEstado.marca = mb.dataset.acMarca; acRender(); return; }
+  if(e.target.id === 'acImportar') acImportar();
+});
+document.getElementById('acBusca').addEventListener('input', (e) => { acEstado.busca = e.target.value; acRender(); });
+document.getElementById('acArquivo').addEventListener('change', async (e) => {
+  const f = e.target.files && e.target.files[0], pv = document.getElementById('acPrevia');
+  acEstado.pendente = null; pv.innerHTML = '';
+  if(!f) return;
+  try{
+    const linhas = acParsearPlanilha(XLSX.read(await f.arrayBuffer(), { type: 'array' }));
+    acEstado.pendente = linhas;
+    const marcas = [...new Set(linhas.map(l => l.marca))];
+    pv.innerHTML = `<p class="desc">Lido: <b>${linhas.length}</b> códigos de <b>${acAgrupar(linhas).length}</b> modelos (${escapeHtml(marcas.join(', '))}). Ao importar, substitui a lista atual.</p>`
+      + `<button type="button" class="btn" id="acImportar" style="width:auto">Importar lista</button>`;
+  }catch(err){ pv.innerHTML = `<p class="desc" style="color:var(--c-sinal)">${escapeHtml(err.message || String(err))}</p>`; }
+});
+async function acImportar(){
+  const linhas = acEstado.pendente; if(!linhas) return;
+  const btn = document.getElementById('acImportar'); btn.disabled = true;
+  const res = await ppSeguro(() => sb.rpc('aparelhos_cores_importar', { p_linhas: linhas }));
+  btn.disabled = false;
+  if(!res || res.error){ mostrarAviso('Não foi possível importar a lista: ' + ((res && res.error && res.error.message) || 'erro'), 'erro'); return; }
+  mostrarAviso('Lista importada: ' + linhas.length + ' códigos.', 'ok');
+  acEstado.pendente = null; document.getElementById('acPrevia').innerHTML = ''; document.getElementById('acArquivo').value = '';
+  acCarregar();
+}
+
 /* ---- Editores do admin: vínculo com o NeoCRM e metas (30/09/2026) ---- */
 const ppAdminCache = { perfis: [], neos: [], vinculos: [] };
 function ppAdminMostrar(){
@@ -20899,6 +21167,7 @@ document.getElementById('ppMetasMes').addEventListener('change', ppAdminCarregar
    Admin/supervisor: pendências da equipe numa tela só (leads esperando, retornos, propostas, pedidos,
    ligações e vendas) e cobrança em 1 clique. Regras de tempo: funções vl* (minutos úteis). */
 function canSeeMesa(){ return !!currentUser && (currentUser.role === 'admin' || currentUser.role === 'supervisor') && veAbasDaApex(); } // seção 78
+function mesaVisivel(){ return document.getElementById('panel-meusleads').classList.contains('active') && kbEstado.aba === 'mesa'; }   // §185: a Mesa mora em Meus leads
 function mesaDiaSP(v){ const ms = vlMs(v); return ms === null ? null : vlPartesSP(ms).dia; }
 function mesaMediana(nums){
   if(!nums || !nums.length) return null;
@@ -21017,7 +21286,6 @@ function mesaResetar(){
 }
 function mesaAplicarPermissao(){
   const vis = canSeeMesa();
-  document.getElementById('tabBtnMesa').style.display = vis ? 'inline-block' : 'none';
   if(!vis) mesaResetar();
 }
 async function loadMesa(forcar){
@@ -21058,8 +21326,7 @@ async function loadMesa(forcar){
     kbMesaCard().then(h => { const el = document.getElementById('mesaKb'); if(el && canSeeMesa()) el.innerHTML = h; }).catch(err => console.error(err)); // §112 — não bloqueia o resto
   clearInterval(mesaEstado.timer);
   mesaEstado.timer = setInterval(() => {
-    const ativo = document.getElementById('panel-mesa').classList.contains('active');
-    if(ativo && document.visibilityState === 'visible') loadMesa(false).catch(err => console.error(err));
+    if(mesaVisivel() && document.visibilityState === 'visible') loadMesa(false).catch(err => console.error(err));
   }, 120000);
 }
 function mesaFmtPct(v){ return v === null || v === undefined ? '—' : fmtPctConversao(v); }
@@ -24178,9 +24445,9 @@ function alNotificar(r){
   alBip();
 }
 function alAtualizarTitulo(agora){
-  if(!alEstado.tituloBase) alEstado.tituloBase = document.title.replace(/^(\[\d+ novos?\]\s*)?(\(\d+\)\s*)?/, '');
+  if(!alEstado.tituloBase) alEstado.tituloBase = document.title.replace(/^(\(\d+\) BIOMETRIA · )?(\[\d+ novos?\]\s*)?(\(\d+\)\s*)?/, '');
   const n = (alEstado.proximos || []).filter(r => r.status === 'pendente' && new Date(r.quando).getTime() - AL_ANTES_MS <= agora).length;
-  document.title = (typeof kbPrefixoTitulo === 'function' ? kbPrefixoTitulo() : '') + (n ? '(' + n + ') ' : '') + alEstado.tituloBase;
+  document.title = (typeof baPrefixoTitulo === 'function' ? baPrefixoTitulo() : '') + (typeof kbPrefixoTitulo === 'function' ? kbPrefixoTitulo() : '') + (n ? '(' + n + ') ' : '') + alEstado.tituloBase;
 }
 function alVerificar(){
   if(!currentUser) return;

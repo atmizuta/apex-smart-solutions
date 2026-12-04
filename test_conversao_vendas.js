@@ -64,10 +64,9 @@ try{
   currentUser = { id: 'u3', nome: 'Admin Teste', username: 'admin', role: 'admin' };
   assert(canSeeConversao() === true, 'admin vê a aba Digital');
   enterApp();
-  assert(document.getElementById('tabBtnConversao').style.display === 'inline-block', 'botão da aba fica visível pro admin depois do login');
+  assert(!document.getElementById('tabBtnConversao'), '§185: a aba Digital saiu do menu (tudo está em Meus leads)');
   currentUser = { id: 'u1', nome: 'Consultor Teste', username: 'consultor', role: 'consultor' };
   enterApp();
-  assert(document.getElementById('tabBtnConversao').style.display === 'inline-block', 'botão da aba Digital também fica visível pro consultor depois do login');
   assert(document.getElementById('tabBtnConsultores').style.display === 'none', 'botão da aba Usuários continua escondido pro consultor');
   assert(document.getElementById('tabBtnBaseDados').style.display === 'none', 'botão da aba Upload Base continua escondido pro consultor');
   assert(document.getElementById('tabBtnMovimentacao').style.display === 'none', 'botão da aba Upload Dash continua escondido pro consultor');

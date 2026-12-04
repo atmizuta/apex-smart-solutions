@@ -3612,6 +3612,8 @@ Pedido do Rafael: "a aba FECHAMENTO tem que contar apenas os pedidos que estão 
 
 ## 106. Botão "Atualizar dashboard agora" e Danilo/Gabriel Macedo de volta no Fechamento (22/10/2026)
 
+> **03/12/2026 (§184): o botão "Atualizar dashboard agora" foi REMOVIDO** a pedido do Rafael. Com a sincronização de 5 em 5 min de dia não sobra vaga no limite da API (3 execuções a cada 10 min) e a espera máxima já é de 5 min. A RPC `producao_sync_agora` e a chave `config.producao_sync_agora_em` saem do banco (migration `20261203170000_sync_producao_5min.sql`). Continuam valendo a checagem de 2 min das telas abertas e o Danilo/Gabriel no Fechamento.
+
 Pedido do Rafael: um botão para a Mesa do Supervisor que atualize o dashboard na hora, sem esperar o minuto 59. E "que apareça novamente o Danilo e o Gabriel Macedo [...] porque os pedidos deles precisam aparecer no fechamento de setembro. Pode deixar eles até quando eu falar para tirar de novo."
 
 **Botão (admin/supervisor), no topo do Dashboard de Produção e no cabeçalho da Mesa do Supervisor:**
@@ -3628,6 +3630,8 @@ Testes: `test_sync_agora.js` (32 asserções); `test_operacao_campinas.js` e `te
 - **Publicação:** 22/10/2026 ~19:40 (SP), com ok do Rafael. RPC `producao_sync_agora` criada no banco (anon sem acesso; sem perfil admin/supervisor recusa). MD5 do painel: `6f7ab3e143e057811ab8b9f1d33d1f54`. Backup: `~/deploy_backups/painel_clientes_apex_20261022_223956_antes_sync_agora.html`. O painel no ar era idêntico à oficial/main (MD5 `4b59c956…`).
 
 ## 107. Produção sincronizada a cada 10 minutos durante o dia (22/10/2026)
+
+> **03/12/2026 (§184): passou para a cada 5 minutos** das 07:00 às 19:55 (job 1 `0-35/5,45-55/5 10-22 * * *` UTC, pula o :40 por causa da exportação do :41). O relatório das 17h usa a rodada das 17:00. A noite não mudou.
 
 Pedido do Rafael: "por que o dash atualiza de hora em hora sendo que a gente tem uma api do sistema deles?" → "pode fazer sim! a cada 10 minutos".
 
@@ -5689,3 +5693,60 @@ Pedido do Rafael: ao classificar um lead como venda, o seletor de plano só tinh
 - Conferido na planilha de novembro/2026: 134 modelos (Apple, Jovi, Motorola, Samsung). A linha **MOTO EDGE 70 5G 512GB CRYSTALS BY SWAROVSKI** parece ter erro na planilha (preço base R$ 1.199, mas R$ 3.699 no plano de 200GB 5G e R$ 1.249 no de 6GB): o painel mostra o que está na planilha.
 
 - **04/12/2026 — Mesa do Supervisor > Biometria: filtro por cadastro ou atualização**: ao lado das datas "de/até" há o seletor **Filtrar por**: *Entrada na etapa* (padrão, como antes), *Cadastro do pedido* ou *Atualização do pedido*. O campo escolhido vale para o filtro de datas e para a ordem ("mais antigas/mais novas primeiro"). A tabela mostra "cadastro dd/mm · atualiz. dd/mm" sob "Na etapa há" e o Excel ganhou as colunas Cadastro e Atualização. As datas vêm da função `mesa_biometria_datas()` (só admin/supervisor; cadastro = o mais antigo das linhas do pedido, atualização = o mais recente), sem alterar `mesa_biometria`. Migration `20261204100000_mesa_biometria_datas.sql`.
+
+## §183 Ferramentas > Aparelhos > Cores e códigos (03/12/2026, pedido do Rafael)
+
+- A aba **Aparelhos** (§182) ganha duas sub-abas: **Preços** (a tabela da §182, sem mudança) e **Cores e códigos**. A nova lista, por marca, cada **modelo + memória** com todas as **cores** e o **código do aparelho** de cada cor (o "Cod Aparelho" usado nas reservas). Filtro por marca e busca por modelo, cor ou código.
+- **Só catálogo**: não mostra quantidade em estoque. As abas por marca e a aba "Din" da planilha trazem números diferentes para o mesmo código.
+- **Subir estoque do dia**: admin e supervisor sobem o "Estoque de aparelhos diário" (.xlsx) na própria sub-aba. O painel lê toda aba que tenha as colunas "Cod Aparelho" e "Aparelho" (marcas e Din), junta sem repetir código e pega só celular (descrição começando com "AP"; roteador fica de fora). A aba de reservas (com CNPJ) **não é lida**. A lista nova substitui a anterior.
+- Separação do nome: "AP 5G MARCA MODELO 256GB COR" → marca, modelo, memória (GB/TB, também "512PRETO") e cor. "DS" (dual chip) não é cor; "IPHONE17 PROMAX" vira "IPHONE 17 PRO MAX". As siglas conhecidas viram nome (PTO = Preto, AZL = Azul, GFTE = Grafite, TIT = Titânio, IMP = importado...). Sigla ambígua ou desconhecida (PT, NT, MD, JB, VLT...) aparece como veio, e passar o mouse mostra a descrição completa da planilha.
+- Banco: `aparelhos_cores` (leitura só para usuário logado) e `aparelhos_cores_importar` (SECURITY DEFINER, admin/supervisor). Migration `20261203180000_aparelhos_cores.sql`. Teste: `test_aparelhos_cores.js`.
+
+## §184 Alerta de Biometria em tela cheia para o consultor + sync de 5 em 5 min (03/12/2026, pedido do Rafael)
+
+Pedido do Rafael: "a partir do momento em que o pedido é movido para a etapa BIOMETRIA, o consultor deverá receber um
+alerta MUITO visível para que ele LIGUE para esse cliente / mande mensagem do link da biometria [...] que pegue a tela
+inteira e que ele tenha que minimizar o aviso ou fechar para voltar ao painel."
+
+- **Status:** código pronto na branch `feat/alerta-biometria-184`; sync de 5 min **NO AR** desde 03/12 17:22 (SP).
+  Banco e painel do alerta: falta aplicar/publicar (com ok do Rafael).
+- **Sync de produção a cada 5 min (parte A):** job 1 `0-35/5,45-55/5 10-22 * * *` (UTC). Teste de 03/12: de 3 em 3 min a
+  API de carga devolveu **429 "Limite de três execuções em dez minutos por estrutura"** (a 4ª em 10 min); de 5 em 5 min,
+  tudo ok, inclusive com a exportação do :41 no meio. Cada rodada pede os últimos 25 min, então uma falha não perde dado.
+  Antes a biometria chegava ao banco 5,3 min (mediana) / 11 min (p90) depois do NEO; agora ~2,5 / ~4,5 min.
+- **Botão "Atualizar dashboard agora" (seção 106) removido**: não sobra vaga no limite da API.
+- **Quem recebe:** só **consultor** com vínculo NEO (`consultor_neo`), em qualquer aba do painel. Admin/supervisor não.
+- **Pendente** (RPC `minhas_biometrias_pendentes()`, security definer): o pedido está **agora** em `BIOMETRIA (NEOCRM)`, a
+  última entrada em biometria no `producao_etapa_historico` é ≥ `config.biometria_alerta.ligado_desde` e não existe ação
+  em `biometria_contatos` depois dessa entrada. Saiu da biometria → some sozinho; voltou → alerta de novo. Sem a linha
+  `biometria_alerta` no `config` = desligado.
+- **Telefone** (o pedido não traz): 1º o do formulário do **lead** (mesmo CNPJ), 2º o número em que o consultor ligou no
+  **discador** (prefere ligação com conversa), 3º o cadastro de **clientes**. Em 03/12 isso cobria 560 de 595 pedidos
+  (94%); `clientes` sozinho cobria 3%. Sem telefone: o cartão avisa para pegar o número no NEO.
+- **Tela cheia** (`#baTela`, módulo `ba*` no `_template.html`): "BIOMETRIA — LIGUE AGORA", um cartão por pedido (cliente,
+  CNPJ, pedido, valor, há quanto tempo entrou) com **Ligar** (`tel:`), **WhatsApp** (mensagem de biometria do Pedidos
+  Parados) e **Já falei com o cliente**; botão **Abrir aba Biometria** (imagem e link). Cada ação grava em
+  `biometria_contatos` (RPC `registrar_biometria_contato`) e tira o cartão; erro ao gravar devolve o cartão com o aviso
+  dentro da tela (os avisos de canto ficam por baixo dela).
+- **Minimizar** (botão ou Esc): vira um selo vermelho no topo ("N biometrias esperando — abrir"); a tela volta sozinha a
+  cada **10 min** enquanto houver pendente. Pedido novo abre na hora.
+- **Som:** 3 bips (880/660/880 Hz) a cada **20 s** com a tela aberta; com várias abas, só uma toca (trava de 15 s no
+  navegador). **Notificação do Windows** para cada pedido novo (se o consultor deu permissão) e título da aba com
+  `(N) BIOMETRIA ·`. Ações e "minimizar" passam entre abas por `BroadcastChannel('apex-biometria')`.
+- **Consulta** a cada **30 s**, mesmo com a aba escondida. A RPC leva ~16 ms (o telefone só é procurado para os pendentes;
+  procurando para todos os pedidos em biometria levava 890 ms).
+- **Arquivos:** `supabase/migrations/20261203170000_sync_producao_5min.sql` (cron + remove o botão — aplicar o drop só
+  depois do painel novo no ar) e `20261203180000_alerta_biometria.sql`; check `supabase/tests/alerta_biometria_check.sql`
+  (termina em "RESULTADO: ok (§184)"); testes `test_alerta_biometria.js` e `test_sync_agora.js` (sem a parte do botão).
+- **Ligar:** `insert into config (chave, valor, atualizado_em) values ('biometria_alerta', json_build_object('ligado_desde', now())::text, now());`
+  **Desligar:** `delete from config where chave = 'biometria_alerta';`
+- **Fora do escopo:** alerta para supervisor/admin, alerta fora do painel (celular), relatório de tempo de reação (os dados
+  ficam em `biometria_contatos`), sync rápida depois das 20h.
+- **Spec e plano:** `docs/superpowers/{specs,plans}/2026-12-03-alerta-biometria*`.
+
+## §185 Menu mais enxuto: saem Gerar Proposta, Funil e Digital; Mesa do Supervisor vai para Meus leads (04/12/2026, pedido do Rafael)
+
+- **Gerar Proposta e Funil** saem do menu de **quem vê a Renovação** (admin, supervisor e o time de renovação), porque os dois já estão dentro dela (subaba Proposta da §143.2 e Kanban). Quem não vê a Renovação (consultores de leads, Campinas) **continua** com as duas abas, para não perder a proposta avulsa e a análise de fatura. O painel da Gerar Proposta continua existindo por baixo, porque a Renovação move o formulário dele para a subaba (`rnMoverProposta`). O "Ver funil completo" do Dashboard leva quem vê a Renovação ao Kanban dela.
+- **Digital** (`panel-conversao`, a tela antiga da planilha, §48/§61) sai do menu de todos: os leads vivem em Meus leads desde a virada de 27/10 (§112), e a Conversão já é sub-aba de Meus leads (§138.1). O código da tela antiga fica sem acesso pelo menu.
+- **Mesa do Supervisor** sai do menu e vira a sub-aba **Mesa do Supervisor**, a última de Meus leads, **só para admin e supervisor** (`canSeeMesa`, como antes). Ela não depende do modo do Kanban (`kbPodeVer`): o gestor vê a Mesa mesmo que o Kanban não carregue. Nela somem a busca de lead, o filtro de consultor e o resumo, porque a Mesa tem os filtros dela. A atualização automática de 2 em 2 minutos só recarrega a Mesa quando ela está aberta (`mesaVisivel`).
+- Só painel; banco sem mudança. Testes: `test_mesa_supervisor.js`, `test_renovacao_abas_time.js`, `test_conversao_vendas.js`, `test_conversao_leads.js`, `test_meus_leads_redesign.js`, `test_reorganizacao_abas.js`.

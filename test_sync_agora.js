@@ -1,5 +1,5 @@
-// Seção 106 (22/10/2026): botão "Atualizar dashboard agora" (Dashboard + Mesa), checagem de dado novo a cada 2 min
-// nas telas abertas, e Danilo/Gabriel Macedo de volta só no Fechamento.
+// Seção 106 (22/10/2026): checagem de dado novo a cada 2 min nas telas abertas, e Danilo/Gabriel Macedo de volta só
+// no Fechamento. O botão "Atualizar dashboard agora" saiu em 03/12/2026 (§184: a sync já roda a cada 5 min).
 const fs = require('fs');
 const { JSDOM } = require('jsdom');
 const { comRange } = require('./test_helper_mock.js');
@@ -13,16 +13,11 @@ const jsCode = scriptMatch[1];
 const dom = new JSDOM(htmlNoScript, { runScripts: 'outside-only', url: 'http://localhost/' });
 const { window } = dom;
 
-window.__rpc = null;          // resposta de producao_sync_agora
-window.__rpcChamadas = 0;
-window.__log = null;          // linha de producao_sync_log que o polling acha
-window.__logConsultas = 0;
 window.__cfg = { valor: '22/10/2026 15:00', atualizado_em: '2026-10-22T18:00:00Z' };
 window.__pedidosConsultas = 0;
 window.supabase = { createClient: comRange(() => ({
   auth: { getSession: async () => ({data:{session:null}}), onAuthStateChange: () => {}, signInWithPassword: async () => ({data:{},error:null}), signOut: async () => ({}) },
   rpc: async (nome) => {
-    if(nome === 'producao_sync_agora'){ window.__rpcChamadas++; return window.__rpc; }
     return { data: [], error: null };
   },
   from: (table) => ({
@@ -30,7 +25,6 @@ window.supabase = { createClient: comRange(() => ({
       const b = {
         eq: () => b, gte: () => b, not: () => b, order: () => b, limit: () => b, in: () => b,
         maybeSingle: async () => {
-          if(table === 'producao_sync_log'){ window.__logConsultas++; return { data: window.__log, error: null }; }
           if(table === 'config') return { data: window.__cfg, error: null };
           return { data: null, error: null };
         },
@@ -60,61 +54,11 @@ try{
   assert(dash.includes('FULANO'), 'consultor normal segue no Dashboard');
   assert(bmFora('DANILO MORAIS ARAUJO') && bmFora('GABRIEL MACEDO MARTINS'), 'Danilo e Gabriel continuam fora do Boletim');
 
-  // --- 2) botões existem no Dashboard e na Mesa ---
-  assert(document.querySelector('#panel-producao [data-sync-agora]'), 'botão no Dashboard de Produção');
-  assert(document.querySelector('#panel-mesa [data-sync-agora]'), 'botão na Mesa do Supervisor');
-  assert(document.querySelectorAll('[data-sync-agora-status]').length === 2, 'uma linha de status em cada tela');
+  // --- 2) o botão "Atualizar dashboard agora" saiu (§184) ---
+  assert(!document.querySelector('[data-sync-agora]') && typeof syncAgora === 'undefined', 'botão e syncAgora não existem mais');
 
-  // --- 3) consultor não vê a barra nem dispara ---
-  currentUser = { id: 'c1', role: 'consultor' };
-  syncAgoraMostrar();
-  assert(document.querySelector('[data-sync-agora-barra]').style.display === 'none', 'consultor não vê a barra do botão');
-  await syncAgora();
-  assert(window.__rpcChamadas === 0, 'consultor não chama a RPC');
+  // --- 3) checagem das telas abertas: só busca os pedidos quando o carimbo muda (ou passou 1h) ---
   currentUser = { id: 's1', role: 'supervisor' };
-  syncAgoraMostrar();
-  assert(document.querySelector('[data-sync-agora-barra]').style.display === 'flex', 'supervisor vê a barra do botão');
-
-  syncAgoraDormir = async () => {};
-  const status = () => document.querySelector('#panel-mesa [data-sync-agora-status]').textContent;
-
-  // --- 4) recusas do banco viram mensagem e não fazem polling ---
-  window.__rpc = { data: { ok: false, motivo: 'recente', espera_seg: 100 }, error: null };
-  await syncAgora();
-  assert(status().includes('2 min') || status().includes('tente de novo em 2'), 'recusa "recente" diz quanto esperar (' + status() + ')');
-  assert(window.__logConsultas === 0, 'recusa não consulta o log');
-  window.__rpc = { data: { ok: false, motivo: 'automatica' }, error: null };
-  await syncAgora();
-  assert(status().includes('automática'), 'recusa perto da rodada automática explica (' + status() + ')');
-  window.__rpc = { data: { ok: false, motivo: 'noite' }, error: null };
-  await syncAgora();
-  assert(status().includes('10 minutos'), 'recusa da noite explica (' + status() + ')');
-  window.__rpc = { data: null, error: { message: 'sem permissão' } };
-  await syncAgora();
-  assert(status().includes('Não foi possível'), 'erro da RPC vira mensagem genérica (' + status() + ')');
-
-  // --- 5) caminho feliz: espera o log, empurra os pedidos para o dashboard e mostra o resultado ---
-  let empurrou = 0, forcado = null;
-  producaoChecarNovidade = async (f) => { forcado = f; empurrou++; return true; };
-  window.__rpc = { data: { ok: true, pedido_em: '2026-10-22T18:10:00Z' }, error: null };
-  window.__log = { ok: true, gravadas: 7, erro: null, terminou_em: '2026-10-22T18:10:03Z' };
-  const p = syncAgora();
-  assert(document.querySelector('[data-sync-agora]').disabled, 'botão fica desabilitado enquanto atualiza');
-  await p;
-  assert(empurrou === 1 && forcado === true, 'empurra os pedidos para o dashboard com forcar=true');
-  assert(status().includes('15:10') && status().includes('7 pedidos'), 'mostra hora e quantidade (' + status() + ')');
-  assert(document.querySelector('#panel-producao [data-sync-agora-status]').textContent === status(), 'as duas telas mostram o mesmo status');
-  assert(!document.querySelector('[data-sync-agora]').disabled, 'botão volta a ficar habilitado');
-
-  // --- 6) execução que falhou no NeoCRM: mostra o erro como texto ---
-  window.__log = { ok: false, gravadas: 0, erro: '<b>intervalo mínimo</b>', terminou_em: '2026-10-22T18:10:03Z' };
-  empurrou = 0;
-  await syncAgora();
-  assert(empurrou === 0, 'falha não empurra dados');
-  assert(status().includes('<b>intervalo mínimo</b>'), 'erro aparece literal, sem virar HTML (' + status() + ')');
-
-  // --- 7) checagem das telas abertas: só busca os pedidos quando o carimbo muda (ou passou 1h) ---
-  // (producaoChecarNovidade foi trocada acima; a de verdade é producaoChecarNovidadeAgora)
   let recebidos = 0;
   const frame = document.getElementById('producaoFrame');
   frame.contentWindow.atualizarDadosDashboard = () => { recebidos++; };

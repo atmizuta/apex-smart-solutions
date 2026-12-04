@@ -132,7 +132,7 @@ try{
   kbEstado.naEquipe = true;
   eq(kbAbasVisiveis(), ['hoje', 'quadro', 'todos', 'conversao'], 'consultor da equipe: + Conversão');
   currentUser = { id: 'u-s', nome: 'Zz Sup', role: 'supervisor', operacao: 'apex' };
-  eq(kbAbasVisiveis(), ['hoje', 'quadro', 'todos', 'equipe', 'conversao'], 'supervisor: todas + Conversão');
+  eq(kbAbasVisiveis(), ['hoje', 'quadro', 'todos', 'equipe', 'conversao', 'mesa'], 'supervisor: todas + Conversão + Mesa (§185)');
   eq(kbAbasDoPerfil(false), ['hoje', 'quadro', 'todos'], 'kbAbasDoPerfil antigo intacto');
 
   // carga e troca de mês
