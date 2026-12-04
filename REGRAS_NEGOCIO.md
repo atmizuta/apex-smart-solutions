@@ -5708,8 +5708,11 @@ Pedido do Rafael: "a partir do momento em que o pedido é movido para a etapa BI
 alerta MUITO visível para que ele LIGUE para esse cliente / mande mensagem do link da biometria [...] que pegue a tela
 inteira e que ele tenha que minimizar o aviso ou fechar para voltar ao painel."
 
-- **Status:** código pronto na branch `feat/alerta-biometria-184`; sync de 5 min **NO AR** desde 03/12 17:22 (SP).
-  Banco e painel do alerta: falta aplicar/publicar (com ok do Rafael).
+- **Status:** **NO AR.** Sync de 5 min desde 03/12 17:22 (SP). Banco aplicado em 04/12 ~15:45 (check SQL "RESULTADO: ok
+  (§184)"); painel publicado em 04/12 16:08 (SP), com ok do Rafael — MD5 `44cfe77fc73fc5c8bc5f8e821f37f4f6`, backup
+  `~/deploy_backups/painel_clientes_apex_20261204_190819_antes_alerta_biometria.html` (o ar era idêntico à oficial/main,
+  `3416f23d…`). Alerta ligado em 04/12 16:08:58 (`ligado_desde`). RPC `producao_sync_agora` e
+  `config.producao_sync_agora_em` removidas logo depois.
 - **Sync de produção a cada 5 min (parte A):** job 1 `0-35/5,45-55/5 10-22 * * *` (UTC). Teste de 03/12: de 3 em 3 min a
   API de carga devolveu **429 "Limite de três execuções em dez minutos por estrutura"** (a 4ª em 10 min); de 5 em 5 min,
   tudo ok, inclusive com a exportação do :41 no meio. Cada rodada pede os últimos 25 min, então uma falha não perde dado.
