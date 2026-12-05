@@ -5763,3 +5763,8 @@ inteira e que ele tenha que minimizar o aviso ou fechar para voltar ao painel."
 - Nova sub-aba **Viabilidade** na Mesa do Supervisor (admin e supervisor). RPC `mesa_viabilidade_enderecos(p_de, p_ate)` lê o endereço de instalação (`cepInstalacao`, `numeroInstalacao`, `logradouroInstalacao`, cidade/UF) de `producao_neo_raw` e devolve um registro por pedido, filtrado pela data de cadastro.
 - No navegador, cada pedido é geocodificado (CEP + número, chave Google já cadastrada) e comparado com o KMZ da cidade (raio de 150 m, mesma regra da ferramenta de cobertura). Cidade sem KMZ não é geocodificada e aparece como "Sem KMZ da cidade".
 - Resultado é estimativa por proximidade; não substitui a confirmação oficial da Claro. Exporta Excel por consultor. Teste: `test_viabilidade.js`.
+
+## 187. Mesa > CNPJs reativados (05/12/2026)
+
+- Nova sub-aba na Mesa do Supervisor (admin e supervisor). RPC `mesa_cnpj_inaptos()` lista os leads com status "CNPJ INAPTO" (não apagados, CNPJ de 14 dígitos). O navegador reconsulta cada um na Edge Function `verificar-cnpj` já existente (BrasilAPI, CNPJ.ws de reserva; cache de 10 min) e mostra só os que voltaram a ficar ATIVA, com consultor, celular e link para o comprovante da Receita.
+- As fontes grátis atualizam 1 vez por mês (§136): confira no comprovante oficial antes de ligar. Exporta Excel. Teste: `test_cnpj_reativados.js`.

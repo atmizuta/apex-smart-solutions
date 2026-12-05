@@ -2575,6 +2575,7 @@
             <button type="button" class="filterPill active" data-mesa-sub="equipe">Equipe</button>
             <button type="button" class="filterPill" data-mesa-sub="bio">Biometria</button>
             <button type="button" class="filterPill" data-mesa-sub="viab">Viabilidade</button>
+            <button type="button" class="filterPill" data-mesa-sub="cnpj">CNPJs reativados</button>
           </div>
         </div>
         <div id="mesaSubEquipe">
@@ -2631,6 +2632,25 @@
             <div class="mlTabelaWrap"><table class="tbl">
               <thead><tr><th>Consultor</th><th>Cliente</th><th>Pedido</th><th>Endereço de instalação</th><th>Viabilidade</th></tr></thead>
               <tbody id="viabTbody"><tr><td colspan="5" class="desc">Escolha o período de cadastro e clique em "Verificar viabilidade".</td></tr></tbody>
+            </table></div>
+          </div>
+        </div>
+        <!-- §187: leads marcados "CNPJ INAPTO" que voltaram a ficar ativos na Receita -->
+        <div id="mesaSubCnpj" style="display:none">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+              <h3 style="margin:0">CNPJs reativados</h3>
+              <button type="button" class="btn btn-sm btn-outline" id="btnCnpjExportar" style="width:auto">Exportar Excel</button>
+            </div>
+            <p class="desc">Reconsulta na Receita (BrasilAPI, com a CNPJ.ws de reserva) os leads marcados como "CNPJ INAPTO" e lista os que voltaram a ficar ativos, com o consultor responsável, para um novo contato. As fontes grátis atualizam 1 vez por mês: antes de ligar, confira no comprovante oficial da Receita (link na linha).</p>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px">
+              <button type="button" class="btn btn-sm" id="btnCnpjVerificar" style="width:auto">Reconsultar CNPJs inaptos</button>
+              <span id="cnpjStatus" style="font-size:12px;color:var(--muted)"></span>
+            </div>
+            <p class="desc" id="cnpjResumo" style="margin-top:10px"></p>
+            <div class="mlTabelaWrap"><table class="tbl">
+              <thead><tr><th>Consultor</th><th>Cliente</th><th>Celular</th><th>CNPJ</th><th>Marcado inapto em</th><th>Situação agora</th></tr></thead>
+              <tbody id="cnpjTbody"><tr><td colspan="6" class="desc">Clique em "Reconsultar CNPJs inaptos" para começar.</td></tr></tbody>
             </table></div>
           </div>
         </div>
@@ -21675,8 +21695,62 @@ document.getElementById('btnViabExportar').addEventListener('click', function(){
   if(!linhas.length){ mostrarAviso('Verifique a viabilidade antes de exportar.', 'info'); return; }
   mlBaixarXlsx('MesaViabilidade_' + (mesaEstado.hoje || '') + '.xlsx', [{ nome: 'Viabilidade', linhas }]);
 });
+/* §187: Mesa > CNPJs reativados */
+const cnpjEstado = { linhas: [], res: {}, rodando: false };
+function cnpjCelular(t){ return String(t || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, ''); }
+function cnpjRender(){
+  const ls = cnpjEstado.linhas, cont = { ATIVA: 0, outra: 0, erro: 0, falta: 0 };
+  ls.forEach(l => { const r = cnpjEstado.res[l.lead_id]; if(!r) cont.falta++; else if(r.erro) cont.erro++; else if(r.situacao === 'ATIVA') cont.ATIVA++; else cont.outra++; });
+  document.getElementById('cnpjResumo').textContent = ls.length
+    ? `${ls.length} lead(s) marcados "CNPJ INAPTO": ${cont.ATIVA} ativo(s) de novo, ${cont.outra} ainda irregular(es), ${cont.erro} sem resposta da Receita${cont.falta ? ', ' + cont.falta + ' aguardando' : ''}.` : '';
+  const ativos = ls.filter(l => (cnpjEstado.res[l.lead_id] || {}).situacao === 'ATIVA');
+  const sub = t => `<div style="font-size:var(--fs-xs);color:var(--muted)">${t}</div>`;
+  document.getElementById('cnpjTbody').innerHTML = ativos.length ? ativos.map(l => {
+    const r = cnpjEstado.res[l.lead_id], dig = kbCnpjDigitos(l.cnpj);
+    const cel = cnpjCelular(l.telefone);
+    return `<tr><td>${escapeHtml(l.consultor || '—')}</td><td>${escapeHtml(l.cliente || '—')}${r.razao_social ? sub(escapeHtml(r.razao_social)) : ''}</td>
+      <td>${cel ? escapeHtml(cel) : '<span class="desc">sem celular</span>'}</td><td>${escapeHtml(kbCnpjMascara(dig))}</td>
+      <td>${escapeHtml(mesaDiaSP(l.marcado_em) ? ppFmtDia(mesaDiaSP(l.marcado_em)) : '—')}</td>
+      <td><span class="badge apto">Ativa na Receita</span>${r.situacao_desde ? sub('desde ' + escapeHtml(r.situacao_desde.split('-').reverse().join('/'))) : ''}${sub(`<a href="${KB_CNPJ_RECEITA_URL}${dig}" target="_blank" rel="noopener">Conferir na Receita</a>`)}</td></tr>`;
+  }).join('') : `<tr><td colspan="6" class="desc">${ls.length && !cont.falta ? 'Nenhum CNPJ voltou a ficar ativo.' : (ls.length ? 'Verificando...' : 'Nenhum lead marcado como CNPJ INAPTO.')}</td></tr>`;
+}
+async function cnpjVerificar(){
+  if(cnpjEstado.rodando) return;
+  const st = document.getElementById('cnpjStatus'), btn = document.getElementById('btnCnpjVerificar');
+  cnpjEstado.rodando = true; cnpjEstado.res = {}; btn.disabled = true;
+  try{
+    st.textContent = 'Buscando leads...';
+    const { data, error } = await sb.rpc('mesa_cnpj_inaptos');
+    if(error) throw error;
+    cnpjEstado.linhas = data || [];
+    cnpjRender();
+    let i = 0;
+    for(const l of cnpjEstado.linhas){
+      i++; st.textContent = `Consultando a Receita: ${i} de ${cnpjEstado.linhas.length}...`;
+      const r = await ppSeguro(() => sb.functions.invoke('verificar-cnpj', { body: { aba: l.aba, lead_id: l.lead_id } }));
+      const c = r && !r.error && r.data && r.data.ok ? r.data.consulta : null;
+      cnpjEstado.res[l.lead_id] = c ? { situacao: c.situacao, situacao_desde: c.situacao_desde, razao_social: c.razao_social } : { erro: true };
+      if(i % 5 === 0 || i === cnpjEstado.linhas.length) cnpjRender();
+      await new Promise(ok => setTimeout(ok, 300));
+    }
+    st.textContent = 'Consulta concluída.';
+    cnpjRender();
+  }catch(e){
+    console.error(e); mostrarAviso('Não foi possível reconsultar os CNPJs agora.', 'erro'); st.textContent = '';
+  }finally{ cnpjEstado.rodando = false; btn.disabled = false; }
+}
+document.getElementById('btnCnpjVerificar').addEventListener('click', cnpjVerificar);
+document.getElementById('btnCnpjExportar').addEventListener('click', function(){
+  const linhas = cnpjEstado.linhas.filter(l => (cnpjEstado.res[l.lead_id] || {}).situacao === 'ATIVA').map(l => ({
+    Consultor: l.consultor || '', Cliente: l.cliente || '', Celular: cnpjCelular(l.telefone), CNPJ: kbCnpjMascara(l.cnpj),
+    'Razão social': cnpjEstado.res[l.lead_id].razao_social || '', 'Ativa desde': cnpjEstado.res[l.lead_id].situacao_desde || '',
+    'Marcado inapto em': mesaDiaSP(l.marcado_em) || '' }));
+  if(!linhas.length){ mostrarAviso('Nenhum CNPJ reativado para exportar.', 'info'); return; }
+  mlBaixarXlsx('CNPJsReativados_' + (mesaEstado.hoje || '') + '.xlsx', [{ nome: 'Reativados', linhas }]);
+});
 function mesaSubAtivar(sub){
-  mesaEstado.sub = sub === 'bio' ? 'bio' : (sub === 'viab' ? 'viab' : 'equipe');
+  mesaEstado.sub = sub === 'bio' ? 'bio' : (sub === 'viab' ? 'viab' : (sub === 'cnpj' ? 'cnpj' : 'equipe'));
+  document.getElementById('mesaSubCnpj').style.display = mesaEstado.sub === 'cnpj' ? '' : 'none';
   document.getElementById('mesaSubViab').style.display = mesaEstado.sub === 'viab' ? '' : 'none';
   document.querySelectorAll('#mesaSubPills [data-mesa-sub]').forEach(b => b.classList.toggle('active', b.dataset.mesaSub === mesaEstado.sub));
   document.getElementById('mesaSubEquipe').style.display = mesaEstado.sub === 'equipe' ? '' : 'none';
