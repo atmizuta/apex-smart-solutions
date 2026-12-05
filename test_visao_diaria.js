@@ -15,6 +15,11 @@ let ok0 = 0, fail0 = 0;
 function assert0(cond, msg){ if(cond){ ok0++; } else { fail0++; console.log('FALHOU (estrutura):', msg); } }
 
 // --- 0) checagens estruturais direto na string do template decodificado ---
+// §187: toda busca paginada de producao_pedidos tem ordem fixa — sem .order() as páginas do Postgres mudam a cada
+// upsert da sincronização e a Visão Diária pulava/duplicava pedidos (21 → 18 → 32 linhas no mesmo dia).
+outerHtml.split("fetchAllRows(() => sb.from('producao_pedidos')").slice(1).forEach(q =>
+  assert0(q.slice(0, 250).includes(".order('id')"), "§187: busca paginada de producao_pedidos sem .order('id'): " + q.slice(0, 120)));
+assert0((outerHtml.match(/fetchAllRows\(\(\) => sb\.from\('producao_pedidos'\)/g) || []).length === 6, '§187: as 6 buscas paginadas de producao_pedidos foram conferidas');
 assert0(tplRaw.includes('data-tab="diaria"') && tplRaw.includes(">Visão Diária<"), 'botao da aba "Visao Diaria" existe no template embutido');
 assert0(tplRaw.includes('id="tabDiaria"'), 'painel #tabDiaria existe');
 assert0(tplRaw.includes('let DATA = __DATA__;'), 'DATA virou "let" (precisa ser mutável pra aceitar atualização horária)');
@@ -382,19 +387,19 @@ try{
   document.getElementById('diariaDate').value = '2026-09-21';
   renderVisaoDiaria();
   const kpiHtmlConv = document.getElementById('diariaKpis').innerHTML;
-  // contratos: 1 (AAA fundido) + 2 (BBB) + 2 (CCC) = 5 — não 6
-  assert(kpiHtmlConv.includes('>5<'), 'dia de convergência: KPI Contratos mostra 5 (AAA fundido + BBB + CCC), não 6 — ' + kpiHtmlConv);
+  // §187: cada pedido do NEO é 1 contrato — AAA não funde mais: 2 (AAA) + 2 (BBB) + 2 (CCC) = 6
+  assert(kpiHtmlConv.includes('>6<'), '§187: KPI Contratos mostra 6 (um por pedido do NEO, sem fundir convergência) — ' + kpiHtmlConv);
   // Linhas (28/09/2026: só VOZ - *): CONV-A2, CONV-B1, CONV-B2 = 3 (as 3 linhas de banda larga,
   // CONV-A1/C1/C2, não entram mais nessa soma)
   assert(kpiHtmlConv.includes('>3<'), 'dia de convergência: KPI Linhas mostra 3 (só as 3 linhas VOZ, sem contar banda larga)');
 
   const hourElsConv = Array.from(document.querySelectorAll('.diaria-hour-col'));
   const hora10Conv = hourElsConv.find(el => el.dataset.hora === '10');
-  assert(hora10Conv && hora10Conv.dataset.contratos === '5', 'coluna das 10h mostra 5 contratos (AAA fundido + BBB + CCC) — obtido ' + (hora10Conv && hora10Conv.dataset.contratos));
+  assert(hora10Conv && hora10Conv.dataset.contratos === '6', '§187: coluna das 10h mostra 6 contratos (um por pedido) — obtido ' + (hora10Conv && hora10Conv.dataset.contratos));
   assert(hora10Conv && hora10Conv.dataset.linhas === '6', 'coluna das 10h soma 6 linhas — obtido ' + (hora10Conv && hora10Conv.dataset.linhas));
 
   const consultorHtmlConv = document.getElementById('diariaConsultores').innerHTML;
-  assert(consultorHtmlConv.includes('5 contratos') && !consultorHtmlConv.includes('6 contratos'), 'ranking por consultor: Caio aparece com 5 contratos (não 6) — AAA fundido em 1 só — ' + consultorHtmlConv);
+  assert(consultorHtmlConv.includes('6 contratos'), '§187: ranking por consultor: Caio aparece com 6 contratos (um por pedido) — ' + consultorHtmlConv);
 
   // por produto (grupo): BANDA LARGA - Novo tem as linhas CONV-A1, CONV-C1, CONV-C2 — a chave
   // CONV_AAA111 (fusão por convergência, calculada sobre TODAS as linhas do dia) conta 1x dentro
@@ -403,7 +408,7 @@ try{
   // a fusão "vazou" indevidamente pro CCC333) nem 1 (o que seria fusão de menos).
   const lbRowsProduto = Array.from(document.getElementById('diariaProdutos').querySelectorAll('.lb-row'));
   const lbBanda = lbRowsProduto.find(el => el.querySelector('.lb-name').textContent === 'BANDA LARGA - Novo');
-  assert(lbBanda && lbBanda.querySelector('.lb-count').textContent === '3 contratos', 'ranking por produto: BANDA LARGA - Novo mostra 3 contratos (CONV_AAA111 fundido + CONV-C1 + CONV-C2 separados) — obtido ' + (lbBanda && lbBanda.querySelector('.lb-count').textContent));
+  assert(lbBanda && lbBanda.querySelector('.lb-count').textContent === '3 contratos', '§187: ranking por produto: BANDA LARGA - Novo mostra 3 contratos (CONV-A1, CONV-C1, CONV-C2) — obtido ' + (lbBanda && lbBanda.querySelector('.lb-count').textContent));
 
   console.log('--- (convergência) RESULTADO parcial:', ok, 'passaram,', fail, 'falharam ---');
 
@@ -417,15 +422,15 @@ try{
   const cardClaroMonitorDia = Array.from(document.getElementById('diariaTipoVenda').querySelectorAll('.card[data-grupo]')).find(c => c.dataset.grupo === 'SVA MÓVEL');
   assert(cardClaroMonitorDia && cardClaroMonitorDia.querySelector('.value').textContent === '1', 'card Claro Monitor mostra 1 (pedido MON-1) — obtido ' + (cardClaroMonitorDia && cardClaroMonitorDia.querySelector('.value').textContent));
 
-  // --- 7.6) 06/10/2026 (pedido do usuário): pedidos em "AGUARDANDO INTERACAO (NEOCRM)" ou
-  // "PROPOSTA (NEOCRM)" não contam na Visão Diária — só EXCL-3 (CONCLUIDO) deve aparecer ---
+  // --- 7.6) §187 (04/12/2026, pedido do Rafael): a Visão Diária conta TODO pedido cadastrado no dia, em qualquer
+  // etapa — EXCL-1 (aguardando interação), EXCL-2 (proposta) e EXCL-3 (concluído) entram (era §16.16, que tirava os dois) ---
   document.getElementById('diariaDate').value = '2026-10-07';
   renderVisaoDiaria();
   const kpiHtmlExcluidos = document.getElementById('diariaKpis').innerHTML;
-  assert(kpiHtmlExcluidos.includes('>1<'), 'dia com pedidos em aguardando interação/proposta: KPI Contratos mostra 1 (só o EXCL-3, concluído) — ' + kpiHtmlExcluidos);
-  assert(kpiHtmlExcluidos.includes('80,00') && !kpiHtmlExcluidos.includes('1.880,00'), 'dia com pedidos em aguardando interação/proposta: KPI Valor Total soma só R$ 80,00 (EXCL-1 e EXCL-2 ficam de fora) — ' + kpiHtmlExcluidos);
+  assert(kpiHtmlExcluidos.includes('>3<'), '§187: KPI Contratos mostra 3 (aguardando interação e proposta também contam) — ' + kpiHtmlExcluidos);
+  assert(kpiHtmlExcluidos.includes('1.880,00'), '§187: KPI Valor Total soma os 3 pedidos (R$ 1.880,00) — ' + kpiHtmlExcluidos);
   const consultoresExcluidos = document.getElementById('diariaConsultores').innerHTML;
-  assert(consultoresExcluidos.includes('80,00') && !consultoresExcluidos.includes('1.880,00'), 'ranking por consultor também não soma os pedidos em aguardando interação/proposta — ' + consultoresExcluidos);
+  assert(consultoresExcluidos.includes('1.880,00'), '§187: ranking por consultor soma os pedidos em aguardando interação/proposta — ' + consultoresExcluidos);
 
   // --- 8) dia sem nenhum pedido mostra "Sem dados", sem quebrar, inclusive nos cards por tipo de venda ---
   document.getElementById('diariaDate').value = '2099-01-01';
@@ -455,8 +460,8 @@ try{
   const tipoNovo = r20.porTipo.find(t => t.grupo === 'VOZ - Novo');
   assert(r20.porTipo.length === 9 && tipoNovo && tipoNovo.qtd === 3, 'resumoDiaria: por tipo de venda igual aos cards (Linha Nova 3 linhas)');
   const r21 = resumoDiaria('2026-09-21');
-  assert(r21.contratos === 5, 'resumoDiaria: convergência funde CONV-A1/A2 (5 contratos em 21/09) — obtido ' + r21.contratos);
-  assert(r21.porContrato.length === 5 && r21.porContrato.some(c => c.chave === 'CONV_AAA111' && Math.abs(c.valor - 110) < 0.001), 'resumoDiaria: porContrato traz o contrato de convergência com o valor somado (R$ 110)');
+  assert(r21.contratos === 6, '§187: resumoDiaria conta 1 contrato por pedido do NEO (6 em 21/09, sem fundir CONV-A1/A2) — obtido ' + r21.contratos);
+  assert(r21.porContrato.length === 6 && !r21.porContrato.some(c => String(c.chave).indexOf('CONV_') === 0), '§187: porContrato sem chave de convergência (um por pedido)');
   const rH = resumoDiaria('2026-10-02');
   assert(rH.contratos === 4 && Math.abs(rH.valor - 650) < 0.001, 'dia com hora só na entrada: 4 contratos, R$ 650 (todos contam no total)');
   assert(rH.porHora[15].contratos === 1 && rH.porHora[18].contratos === 1 && rH.porHora[0].contratos === 0, 'hora vem da entrada na sincronização: 15h e 18h, nada às 00h');

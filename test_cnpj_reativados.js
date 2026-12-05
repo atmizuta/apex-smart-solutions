@@ -1,4 +1,4 @@
-// Testa Mesa > CNPJs reativados (REGRAS_NEGOCIO.md §187). DADOS FICTÍCIOS.
+// Testa Mesa > CNPJs reativados (REGRAS_NEGOCIO.md §188). DADOS FICTÍCIOS.
 // Spec: docs/superpowers/specs/2026-10-02-velocidade-lead-mesa-supervisor-design.md
 // Mesma técnica dos outros testes: decodifica o <script> real de _template.html, mocka o Supabase e roda num jsdom.
 // DADOS FICTÍCIOS — o repositório é público (nada de telefone, nome ou CNPJ real).
