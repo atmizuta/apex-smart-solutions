@@ -42,6 +42,7 @@ const DATA = [
   ped({ numero_pedido: 'BLSEM', grupo: 'BANDA LARGA - Novo', data_portabilidade: null, data_instalacao: null }), // fibra sem nenhuma data: fora
   ped({ numero_pedido: 'ENTREGA', etapa: 'ENTREGA (NEOCRM)', data_portabilidade: null }),         // outra etapa: segue Atualização
   ped({ numero_pedido: 'ANDAMENTO', etapa: 'BIOMETRIA (NEOCRM)', data_portabilidade: null, atualizacao: '2026-09-10T12:00:00+00:00' }), // fora do período
+  ped({ numero_pedido: 'CADOUT', cadastro: '2026-10-05T03:00:00+00:00', data_portabilidade: null }), // §190: cadastrado em outubro, ainda sem ativação
 ];
 
 function filtrar(w, de, ate, campo){
@@ -64,10 +65,12 @@ assert(ids.includes('BL'), 'banda larga sem portabilidade usa a data de instala�
 assert(ids.includes('ENTREGA'), 'Entrega continua pelo campo Atualização (outra visão)');
 assert(!ids.includes('ANDAMENTO'), 'outras etapas fora do período seguem excluídas');
 
-// o campo escolhido (Cadastro) não muda o critério do Concluído: continua a data de portabilidade
+assert(!ids.includes('CADOUT'), 'em Atualização, Concluído sem ativação segue fora mesmo cadastrado no período');
+
+// §190: com Cadastro marcado, o Concluído também conta pela data de cadastro
 ids = filtrar(w, '2026-10-01', '2026-10-26', 'cadastro');
-assert(ids.includes('OK1') && ids.includes('OK2') && ids.includes('OK3'), 'com Cadastro marcado, Concluído continua pela data de portabilidade — achou ' + ids);
-assert(!ids.includes('SETEMBRO') && !ids.includes('SEMDATA'), 'com Cadastro marcado, setembro/sem data seguem fora');
+assert(ids.includes('CADOUT'), 'com Cadastro marcado, Concluído cadastrado no período entra mesmo sem ativação — achou ' + ids);
+assert(!ids.includes('OK1') && !ids.includes('OK2') && !ids.includes('OK3') && !ids.includes('SETEMBRO'), 'com Cadastro marcado, Concluído cadastrado em agosto fica fora mesmo ativado em outubro — achou ' + ids);
 
 // período só de setembro: o ativado em 30/09 aparece, os de outubro não
 ids = filtrar(w, '2026-09-01', '2026-09-30', 'atualizacao');

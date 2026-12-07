@@ -5789,3 +5789,11 @@ inteira e que ele tenha que minimizar o aviso ou fechar para voltar ao painel."
 - **Área escondida:** a área fora da aba fica com altura 0 (`.dashOculto`), não `display:none`, para o iframe montar gráficos e tabelas com a largura real mesmo carregando escondido.
 - **Bruno Gasques, Silvana Faria e Gabriel da Silva Gomes:** saem do Dashboard (todas as sub-abas), do Boletim da Manhã, da Pontuação e da Conversão da biometria; **continuam no Fechamento** (como Danilo e Gabriel Macedo, §106). Produção/Boletim: nomes do NEO em `PRODUCAO_FORA_DO_DASHBOARD`. Pontuação e Biometria vêm por login com o nome do perfil, então o filtro é pelo id do NEO (`NEO_IDS_FORA_DO_DASHBOARD`: 103427, 103790, 103489). Os logins deles não foram mexidos.
 - Teste: `test_dashboard_abas.js`.
+
+## 190. Dashboard: filtro por Cadastro vale também para o Concluído (07/12/2026)
+
+- **Problema relatado pelo Rafael:** com "Cadastro" marcado, a Visão Geral não respeitava o período. Pela §113, o Concluído sempre contava pela data de ativação, qualquer que fosse o campo escolhido. Em dezembro isso trazia 19 concluídos cadastrados antes de 01/12 e deixava de fora 3 cadastrados em dezembro.
+- **Regra nova:** com **Cadastro** marcado, o Concluído conta pela **data de cadastro**, como as demais etapas. Com **Atualização** (o padrão), continua a §113: data de ativação (Portabilidade; Banda Larga sem ela usa a Instalação), batendo com o Fechamento.
+- **Alcance:** Visão Geral, Visão Diária e Cadastro Diário, que usam as mesmas linhas filtradas.
+- **Onde:** `applyFilters()` do template embutido (`PRODUCAO_DASHBOARD_TPL_B64`).
+- **Teste:** `test_dashboard_concluido_portabilidade.js` (as verificações de Cadastro foram trocadas pela regra nova).
