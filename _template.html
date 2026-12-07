@@ -19227,7 +19227,8 @@ function baTempo(iso, agora){
 }
 function baPendentes(){ return baEstado.lista.filter(p => !baEstado.registrados.has(baChave(p))); }
 function baPrefixoTitulo(){ const n = baPendentes().length; return n ? '(' + n + ') BIOMETRIA · ' : ''; }
-function baPode(){ return canSeePedidosParados() && plEstado.vinculado; }
+// todo consultor recebe, com ou sem leads; a RPC só devolve os pedidos do vínculo NEO dele (§191)
+function baPode(){ return canSeePedidosParados(); }
 function baBip(){
   // várias abas do painel abertas: só uma toca (trava curta no navegador)
   try{
