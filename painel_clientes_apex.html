@@ -2761,6 +2761,22 @@
         </div>
         <p class="desc" style="margin:var(--space-2) 0 0">Sai um arquivo _LIMPO para cada arquivo escolhido; as linhas removidas não são baixadas. Com vários arquivos, um telefone que já apareceu num arquivo sai dos seguintes. Não muda nada na base.</p>
       </div>
+      <div class="card" id="cnMailingCard">
+        <h3 style="margin:0 0 var(--space-3)">Clientes do NEO</h3>
+        <div class="mbGrade">
+          <div class="field"><label id="cnUfRotulo">UF</label><div class="mbMulti" data-alvo="cnUf" data-vazio="Todas"><button type="button" class="mbMultiBotao" aria-haspopup="true" aria-expanded="false" aria-labelledby="cnUfRotulo cnUfTexto"><span class="mbMultiTexto" id="cnUfTexto">Todas</span></button><div class="mbMultiCaixa" hidden><div class="mbMultiLista"></div><div class="mbMultiRodape"><button type="button" class="btn btn-sm btn-outline mbMultiLimpar" style="width:auto">Limpar</button></div></div><select id="cnUf" multiple hidden></select></div></div>
+          <div class="field"><label id="cnDonoRotulo">Dono no NEO</label><div class="mbMulti" data-alvo="cnDono" data-vazio="Todos"><button type="button" class="mbMultiBotao" aria-haspopup="true" aria-expanded="false" aria-labelledby="cnDonoRotulo cnDonoTexto"><span class="mbMultiTexto" id="cnDonoTexto">Todos</span></button><div class="mbMultiCaixa" hidden><input type="search" class="mbMultiBusca" placeholder="Buscar dono" aria-label="Buscar dono"><div class="mbMultiLista"></div><div class="mbMultiRodape"><button type="button" class="btn btn-sm btn-outline mbMultiLimpar" style="width:auto">Limpar</button></div></div><select id="cnDono" multiple hidden></select></div></div>
+          <div class="field"><label id="cnEtapaRotulo">Etapa do último pedido</label><div class="mbMulti" data-alvo="cnEtapa" data-vazio="Todas"><button type="button" class="mbMultiBotao" aria-haspopup="true" aria-expanded="false" aria-labelledby="cnEtapaRotulo cnEtapaTexto"><span class="mbMultiTexto" id="cnEtapaTexto">Todas</span></button><div class="mbMultiCaixa" hidden><div class="mbMultiLista"></div><div class="mbMultiRodape"><button type="button" class="btn btn-sm btn-outline mbMultiLimpar" style="width:auto">Limpar</button></div></div><select id="cnEtapa" multiple hidden></select></div></div>
+        </div>
+        <div class="mbChecks">
+          <label><input type="checkbox" id="cnSoCelular" checked> Só celular</label>
+        </div>
+        <div class="mbAcoes" style="align-items:center">
+          <button type="button" class="btn btn-sm" id="btnCnBaixar" style="width:auto">Baixar para o ProContact</button>
+          <span class="desc" id="cnContagem"></span>
+        </div>
+        <p class="desc" style="margin:var(--space-2) 0 0">Telefones que os clientes têm cadastrados no NEO, trazidos toda madrugada pela Consulta Cliente (cada CNPJ é consultado de novo a cada 7 dias). Cada telefone sai uma vez; celular primeiro, até 10 por empresa. No arquivo: contato no nome, razão social na descrição, dono no NEO no campo1, UF no campo2, cidade no campo3 e a etapa do último pedido na obs.</p>
+      </div>
       <div class="card">
         <h3 style="margin:0 0 var(--space-3)">Histórico de extrações</h3>
         <div id="mbHistorico"></div>
@@ -22900,6 +22916,7 @@ function mbTextoCarga(c){
 const mbEstado = { geracao: 0, opcoes: null, contagem: null, contagemVez: 0, contagemFiltros: null, ultimaContagem: null };
 function mbResetar(){
   mbEstado.geracao++; mbEstado.opcoes = null; mbEstado.contagem = null; mbEstado.contagemFiltros = null; mbEstado.ultimaContagem = null;
+  cnEstado.dados = null; cnEstado.erro = null;
   ['mbResultado', 'mbHistorico'].forEach(id => { const el = document.getElementById(id); if(el) el.innerHTML = ''; });
   const st = document.getElementById('mbStatus'); if(st) st.textContent = '';
 }
@@ -23150,6 +23167,7 @@ function mbRenderHistorico(lista){
 async function mbCarregar(){
   if(!canSeeMailing()) return;
   const ger = ++mbEstado.geracao;
+  cnCarregar();
   const precisaOpcoes = !mbEstado.opcoes;
   if(precisaOpcoes) document.getElementById('mbStatus').textContent = 'Carregando…';
   const [op, hist] = await Promise.all([precisaOpcoes ? mbChamar('opcoes') : Promise.resolve(null), mbChamar('historico')]);
@@ -23162,6 +23180,83 @@ async function mbCarregar(){
   }
   mbRenderHistorico(hist.erro ? null : (hist.data.extracoes || []));
 }
+// §181 parte C, item 1 (07/12/2026, pedido do Rafael): mailing dos clientes do NEO com os telefones da Consulta Cliente.
+// O RPC devolve tudo de uma vez (~2 mil clientes); filtro, contagem e arquivo são feitos aqui, sem nova chamada.
+const cnEstado = { dados: null, erro: null };
+const CN_SEM_DONO = 'Sem dono', CN_SEM_PEDIDO = 'Sem pedido', CN_SEM_UF = 'Sem UF', CN_MAX_FONES = 10;
+function cnNormFone(v){ const d = mbSoDigitos(v); return d.length >= 12 && d.startsWith('55') ? d.slice(2) : d; }
+function cnEhCelular(d){ return d.length === 11 && d[2] === '9'; }
+function cnUfDe(c){ return c.uf || CN_SEM_UF; }
+function cnEtapaDe(c){ return c.etapa ? String(c.etapa).replace(/\s*\(NEOCRM\)\s*$/i, '') : CN_SEM_PEDIDO; }
+function cnDonosDe(c){ return c.donos ? String(c.donos).split(', ') : [CN_SEM_DONO]; }
+// f = { ufs, donos, etapas } (lista vazia = todos) + soCelular. Celular primeiro; cada telefone sai uma vez no arquivo inteiro.
+function cnLinhas(dados, f){
+  const ufs = new Set(f.ufs || []), donos = new Set(f.donos || []), etapas = new Set(f.etapas || []);
+  const vistos = new Set(), out = [];
+  for(const c of (dados || [])){
+    if(ufs.size && !ufs.has(cnUfDe(c))) continue;
+    if(donos.size && !cnDonosDe(c).some(d => donos.has(d))) continue;
+    if(etapas.size && !etapas.has(cnEtapaDe(c))) continue;
+    const fones = (c.telefones || []).map(t => ({ fone: cnNormFone(t.telefone), nome: t.nome || '' }))
+      .filter(t => t.fone.length >= 10 && (!f.soCelular || cnEhCelular(t.fone)))
+      .sort((a, b) => cnEhCelular(b.fone) - cnEhCelular(a.fone));
+    const meus = [];
+    for(const t of fones){ if(meus.length < CN_MAX_FONES && !vistos.has(t.fone)){ vistos.add(t.fone); meus.push(t); } }
+    if(meus.length) out.push({ c, fones: meus });
+  }
+  return out;
+}
+function cnCsv(linhas){
+  const fones = Array.from({ length: CN_MAX_FONES }, (_, i) => 'fone' + (i + 1));
+  const colunas = ['nome', 'descricao', 'documento2'].concat(fones, ['campo1', 'campo2', 'campo3', 'obs']);
+  return mbMontarCsv(colunas, linhas.map(({ c, fones: fs }) => {
+    const data = c.etapa_em ? new Date(c.etapa_em).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '';
+    return [(fs.find(t => t.nome) || {}).nome || c.nome || '', c.nome || '', c.cnpj]
+      .concat(fones.map((_, i) => fs[i] ? fs[i].fone : ''),
+        [c.donos || CN_SEM_DONO, c.uf || '', c.cidade || '', 'NEO: ' + cnEtapaDe(c) + (data ? ' em ' + data : '')]);
+  }));
+}
+function cnFiltro(){
+  return { ufs: mbSelecionados('cnUf'), donos: mbSelecionados('cnDono'), etapas: mbSelecionados('cnEtapa'),
+    soCelular: document.getElementById('cnSoCelular').checked };
+}
+function cnRender(){
+  const el = document.getElementById('cnContagem');
+  if(!cnEstado.dados){ el.textContent = cnEstado.erro || 'Carregando…'; return; }
+  const l = cnLinhas(cnEstado.dados, cnFiltro());
+  el.textContent = mbFmtNum(l.length) + ' clientes · ' + mbFmtNum(l.reduce((s, x) => s + x.fones.length, 0)) + ' telefones';
+}
+function cnPreencher(){
+  const conta = (valores) => {
+    const m = new Map(); valores.forEach(v => m.set(v, (m.get(v) || 0) + 1));
+    return Array.from(m).sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), 'pt-BR'))
+      .map(([v, n]) => ({ valor: v, rotulo: v + ' (' + mbFmtNum(n) + ')' }));
+  };
+  const d = cnEstado.dados || [];
+  mbPreencherSelect('cnUf', conta(d.map(cnUfDe)));
+  mbPreencherSelect('cnDono', conta(d.flatMap(cnDonosDe)));
+  mbPreencherSelect('cnEtapa', conta(d.map(cnEtapaDe)));
+  cnRender();
+}
+async function cnCarregar(){
+  if(!canSeeMailing() || cnEstado.dados) return; // uma vez por sessão: a base muda só de madrugada
+  const ger = mbEstado.geracao;
+  cnEstado.erro = null; cnRender();
+  const { data, error } = await sb.rpc('cliente_neo_mailing');
+  if(ger !== mbEstado.geracao) return; // trocou de usuário no meio
+  if(error){ cnEstado.erro = 'Não foi possível carregar os clientes do NEO.'; cnRender(); return; }
+  cnEstado.dados = Array.isArray(data) ? data : [];
+  cnPreencher();
+}
+function cnBaixar(){
+  if(!cnEstado.dados){ mostrarAviso('Os clientes do NEO ainda estão carregando.', 'info'); return; }
+  const l = cnLinhas(cnEstado.dados, cnFiltro());
+  if(!l.length){ mostrarAviso('Nenhum cliente com telefone nesse filtro.', 'info'); return; }
+  const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  downloadBlob(new Blob([mbParaCp1252(cnCsv(l))], { type: 'text/csv;charset=windows-1252' }), 'NEO_clientes_' + hoje + '.csv');
+}
+['cnUf', 'cnDono', 'cnEtapa', 'cnSoCelular'].forEach(id => document.getElementById(id).addEventListener('change', cnRender));
+document.getElementById('btnCnBaixar').addEventListener('click', cnBaixar);
 async function mbContar(){
   if(!canSeeMailing()) return;
   const filtros = mbLerFiltros(), chave = JSON.stringify(filtros);
