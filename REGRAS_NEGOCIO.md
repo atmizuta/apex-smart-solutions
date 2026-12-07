@@ -5805,3 +5805,14 @@ inteira e que ele tenha que minimizar o aviso ou fechar para voltar ao painel."
 - **Status:** NO AR 07/12 12:50 (painel MD5 5b943859; backup `~/deploy_backups/painel_clientes_apex.html.*.antes191`). Abas já abertas pegam a mudança ao recarregar.
 - **Onde:** `baPode()` no `_template.html` passa a ser só `canSeePedidosParados()`. O banco não mudou.
 - **Teste:** `test_alerta_biometria.js` agora confere que o consultor sem leads consulta e vê a tela cheia.
+
+## §192 Analítico do Dashboard em lista de clientes por CNPJ (07/12/2026, pedido do Rafael)
+
+- **Pedido:** "melhore o layout quando clicamos em Devolvido, Ganho, Em andamento etc. [...] quero uma lista organizada de cada CNPJ". A janela do analítico era uma tabela larga, uma linha por produto, com o mesmo cliente repetido várias vezes.
+- **Como ficou:** um cartão por **cliente**, agrupado pelo CNPJ (só os dígitos: pontuação diferente não separa). Fechado, mostra o nome (sem o número do MEI que o NEO põe na frente), o CNPJ formatado, o(s) vendedor(es), as etapas com a cor da categoria e, à direita, o total, as linhas, os pedidos e a última atualização. Aberto, um bloco por pedido (etapa, cadastro, atualização e motivo) e os produtos iguais somados ("2× Claro Pós 30GB · R$ 54,99 cada · R$ 109,98").
+- **Barra de cima:** quantidade de clientes, **Ordenar por** (Mais recente, o padrão; Maior valor; Cliente A–Z) e **Abrir todos / Fechar todos**. Com um cliente só, o cartão já abre aberto.
+- **Consultor** (o JSON dele não traz cliente nem CNPJ): um cartão por **pedido**, sem CNPJ.
+- **Continua igual:** título, subtítulo com linhas e valor, resumo Linha Nova × demais (§117) e **Exportar Excel**, que segue linha por linha, agora na ordem da lista.
+- **Status:** NO AR 07/12 15:06 (painel MD5 6121e303; backup `~/deploy_backups/painel_clientes_apex.html.*.antes192`).
+- **Onde:** `openDrilldown()` / `renderDrilldownTable()` no template embutido (`_dashboard_producao.html` → `PRODUCAO_DASHBOARD_TPL_B64`). Vale para todo lugar que abre o analítico (Visão Geral, Visão Diária, Cadastro Diário, Projeção de Ganho).
+- **Testes:** `test_dashboard_detalhe_cnpj.js` (novo, dados fictícios); `test_projecao_ganho.js` e `test_dashboard_producao.js` ajustados para a lista.
