@@ -132,7 +132,7 @@ try{
   kbTrocarAba('quadro'); await espera(40);
   const col = (c) => document.querySelector('#kbBoard .kbCol[data-kb-col="' + c + '"]');
   assert(!document.getElementById('kbNavQuadro'), 'sai a barra de atalhos das colunas');
-  eq(col('andamento').querySelector('.kbColSub').textContent, 'Pela chegada do lead', 'subtítulo explica a coluna');
+  eq(col('and3').querySelector('.kbColSub').textContent, 'Sem contato há 30+ dias', 'subtítulo explica a coluna (§177: níveis de follow-up)');
   assert(col('livres').querySelector('.kbColAcoes [data-kb-pegar-proximo]') && col('livres').querySelector('.kbColAcoes [data-kb-pegar-proximo]').style.display !== 'none', 'Livres com Pegar próximo no cabeçalho');
   assert(col('convertido').classList.contains('kbRecolhida') && col('perdido').classList.contains('kbRecolhida') && !col('convertido').querySelector('.kbCard'), 'Convertido e Perdido começam recolhidos, sem montar cartões');
   assert(col('convertido').querySelector('.kbColFaixa').textContent.includes('2') && col('convertido').querySelector('.kbColFaixa').textContent.includes('150,50'), 'faixa do Convertido com contagem e receita');
@@ -251,7 +251,7 @@ try{
   kbEstado.filtros = { cidade: 'Campinas' }; kbAoMudarFiltros();
   document.querySelector('#kbFiltroBarra [data-kb-densidade="compacto"]').click();
   kbTrocarAba('quadro');
-  assert(document.getElementById('kbBoard').classList.contains('kbCompacto') && document.querySelector('#kbBoard .kbCol[data-kb-col="andamento"] .kbConta').textContent === '1', 'F3: filtro e densidade da Lista valem ao voltar para o Quadro');
+  assert(document.getElementById('kbBoard').classList.contains('kbCompacto') && KB_NIVEIS.reduce((t, n) => t + Number(document.querySelector('#kbBoard .kbCol[data-kb-col="' + n + '"] .kbConta').textContent), 0) === 1, 'F3: filtro e densidade da Lista valem ao voltar para o Quadro');
   kbEstado.filtros = {}; kbAoMudarFiltros();
   document.querySelector('#kbFiltroBarra [data-kb-densidade="conforto"]').click();
   // F4: em tela de toque as ações ficam à vista (não há toque invisível registrando contato)

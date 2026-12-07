@@ -139,6 +139,19 @@ try{
   eq(mesaBioNoPeriodo(BIO, '2026-10-03', '2026-10-03').map(b => b.numero_pedido), ['P3'], 'um dia só');
   eq(mesaBioNoPeriodo(BIO, '', '').length, 3, 'sem datas: todos');
   eq(mesaBioNoPeriodo([{ desde: null }], '2026-10-01', '').length, 0, 'sem data de entrada fica fora quando há filtro');
+  // 04/12/2026: filtro e ordem por cadastro ou atualização do pedido (campo escolhido), além da entrada na etapa
+  const BIOD = [
+    Object.assign({}, BIO[0], { cadastro: iso('2026-09-20T10:00:00'), atualizacao: iso('2026-10-04T10:00:00') }),
+    Object.assign({}, BIO[1], { cadastro: iso('2026-10-05T09:00:00'), atualizacao: iso('2026-10-05T09:30:00') }),
+    Object.assign({}, BIO[2], { cadastro: iso('2026-10-02T09:00:00'), atualizacao: iso('2026-10-02T11:00:00') }),
+  ];
+  eq(mesaBioNoPeriodo(BIOD, '2026-10-02', '2026-10-03', 'cadastro').map(b => b.numero_pedido), ['P3'], 'filtra pela data de cadastro');
+  eq(mesaBioNoPeriodo(BIOD, '2026-10-04', '', 'atualizacao').map(b => b.numero_pedido), ['P1', 'P2'], 'filtra pela data de atualização');
+  eq(mesaBioNoPeriodo(BIOD, '2026-10-04', '', 'desde').map(b => b.numero_pedido), ['P2'], 'padrão segue a entrada na etapa');
+  eq(mesaBioNoPeriodo(BIOD, '2026-10-01', '', 'cadastro').map(b => b.numero_pedido), ['P2', 'P3'], 'cadastro: P1 (20/09) fica fora');
+  eq(mesaBioNoPeriodo(BIO, '2026-10-01', '', 'cadastro').length, 0, 'sem a data do campo escolhido fica fora do filtro');
+  eq(mesaBioLinhas(BIOD, '', HOJE, 'antigas', 'cadastro').map(b => b.numero_pedido), ['P1', 'P3', 'P2'], 'ordena pelo cadastro: mais antigo primeiro');
+  eq(mesaBioLinhas(BIOD, '', HOJE, 'novas', 'atualizacao').map(b => b.numero_pedido), ['P2', 'P1', 'P3'], 'ordena pela atualização: mais nova primeiro');
   // §91: radar de ligações
   const R = (extra) => mesaBioRadar(Object.assign({ telefone: '11999990001', dias: 3, lig_etapa: 0, lig_consultor: 0, lig_total: 0, ultima_lig: null }, extra));
   eq(R({ telefone: null }).nivel, 'semtel', 'sem celular: não dá para cruzar');
@@ -204,7 +217,7 @@ try{
   // consultor: sem botão, painel vazio, nenhuma RPC da Mesa
   currentUser = { id: 'c1', nome: 'Consultor Teste', username: 'cons', role: 'consultor' };
   mesaAplicarPermissao();
-  assert(document.getElementById('tabBtnMesa').style.display === 'none', 'consultor não vê o botão da Mesa');
+  assert(!kbAbasVisiveis().includes('mesa'), '§185: consultor não vê a sub-aba Mesa em Meus leads');
   window.__rpcCalls.length = 0;
   await loadMesa(true);
   assert(!window.__rpcCalls.some(c => /^mesa_/.test(c.nome)), 'consultor não dispara RPC da Mesa');
@@ -213,10 +226,12 @@ try{
   // supervisor (troca de login sem recarregar): botão aparece e a carga funciona
   currentUser = { id: 's1', nome: 'Supervisor Teste', username: 'sup', role: 'supervisor' };
   mesaAplicarPermissao();
-  assert(document.getElementById('tabBtnMesa').style.display !== 'none', 'supervisor vê o botão da Mesa');
-  document.querySelector('#tabsNav button[data-tab="mesa"]').click();
+  assert(kbAbasVisiveis().includes('mesa'), '§185: supervisor vê a sub-aba Mesa em Meus leads');
+  assert(!document.querySelector('#tabsNav button[data-tab="mesa"]'), '§185: a Mesa saiu do menu lateral');
+  document.querySelector('#tabsNav button[data-tab="meusleads"]').click();
+  kbTrocarAba('mesa');
   await espera(60);
-  assert(document.getElementById('panel-mesa').classList.contains('active'), 'clique abre o painel da Mesa');
+  assert(mesaVisivel() && document.getElementById('panel-mesa').style.display === '', 'sub-aba abre a Mesa dentro de Meus leads');
   const cDesde = window.__rpcCalls.find(c => c.nome === 'mesa_leads_relogio');
   eq(cDesde && cDesde.args.p_desde, '2026-09-01T00:00:00-03:00', 'busca desde o 1º dia do mês anterior (SP)');
   eq((window.__rpcCalls.find(c => c.nome === 'mesa_pendencias') || {}).args, { p_ref: HOJE }, 'pendências de hoje (SP)');

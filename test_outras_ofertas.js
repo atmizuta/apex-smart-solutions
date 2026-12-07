@@ -102,7 +102,11 @@ try{
   assert(!!badgeMonitor, 'modelo: badge de benefício "Claro Monitor" aparece quando valorMonitor > 0');
   // total continua consistente: soma dos itens visiveis + valorMonitor = total da nova proposta
   const somaItens = modelo.novaProposta.itens.reduce((s, it) => s + (it.subtotal || 0), 0);
-  assert(Math.abs(somaItens + modelo.novaProposta.valorMonitor - modelo.novaProposta.total) < 0.001, 'modelo: total = soma dos itens visiveis + valorMonitor');
+  // 03/12/2026: o Monitor é SOMADO AO VALOR DA LINHA móvel — a soma da tabela (o que o Word/PDF imprimem) = total da proposta
+  assert(Math.abs(somaItens - modelo.novaProposta.total) < 0.001, 'modelo: soma dos itens da tabela = total (Monitor já está no valor da linha)');
+  assert(Math.abs(modelo.destaque.valorProposto - modelo.novaProposta.total) < 0.001, 'modelo: destaque = total da tabela (Monitor incluído)');
+  const linhaMovel = modelo.novaProposta.itens.find(it => /GB/.test(it.desc));
+  assert(!!linhaMovel && /Claro Monitor/.test(linhaMovel.desc), 'modelo: a linha móvel mostra "+ Claro Monitor" no valor da linha (' + (linhaMovel && linhaMovel.desc) + ')');
 
   // --- 9) remover um item funciona e some da tela ---
   document.querySelector('.btnRemoveExtra[data-idx="1"]').click();

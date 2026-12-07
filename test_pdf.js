@@ -118,7 +118,9 @@ try{
   proposalState.incluirFixa = true;
   let modelo = buildPropostaDocModel();
   assert(modelo.client.razaoSocial === 'CLIENTE BASE TESTE LTDA', 'caso 1: razaoSocial correta');
-  assert(modelo.situacaoAtual.tipo === 'resumo', 'caso 1: sem situacaoAtualGrupos, situacaoAtual e resumo');
+  // 02/12/2026 (§176): cliente da base ja abre com 1 plano atual (5 linhas x R$180) -> tabela igual a Nova Proposta
+  assert(modelo.situacaoAtual.tipo === 'tabela', 'caso 1: cliente da base ja abre com plano atual, situacaoAtual e tabela');
+  assert(modelo.situacaoAtual.itens.reduce((s, it) => s + it.subtotal, 0) === 900, 'caso 1: tabela da situacao atual soma o valor do contrato (900)');
   // 1 grupo de renovacao (base) + 2 incrementos + 1 fibra = 4 itens (consolidarValores desligado por padrao)
   assert(modelo.novaProposta.itens.length === 4, 'caso 1: 4 itens na nova proposta (' + modelo.novaProposta.itens.length + ')');
   assert(modelo.novaProposta.itens.some(it => it.item === 'Renovação'), 'caso 1: item de renovacao presente');

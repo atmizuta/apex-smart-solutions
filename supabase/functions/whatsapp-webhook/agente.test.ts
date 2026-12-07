@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { atender, FERRAMENTAS, MODELO } from "./agente.ts";
+import { atender, estadoTexto, FERRAMENTAS, MODELO } from "./agente.ts";
 import type { Contexto, DepsAgente, Msg, RespostaClaude, Salvar } from "./agente.ts";
 
 const CNPJ = "11222333000181";
@@ -253,4 +253,12 @@ test("revisão I4: erro inesperado no laço (banco) adia em vez de estourar", as
   assert.equal(await atender("c1", d), "erro");
   assert.equal(log.adiados, 1);
   assert.equal(log.liberou, 1);
+});
+
+test("estado traz o DDD do WhatsApp e marca a oferta regional 12 a 19 (§167.2)", async () => {
+  const ctx = (telefone: string) => ({ agora_texto: "x", proximo_expediente: "y", lead: null,
+    conversa: { id: "c", telefone, estado: "em_andamento", ficha: {}, respostas_noite: 1, silenciosa: false, avisou_falha: false } }) as unknown as Contexto;
+  assert.match(estadoTexto(ctx("5519990000001"), {}), /DDD do WhatsApp do cliente: 19 \(tem oferta regional/);
+  assert.match(estadoTexto(ctx("5511990000001"), {}), /DDD do WhatsApp do cliente: 11 \(sem oferta regional/);
+  assert.match(estadoTexto(ctx("abc"), {}), /DDD do cliente: desconhecido/);
 });

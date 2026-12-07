@@ -343,6 +343,45 @@ const FIXTURE = [
   assert(XLSX.utils.sheet_to_json(w.__arquivos[1].wb.Sheets['Pedidos'], { header: 1 }).length === 3, 'Excel com filtro de consultor: só os 2 pedidos dele');
   w.limparFiltrosPerdidas();
 
+  // vários tipos de venda de uma vez
+  const tiposDisp = [...$(w, '#perdTipos').querySelectorAll('[data-perd-tipo]')].map(b => b.dataset.perdTipo);
+  assert(tiposDisp.length >= 2, 'botões de tipo de venda aparecem');
+  const total0 = pedidosTabela(w).length;
+  $(w, '#perdTipos').querySelector('[data-perd-tipo]').click();
+  const n1 = pedidosTabela(w).length;
+  assert(n1 > 0 && n1 < total0 && w.eval('PERD_FILTRO.grupos.length') === 1, 'marcar um tipo filtra só ele');
+  [...$(w, '#perdTipos').querySelectorAll('[data-perd-tipo]')][1].click();
+  const n2 = pedidosTabela(w).length;
+  assert(n2 > n1 && w.eval('PERD_FILTRO.grupos.length') === 2, 'marcar dois tipos soma os dois');
+  $(w, '#perdTipos').querySelector('[data-perd-tipo-limpa]').click();
+  assert(pedidosTabela(w).length === total0 && w.eval('PERD_FILTRO.grupos.length') === 0, 'Todos os tipos limpa a seleção');
+  w.limparFiltrosPerdidas();
+
+  // vários consultores e vários motivos
+  const cs = [...$(w, '#perdMultis').querySelectorAll('input[data-perd-multi="consultores"]')];
+  assert(cs.length >= 2, 'lista de consultores para marcar');
+  const totalM = pedidosTabela(w).length;
+  cs[0].checked = true; cs[0].click(); cs[0].checked = true;
+  w.eval("PERD_FILTRO.consultores = [" + JSON.stringify(cs[0].value) + "]; renderVendasPerdidas()");
+  const nC1 = pedidosTabela(w).length;
+  assert(nC1 > 0 && nC1 < totalM, 'um consultor marcado filtra');
+  w.eval("PERD_FILTRO.consultores = [" + JSON.stringify(cs[0].value) + "," + JSON.stringify(cs[1].value) + "]; renderVendasPerdidas()");
+  assert(pedidosTabela(w).length > nC1, 'dois consultores somam');
+  const ms = [...$(w, '#perdMultis').querySelectorAll('input[data-perd-multi="motivos"]')];
+  assert(ms.length >= 2, 'lista de motivos para marcar');
+  w.eval("PERD_FILTRO.motivos = [" + JSON.stringify(ms[0].value) + "]; renderVendasPerdidas()");
+  assert(pedidosTabela(w).length < totalM && /Consultores: /.test(w.eval('perdFiltroTexto(PERD_FILTRO)')) && /Motivos: /.test(w.eval('perdFiltroTexto(PERD_FILTRO)')), 'motivo marcado soma ao filtro e aparece no texto');
+  w.limparFiltrosPerdidas();
+  assert(pedidosTabela(w).length === totalM, 'limpar volta ao total');
+  const caixa = $(w, '#perdMultis input[data-perd-multi="consultores"]');
+  caixa.click();
+  assert(w.eval('PERD_FILTRO.consultores.length') === 1 && pedidosTabela(w).length < totalM && $(w, '#perdMultis input[data-perd-multi="consultores"]').checked, 'clicar na caixa marca o consultor e mantém marcada');
+  w.limparFiltrosPerdidas();
+  // exportar só o analítico
+  const nArq = w.__arquivos.length;
+  w.exportarPerdidasAnalitico();
+  const an = w.__arquivos[w.__arquivos.length - 1];
+  assert(w.__arquivos.length === nArq + 1 && /Analitico/.test(an.nome || an.name || '') && an.wb.SheetNames.join() === 'Pedidos', 'analítico: arquivo só com a aba Pedidos');
   // escape de HTML
   const painel = $(w, '#tabPerdidas');
   assert(painel.querySelectorAll('img').length === 0 && painel.querySelectorAll('script').length === 0 && painel.querySelectorAll('b').length === 0, 'nome/cliente/cidade maliciosos não viram elementos HTML');

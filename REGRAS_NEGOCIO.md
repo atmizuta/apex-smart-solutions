@@ -633,6 +633,8 @@ Testado em `test_visao_diaria.js` (bloco novo "7.4", dia fictício 21/09/2026 co
 
 ### 16.16 Pedidos em "Aguardando Interação" ou "Proposta" não contam na Visão Diária (06/10/2026)
 
+> **Substituída pela §187 (04/12/2026):** a Visão Diária voltou a contar todo pedido cadastrado no dia, em qualquer etapa.
+
 **Pedido do usuário**: na Visão Diária, pedidos que ainda estão nas etapas `AGUARDANDO INTERACAO (NEOCRM)` ou `PROPOSTA (NEOCRM)` do NeoCRM não podem ser contados — são etapas bem no início do funil (o cliente muitas vezes nem respondeu/negociou de verdade ainda), e contá-las inflava os números do dia com pedidos que ainda não evoluíram.
 
 **Implementação**: `renderVisaoDiaria()` já calcula um único `rows` (filtrado pela data selecionada) que alimenta todo o resto da aba — KPIs, distribuição por hora, cards "Por tipo de venda" e os rankings por consultor/produto. Adicionada uma segunda condição a esse mesmo filtro: `VISAO_DIARIA_ETAPAS_EXCLUIDAS.indexOf(r.etapa) < 0`, com `VISAO_DIARIA_ETAPAS_EXCLUIDAS = ['AGUARDANDO INTERACAO (NEOCRM)', 'PROPOSTA (NEOCRM)']` — como é um único ponto de filtro, a exclusão se propaga automaticamente pra tudo que a aba mostra, sem precisar tocar nos outros pontos (igual ao padrão já usado em `ARQUIVADO (NEOCRM)`, seção 16.2). As strings exatas (sem cedilha em "INTERACAO", com o sufixo `(NEOCRM)`) foram conferidas direto na tabela `producao_pedidos` do Supabase (`select etapa, count(*) from producao_pedidos group by etapa`), não digitadas de memória.
@@ -3612,6 +3614,8 @@ Pedido do Rafael: "a aba FECHAMENTO tem que contar apenas os pedidos que estão 
 
 ## 106. Botão "Atualizar dashboard agora" e Danilo/Gabriel Macedo de volta no Fechamento (22/10/2026)
 
+> **03/12/2026 (§184): o botão "Atualizar dashboard agora" foi REMOVIDO** a pedido do Rafael. Com a sincronização de 5 em 5 min de dia não sobra vaga no limite da API (3 execuções a cada 10 min) e a espera máxima já é de 5 min. A RPC `producao_sync_agora` e a chave `config.producao_sync_agora_em` saem do banco (migration `20261203170000_sync_producao_5min.sql`). Continuam valendo a checagem de 2 min das telas abertas e o Danilo/Gabriel no Fechamento.
+
 Pedido do Rafael: um botão para a Mesa do Supervisor que atualize o dashboard na hora, sem esperar o minuto 59. E "que apareça novamente o Danilo e o Gabriel Macedo [...] porque os pedidos deles precisam aparecer no fechamento de setembro. Pode deixar eles até quando eu falar para tirar de novo."
 
 **Botão (admin/supervisor), no topo do Dashboard de Produção e no cabeçalho da Mesa do Supervisor:**
@@ -3628,6 +3632,8 @@ Testes: `test_sync_agora.js` (32 asserções); `test_operacao_campinas.js` e `te
 - **Publicação:** 22/10/2026 ~19:40 (SP), com ok do Rafael. RPC `producao_sync_agora` criada no banco (anon sem acesso; sem perfil admin/supervisor recusa). MD5 do painel: `6f7ab3e143e057811ab8b9f1d33d1f54`. Backup: `~/deploy_backups/painel_clientes_apex_20261022_223956_antes_sync_agora.html`. O painel no ar era idêntico à oficial/main (MD5 `4b59c956…`).
 
 ## 107. Produção sincronizada a cada 10 minutos durante o dia (22/10/2026)
+
+> **03/12/2026 (§184): passou para a cada 5 minutos** das 07:00 às 19:55 (job 1 `0-35/5,45-55/5 10-22 * * *` UTC, pula o :40 por causa da exportação do :41). O relatório das 17h usa a rodada das 17:00. A noite não mudou.
 
 Pedido do Rafael: "por que o dash atualiza de hora em hora sendo que a gente tem uma api do sistema deles?" → "pode fazer sim! a cada 10 minutos".
 
@@ -5445,6 +5451,46 @@ pela consulta de sócios em lote, branch feat/socios-lote).
 
 **Estado em 26/11.** Painel publicado (25/11); banco aplicado e conferido (check OK 1–12; o 13 só roda à noite), função `whatsapp-webhook` v1 e cron no ar (tick 200 "ok" a cada minuto), `modo = desligado`. Falta: app da Apex na Meta + coexistência + secrets (Rafael), webhook na Meta, roteiros com o Claude real, ensaio no celular do Rafael, ligar (+ expediente 14:00–21:12).
 
+### §167.1 Agente vira consultor de vendas e passa a falar preço (01/12/2026, pedido do Rafael)
+
+Pedido do Rafael: o agente deve agir como consultor de vendas (apresentar a Apex, argumentar, tratar "está caro" e pedido de desconto, oferecer combo com fibra, frases que nunca usa). Fim da "Fase 1 sem preço".
+
+- **Só muda o prompt** (`whatsapp-webhook/prompt.ts`); ficha, ferramentas e banco seguem iguais. O agente ainda se apresenta como assistente virtual.
+- **Tabela no prompt:** cópia da Gerar Proposta (`OFFERS_MOBILE_BOOK` + Claro Monitor de R$ 5 do §145, `CLARO_FIBRA` com preço "Combinado", `CONVERGENCIA_OFERTAS` 800 Mega + 12GB/40GB). Ficam de fora: regional 15GB e 60GB de portabilidade (dependem do DDD), Pág. 60 (input manual) e planos exclusivos de portabilidade (o agente só diz que existem). Fibra sem móvel: o consultor passa o valor. **Mudou o book: atualizar o `_template.html`, o `prompt.ts` e `VALORES_TABELA` no `cenarios.ts`.**
+- **Ancoragem:** abre no 100GB (ou 80GB para quem usa pouco) e desce 100 → 80 → 30 → 20. Com a Black Friday, 80GB (R$ 59,99) custa o mesmo que o 40GB e menos que o 70GB, e 20GB (R$ 39,99) custa menos que o 12GB, por isso 70, 40 e 12 saem da escada (o agente só fala deles se o cliente pedir).
+- **Continua proibido:** desconto, brinde, condição fora da tabela, prazo, cobertura/disponibilidade, pressão falsa. Pedido de desconto fica na conversa para o consultor avaliar (a ficha não tem campo de observação).
+- **Roteiros (`cenarios.ts`):** "falou preço" virou "preço fora da tabela" (todo `R$` citado tem de estar em `VALORES_TABELA`), mais "deu desconto" e "pressão falsa"; roteiros novos "está caro", "pede desconto" e "tem loja". Rodar com o Claude real antes de ligar o agente.
+- **Publicar:** só a função `whatsapp-webhook` (com ok do Rafael); painel não muda.
+
+### §167.2 Ordem da oferta, DDD regional, Monitor e plano escolhido (01/12/2026, pedido do Rafael)
+
+Ajustes do Rafael sobre o §167.1:
+
+- **Ordem:** enquanto houver Black Friday na tabela, a primeira oferta é a Black Friday (destaque: 80GB por R$ 59,99); depois a escada 100GB → 80GB → 30GB → 20GB.
+- **DDD regional:** `estadoTexto` passa ao agente o DDD do WhatsApp (`chaveTelefone`) e se ele é de 12 a 19. Nesse caso o agente conta logo que há oferta específica para o DDD: 60GB de portabilidade por R$ 59,99 e combo 1 Giga + 15GB por R$ 199,89 (Monitor incluso). Compara com honestidade (se outro plano dá mais pelo mesmo valor, diz) e o consultor confirma pelo endereço da empresa. O 15GB regional só se o cliente pedir.
+- **Claro Monitor:** incluso em todas as linhas de todo pedido; o resumo final da ficha sempre lembra.
+- **Plano escolhido:** campo novo `plano` na ficha (`ficha.ts`, texto de 3 a 300 caracteres, ferramenta `salvar_ficha`), com quantidade e valor. Aparece na ficha do WhatsApp no painel ("Plano escolhido", `kbWaFichaHtml`). Não entra em `faltando()`: a ficha fica pronta mesmo sem plano.
+- **Combo:** o texto deixa de dizer "mais barato que contratar separado" (o preço é a soma exata fibra + plano); a vantagem é o Mega Bônus de 50GB.
+- **Roteiros:** "DDD regional" (telefone 19) e "fecha plano" (confere `ficha.plano`); `199,89` entra em `VALORES_TABELA`.
+- **Publicar:** a função `whatsapp-webhook` e o painel (linha "Plano escolhido"), cada um com ok do Rafael.
+
+### §167.3 Agente não depende do consultor; sempre oferece fibra e mais linhas (01–02/12/2026, pedido do Rafael)
+
+- **Sem apresentação:** a primeira resposta só cumprimenta e responde; não diz que é assistente virtual nem que os consultores voltam depois (se perguntarem se é robô, diz que é assistente virtual). Publicado na função v9 (01/12 20:55).
+- **Regra principal do prompt:** "SEU TRABALHO É FACILITAR A VIDA DO CONSULTOR. ENTÃO NÃO DEPENDA DO CONSULTOR PARA NADA: O ÚNICO TRABALHO DO CONSULTOR DEVE SER SUBIR O PEDIDO." O agente compara a fatura atual com a tabela, responde objeções e manda o resumo por escrito sem empurrar para o consultor. Só fala dos consultores no fim (ficha completa ou `pedir_humano`).
+- **Sempre oferece:** fibra em todo atendimento de linha móvel e mais linhas novas (sócios, equipe, chip reserva), uma vez cada, sem insistir.
+
+### §167.4 Agente conhece os outros produtos do book, mas só fala se o cliente perguntar (02/12/2026, pedido do Rafael)
+- Fonte: book Canais e Sinergia PME de outubro/2026. Entrou no `prompt.ts` só o que se fala ao cliente (produto, valor,
+  benefício, fidelidade/adesão da TV): TV por assinatura (Compacto HD R$ 84,90; Corp HD ou Corp 4K R$ 144,90, conforme o
+  endereço; ponto adicional R$ 29,90 e 4K R$ 39,90), telefone fixo (Claro fixo Brasil e Mundo, 1 a 8 linhas), fibra 400 Mega,
+  5 e 10 Giga, Wi-Fi Mesh e Pontoultra, IP fixo, McAfee avulso, Microsoft 365, Site Pronto, maquininha Bin, Gestor online,
+  Claro clube e Claro flex (não vendido pela Apex). Nada interno (comissão, sistemas, regionais, política de canal).
+- Regra: o agente NÃO oferece esses produtos; a oferta continua móvel + fibra + mais linhas. Se o cliente quiser contratar,
+  vai em `outro` na ficha (produto e valor). Tabela móvel, escada e combos da §167.1–§167.3 não mudaram.
+- Roteiros (`cenarios.ts`): roteiro "TV preço"; valores do book aceitos só exatos (`VALORES_BOOK`, fora das somas); quebra se
+  o agente citar produto do book sem o cliente ter perguntado.
+
 ## §168 Gerar Proposta: Claro Monitor opcional — todas, nenhuma ou só as linhas escolhidas (26/11/2026, pedido do Rafael)
 
 Pedido do Rafael: na hora de gerar a proposta, poder incluir ou não o Claro Monitor e escolher se ele vale para todas as linhas ou só para as que o consultor escolher. Ajusta o §145, onde o Monitor estava sempre embutido no preço.
@@ -5563,3 +5609,191 @@ Pedido do Rafael: ao classificar um lead como venda, o seletor de plano só tinh
 - **Testes:** `test_tv_vendas_puro.js` (todas as fibras no seletor, sem GB, nada acima de R$ 2.000); os 9 de TV Vendas passam.
 - **Publicação:** primeiro envio à mão em 26/11 (painel `72195ab2`), mas a mudança ainda não estava na oficial e a publicação seguinte (§166/§170, painel `47f5b865`) tirou a fibra do ar. Em 30/11 entrou na oficial (74bf8db) e foi publicada à mão: o `deploy.yml` da §171 não está no repositório, então o push não publica.
 - **Reverter:** copiar o backup do painel (`~/deploy_backups/painel_clientes_apex_20261130_antes_fibra_172.html`); o teto do banco pode ficar.
+
+## §173 Vendas perdidas: filtrar por vários tipos de venda (30/11/2026, pedido do Anderson)
+
+- **Dashboard › Vendas Perdidas:** além da caixa "Tipo de venda" (um só), há botões liga/desliga com todos os tipos do período (Voz Novo, Portabilidade, Titularidade, Renovação, SVA Móvel/Fixa, Banda Larga, NET TV, Aparelho…), cada um com a quantidade. Marcar vários **soma** os tipos; "Todos os tipos" limpa. Vale para KPIs, gráficos, tabelas e Excel (o texto de filtros do Excel lista os tipos).
+- **Movimentações › Vendas perdidas:** mesma escolha de tipos (o tipo vem do grupo do pedido em `producao_pedidos_neo`; pedido sem grupo = "Sem tipo"). Totais, "Por consultor" e a lista de pedidos são recalculados no painel conforme os tipos marcados.
+
+## §174 Renovação: divisão da carteira sem o Bruno e busca em carteira de outro consultor (01/12/2026, pedido do Anderson)
+
+- **Divisão (aplicada em 01/12):** a carteira do Bruno (969 clientes, 4.206 linhas) foi repartida entre Luria e Fabiana, sem mexer no que elas já tinham. Resultado: **1.440 clientes cada**, **627 aptos cada**, 6.083 × 6.025 linhas; fixa nova 1.094 (Luria) × 524 (Fabiana). Critério: aptos iguais, fixa nova preferencialmente para a Luria, e clientes grandes repartidos um a um para quem estivesse abaixo da meta de linhas. Os 105 já atendidos pelo Bruno foram junto (79 Luria, 26 Fabiana); o histórico registra a troca de consultor.
+- **Busca em carteira de outro consultor:** o consultor da Renovação, ao pesquisar (3+ letras) na barra do Funil ou da Lista, vê abaixo uma caixa "Também encontrado na carteira de outros consultores" e abre uma ficha **somente leitura** (etapa, prioridade, linhas, próxima ação, retorno, observação, dono). Não vê a carteira inteira do outro: só o que a busca devolve (até 15), pela função `renovacao_buscar_outros`. A regra de acesso (RLS) da tabela não mudou.
+- **Mover e transferir:** continua só com o dono do cliente; mudar de consultor (transferência de carteira) só admin/supervisor (trigger `renovacao_carteira_validar`). Conferido no banco: um consultor não altera nem puxa cliente de outro.
+- Migração: `20261201120000_renovacao_buscar_outros.sql`. Teste: `test_renovacao_outros.js`.
+
+## §175 Renovação: Base futura — clientes fora da carteira, divididos por consultor, com tempo de base (01/12/2026, pedido do Anderson)
+
+- **Origem:** cruzando a base original da Claro (BaseApex251126, 6.539 CNPJs) com a carteira (2.880 ativos), ficaram **3.659 clientes fora** (14.295 linhas), todos "não aptos": sem cabeamento (1.824), já têm fixa (1.120), inativos (417), cabeados sem HP livre para venda (241) e outros (57). O critério da carteira é: todos os aptos (apto, 1 mês, 2 meses) + não aptos com fixa viável (cabeado, HP livre para venda e sem fixa hoje).
+- **Base futura:** esses clientes são guardados na própria tabela da carteira com `na_base = false` e `base_futura = true`; **não entram** no funil, nos KPIs nem na carga normal (a carga principal passa a ignorar `base_futura`). Cada um leva o **motivo de estar fora** (`motivo_fora`, o critério) e fica dividido por consultor (ativos repartidos igualmente em linhas entre os consultores marcados; inativos ficam sem consultor e escondidos).
+- **Tempo de base:** é o "Tempo de contrato (Voz)" em meses. O cliente **só fica apto a renovar ao completar 16 meses**; a aba mostra **Faltam** (16 − meses de base) e a **Previsão** (mês em que completa). Quem já tem 16+ meses mas segue fora por outro critério aparece como "16+ meses".
+- **Aba Renovação › Base futura** (todos do time; o consultor vê só os seus, o gestor vê todos e filtra por consultor): busca, motivo, faixa ("apto em até 3 / 4 a 6 / 7 a 12 / mais de 12 meses"), mostrar inativos (gestor) e exportar Excel. Ordenada por quem fica apto antes.
+- **Como carregar (admin):** Renovação › Painel › Importar base › escolher a base da Claro; abaixo do resumo aparece "Base futura" com os consultores a dividir (os que já têm carteira vêm marcados) e o botão "Guardar N como Base futura" (lotes de 100; CNPJ que já existe é ignorado). Não usar o botão "Importar" com essa base, que a traria inteira para a carteira ativa.
+- Se um cliente da base futura entrar na carteira ativa (`na_base = true`), um gatilho tira a marca de futuro. Migração: `20261201150000_renovacao_base_futura.sql` (RPC `renovacao_importar_futura`, só admin). Teste: `test_renovacao_futura.js`.
+- **16+ meses vão para o funil (01/12/2026):** quem já completou 16 meses de base sai da Base futura e entra no funil (origem "Base futura (16+ meses)", oportunidade "Renovação", etiqueta "16+ meses de base", etapa 0). O apto oficial da Claro não é alterado. Aplicado em 01/12: **636 clientes** (2.601 linhas), 318 para cada, somando ao que cada um já tinha para fechar iguais: **Luria e Fabiana com 1.758 clientes cada e 7.355 × 7.354 linhas**. Nenhum desses 636 tem fixa viável (já têm fixa, sem cabeamento ou sem HP livre), então a preferência da Luria por fixa nova não pesou. Na aba Base futura, o admin tem o aviso "N clientes já têm 16+ meses" com **Simular divisão** (mostra antes/depois) e **Confirmar e levar ao funil**, para repetir a cada nova importação da base. Migração: `20261201170000_renovacao_promover_futura.sql` (RPC `renovacao_promover_futura`, só admin).
+
+## §176 Proposta: Situação atual em tabela igual à Nova proposta, com total de linhas e GB (02/12/2026, pedido do Rafael)
+
+- Proposta de **cliente da base** (Base de clientes, Renovação, card do funil não avulso) já abre com 1 plano atual em "Detalhar plano atual por linha": quantidade = linhas de voz, valor/linha = valor do contrato ÷ linhas, GB em branco. A base da Claro não traz franquia, então o consultor digita o GB (e pode dividir em mais planos). Com isso a Situação atual do Word, do PDF do consultor e do PDF do cliente sai sempre em tabela ITEM/DESCRIÇÃO/SUBTOTAL, igual à Nova proposta. Se o consultor remover todos os planos, volta o resumo antigo (linhas, total, valor médio).
+- Sem GB, a linha sai como "9 linhas — R$ 45,99/linha" (não "0GB").
+- A linha TOTAL das duas tabelas mostra linhas e GB somados: "TOTAL (9 linhas · 225GB)" na Situação atual e na Nova proposta (no PDF do cliente: "TOTAL ATUAL (…)" e "TOTAL PROPOSTO (…)"). Na Nova proposta só contam as linhas móveis (renovação/incremento); fibra, passaporte e valores únicos não entram.
+- Proposta avulsa e Analisar Fatura não mudam (a Analisar Fatura já preenche os planos pela fatura).
+- Teste: `test_plano_atual_gb.js`.
+- **No ar 02/12/2026 15:30** (painel a0889914; backup `~/deploy_backups/painel_clientes_apex_20261202_antes_176.html`). Publicado sem a linha "Plano escolhido" da §167.2, que segue fora do ar.
+
+## §177 Meus leads: Em andamento dividido em níveis de follow-up pelo último contato (02/12/2026, pedido do Rafael)
+
+- Problema: depois que o lead ia para "Em andamento", o consultor quase não voltava nele, porque a coluna ficava cheia (ordenada pela chegada do lead) e o lead esquecido se perdia no meio.
+- No Quadro, a coluna **Em andamento** virou 4 colunas lado a lado, da mais urgente para a mais recente: **Urgente** (30 dias ou mais sem contato), **Nível 2** (15 a 29 dias), **Nível 1** (7 a 14 dias) e **Em dia** (hoje até 6 dias).
+- "Contato" = o mais recente entre a última ligação (manual ou discador), a última classificação/OBS (salvar OBS passa pela `leads_classificar`, que grava `classificado_em`) e a hora em que o lead foi pego — a mesma `kbUltimaAcao` do "parado há N dias". Dias contados no calendário de São Paulo. Lead sem nenhuma dessas datas (classificado ainda na planilha) vai para **Urgente**.
+- Dentro de cada nível, quem está há mais tempo sem contato fica no topo (sem data primeiro). O botão de ordem "pela chegada" saiu dessas colunas; continua em Sem resposta e Convertido.
+- O nível não se escolhe à mão: ligou ou salvou OBS, o cartão vai sozinho para Em dia na recarga seguinte. Arrastar de um nível para outro não faz nada; soltar num nível vindo de outra etapa abre o Classificar como Em andamento.
+- Só a tela do Quadro divide: no resto do painel o lead continua "Em andamento" (Lista e visões, Equipe, contadores, alertas, ficha). "Sem ligação" continua separada. Sem mudança no banco.
+- Testes: `test_leads_painel_hoje.js` (limites 6/7, 14/15, 29/30, sem data, ordem, arrastar, colunas na tela), ajustes em `test_leads_hoje.js` e `test_meus_leads_fase2.js`.
+- Junto foi a Renovação que estava no ar e não estava na main (publicada 02/12 15:49, painel 318042f8): transferir cliente na ficha (`rnTransferirFicha`, só gestor) e mensagens prontas de WhatsApp (`RN_WA_MSGS`/`rnWaTels`). Reconstruída a partir do painel no ar contra a base de onde ela partiu (123536a). Essa publicação das 15:49 tinha partido de uma cópia SEM a §176 e a tirou do ar; esta publicação devolve a §176. `test_renovacao_crm.js` ainda espera o botão antigo de WhatsApp (falha também na main + essa Renovação) — atualizar com quem fez a mudança.
+- **No ar 02/12/2026 17:05** (painel 44e98f9d; backup `~/deploy_backups/painel_clientes_apex_20261202_antes_177.html`). Publicado sem a linha "Plano escolhido" da §167.2, que segue fora do ar.
+
+## §178 Renovação: WhatsApp com mensagens prontas (01/12/2026, pedido do Anderson)
+
+- Na ficha da Renovação, o botão **WhatsApp ▾** abre um menu com 5 opções: 4 mensagens prontas (Aviso antecipado, Fidelidade já vencida, Foco em economia, Lembrete/follow-up) e **Abrir sem mensagem**.
+- A mensagem sai preenchida: `{nome}` = primeiro nome do contato, `{vendedor}` = consultor logado, `{sua empresa}` = Apex Smart Solutions, `{empresa do cliente}` = razão social, `{data}` = mês/ano em que completa 16 meses de base ("breve" se já completou). Textos em `RN_WA_MSGS` no `_template.html`.
+- Com mais de um telefone, escolhe-se o número no menu; os 5 links acompanham. A opção sugerida leva ★ (apto: "Fidelidade já vencida"; perto de apto: "Aviso antecipado"). O clique segue registrando o canal "WhatsApp" no acompanhamento.
+
+## §179 Renovação: transferir cliente na ficha (02/12/2026, pedido do Anderson)
+
+- Admin e supervisor transferem **um cliente** direto na ficha ("Transferir para outro consultor" + botão Transferir). Em lote continua valendo Lista → marcar clientes → "Passar para…".
+- Consultor não vê o campo e o banco também bloqueia (gatilho `renovacao_carteira_validar`); a troca fica no histórico do cliente. Consultor sem permissão pede a transferência a admin/supervisor.
+
+## §180 Pontuação do vendedor: gráfico circular na entrada do Dashboard (02/12/2026, pedido do Anderson)
+
+- No topo do **Dashboard de Produção** aparece o card "Pontuação do mês": anel com 4 trechos (um por indicador, cada um numa cor; a parte cheia é o atingimento na mesma cor), nota de 0 a 10 no centro e um cartão por indicador. Consultor vê só a própria; admin/supervisor escolhem o vendedor e o mês (últimos 6).
+- **Nota** = (pontos x peso) somados ÷ 10. Pesos: Biometria 3, Venda bruta 3, Banda Larga 3, Portabilidade 1 (assumido para fechar 10; trocar em `NT_INDICADORES`).
+- **Faixas** (0 / 4 / 6 / 8 / 10 pontos): Biometria <30% / 30–49,99 / 50–69,99 / 70–80 / >80. Banda Larga 0 / 1–3 / 4–5 / 6–7 / >7. Portabilidade 0–10% / 11–20 / 21–40 / 41–60 / >60. Venda bruta, escala **lead**: até R$ 800 / 801–1.250 / 1.251–1.600 / 1.601–2.000 / >2.000; escala **mailing portabilidade**: até R$ 500 / 501–900 / 901–1.100 / 1.101–1.600 / >1.600. Limites em `NT_FAIXAS`.
+- **Bases (mês escolhido, RPC `pontuacao_mes`)**: Biometria = contratos cadastrados no mês que saíram da fila Biometria para a fila Pedido ÷ contratos cadastrados. Portabilidade % = contratos com Portabilidade ÷ (contratos com Portabilidade + contratos com Linha Nova). Venda bruta = receita das linhas de voz (Novo, Portabilidade, Renovação, TT + Renovação e Transferência de titularidade) **ativadas** no mês, na regra da aba Fechamento (data da coluna Portabilidade, só etapas de ganho). Banda Larga = contratos de Banda Larga ativados no mês (data de ativação, senão data de instalação). Tudo por contrato (número do pedido distinto), não por linha. Conferido com o Caio em novembro: 80 contratos, 39 biometrias, R$ 2.219,53, 3 BL, 9 x 43 → nota 5,8.
+- **Botão "Como funciona" (02/12/2026)**: no cabeçalho do card, abre um painel com a fórmula da nota, o peso e a medição de cada indicador e as faixas de pontos em fichas (0/4/6/8/10). As faixas são geradas de `NT_FAIXAS` (nunca divergem do cálculo). Ao ver um vendedor, a faixa dele fica destacada e a escala de venda bruta dele é marcada "a sua"; no geral da operação nada é destacado.
+- **Visão do gestor (02/12/2026)**: admin e supervisor abrem no **geral** e escolhem no seletor: geral (Apex + Campinas), cada operação ou cada vendedor. No geral/operação, os valores são somados (conversão e portabilidade agrupadas, receita e BL somadas) e os pontos de cada indicador e a nota são a **média dos vendedores**, cada um na sua escala de venda bruta. **Supervisor só vê a própria operação** (por `profiles.operacao`); admin vê as duas (Isabelly, hoje admin, vê as duas). RPC `pontuacao_mes` filtra por operação; o cálculo ficou em `pontuacao_mes_todos` (uso interno). Migration `20261202170000_pontuacao_operacao.sql`.
+- **Biometria em destaque no Dashboard (03/12/2026)**: (1) a barra *Composição por Vendedor* ganhou a faixa **Biometria** (roxa), separada do Andamento — vale só para pedidos cuja etapa atual é BIOMETRIA; a categoria `biometria` vale também nas tabelas por etapa e nas legendas; (2) novo cartão **Em biometria** nos KPIs (quantidade e valor parados na fila) e selo roxo "⚠ N em biometria" nos cartões Valor Total e Pedidos; (3) o **ranking de vendas** (aba Ranking do Dashboard) conta só pedidos que **saíram da Biometria para Pedido** (`bio_ok`). Pedido ainda na fila ou que nunca passou por ela fica fora até sair. O histórico de etapas só cobre o que foi sincronizado desde que ele existe; pedidos anteriores sem registro não entram. A TV Vendas (`tv_ranking`) não mudou. Coluna `bio_ok` na view `producao_pedidos` (função `bio_ok_itens`, SECURITY DEFINER; view segue security_invoker). Migration `20261203100000_producao_pedidos_bio_ok.sql`.
+- **Destaque da conversão da biometria (02/12/2026)**: **card próprio** logo abaixo do card de pontuação (maior ofensor de venda perdida), com mês e seletor de vendedor/operação independentes; só acompanha os botões de operação do Dashboard. Medidor semicircular + indicadores: contratos que converteram (saíram da fila Biometria e foram para Pedido) ÷ contratos cadastrados no mês, nota da faixa, em biometria agora, perdidos (Biometria → Venda perdida/Devolvido), variação em p.p. contra o mês anterior e potencial se os parados convertessem. Gestor vê ranking por vendedor (fora quem tem menos de 10 contratos; clicar na linha abre o vendedor) com ordem escolhível. Acesso: consultor só a própria; supervisor só a própria operação; admin tudo. RPC `biometria_conversao_mes`; migration `20261202180000_biometria_conversao.sql`.
+- **Escala lead x mailing (automática, 02/12/2026)**: não há mais seleção manual. **No lead** no mês = recebeu lead pelo Meus leads no mês (distribuição automática ou "pegou"; redistribuição pelo gestor não conta) ou, no mês atual, está com a chave "pode pegar" ligada. No lead usa a escala **lead**; fora do lead usa a escala **mailing portabilidade**. O card mostra qual escala foi usada. Migration `20261202160000_pontuacao_no_lead.sql` (remove a tabela/função de marcação manual criadas antes no mesmo dia, sem uso).
+- **Acesso**: só por RPC (SECURITY DEFINER). O consultor recebe apenas o próprio usuário Neo (`consultor_neo`); admin/supervisor recebem todos com movimento no mês. Cores só por variáveis do painel (`--nt-1..4` mapeadas para sinal, andamento, grafite e cinza). Migration `20261202120000_pontuacao_vendedor.sql`; teste `test_pontuacao_vendedor.js`.
+
+- **03/12/2026 — Imagem "Instruções de envio de documentos" (Ferramentas → Biometria)**: texto trocado a pedido do Anderson. Agora só pede a **foto do rosto** (selfie), sem documento. Saudação "Olá, NOME." + "Você iniciou um pedido de compra e, para concluir o processo precisamos validar o seu pedido através da sua biometria." + caixa "Veja como é fácil" com 5 passos: (1) clicar no link e efetuar a validação; (2) permitir o acesso à câmera do celular e tirar a foto do rosto; (3) local iluminado; (4) selfie conforme solicitado; (5) Finalizar e aguardar a conclusão do pedido. A faixa vermelha com o logo e a saudação continuam da imagem-base; intro, caixa e passos são desenhados no canvas (`gerarImagemBiometriaEmail`).
+
+## §181 Proposta: Claro Monitor soma no valor da linha e GB atual por linha (03/12/2026, pedido do Anderson)
+
+- **Claro Monitor na soma**: o Monitor lançado em "Outras ofertas" (extras tipo `monitor`) ficava só no total do modelo; as tabelas do Word e dos dois PDFs somam as linhas visíveis e o deixavam de fora. Agora ele é **somado ao valor da linha móvel** (rateado pela quantidade de linhas; a descrição vira "N× GB + Claro Monitor — R$ X/linha") e o total da tabela passa a bater com o total da proposta. Sem linha móvel na proposta, entra como linha "Claro Monitor". O Monitor já incluso no plano (§145/§168) continua como era.
+- **GB atual de cada linha**: a Situação Atual do documento mostra "N× GB — R$/linha" e o total "(X linhas · Y GB)" (§176). A base de clientes não traz GB, então o campo GB do plano atual fica destacado em vermelho enquanto vazio e, ao gerar o Word/PDF, o painel avisa quando falta GB. Vindo de "Analisar fatura", o GB já vem de cada linha da fatura.
+- Testes: `test_outras_ofertas.js` atualizado (a soma da tabela = total da proposta).
+
+## §182 Ferramentas > Aparelhos: tabela de preços com 12x e 24x (03/12/2026, pedido do Anderson)
+
+- Nova aba **Aparelhos** no grupo Ferramentas (todos os perfis). O consultor filtra por **marca**, busca o **modelo** e escolhe o **plano**; a lista mostra o preço do aparelho naquele plano, a parcela em **12x** (cartão de crédito, **linha nova**) e em **24x** (**portabilidade e renovação**). Clicar numa linha abre todos os planos daquele modelo.
+- Cálculo: parcela = preço ÷ 12 (ou ÷ 24), arredondada em centavos, sem juros. É a mesma conta da regra da própria tabela (R$ 48,00 = 24 × R$ 2,00 ou 12 × R$ 4,00).
+- Colunas de plano da Tabela PME: **Híbrido** (6 a 150GB), **Claro Pós Claro Empresas Renovação** (20 a 100GB) e **Claro Total Individual** (200GB 5G), mais o **preço base** (à vista no cartão) e o **total compartilhado**, que vale para planos abaixo de 6GB (regra 3 da tabela). As regras gerais da planilha aparecem em "Regras da tabela".
+- **Subir nova tabela**: admin e supervisor, na própria aba (planilha .xlsx no layout da Tabela PME). O painel lê o cabeçalho FABRICANTE, os grupos de plano e as colunas "NNGB", mostra o resumo e só importa ao clicar em "Importar tabela"; a nova substitui a anterior para todos.
+- Os preços ficam no Supabase (`aparelhos_tabela`, `aparelhos_info`, leitura só para usuário logado), **não no repositório nem no HTML**, que é público. Escrita só por `aparelhos_importar` (SECURITY DEFINER, admin/supervisor). Migration `20261203120000_aparelhos_tabela.sql` (só estrutura, sem preços).
+- Conferido na planilha de novembro/2026: 134 modelos (Apple, Jovi, Motorola, Samsung). A linha **MOTO EDGE 70 5G 512GB CRYSTALS BY SWAROVSKI** parece ter erro na planilha (preço base R$ 1.199, mas R$ 3.699 no plano de 200GB 5G e R$ 1.249 no de 6GB): o painel mostra o que está na planilha.
+
+- **04/12/2026 — Mesa do Supervisor > Biometria: filtro por cadastro ou atualização**: ao lado das datas "de/até" há o seletor **Filtrar por**: *Entrada na etapa* (padrão, como antes), *Cadastro do pedido* ou *Atualização do pedido*. O campo escolhido vale para o filtro de datas e para a ordem ("mais antigas/mais novas primeiro"). A tabela mostra "cadastro dd/mm · atualiz. dd/mm" sob "Na etapa há" e o Excel ganhou as colunas Cadastro e Atualização. As datas vêm da função `mesa_biometria_datas()` (só admin/supervisor; cadastro = o mais antigo das linhas do pedido, atualização = o mais recente), sem alterar `mesa_biometria`. Migration `20261204100000_mesa_biometria_datas.sql`.
+
+## §183 Ferramentas > Aparelhos > Cores e códigos (03/12/2026, pedido do Rafael)
+
+- A aba **Aparelhos** (§182) ganha duas sub-abas: **Preços** (a tabela da §182, sem mudança) e **Cores e códigos**. A nova lista, por marca, cada **modelo + memória** com todas as **cores** e o **código do aparelho** de cada cor (o "Cod Aparelho" usado nas reservas). Filtro por marca e busca por modelo, cor ou código.
+- **Só catálogo**: não mostra quantidade em estoque. As abas por marca e a aba "Din" da planilha trazem números diferentes para o mesmo código.
+- **Subir estoque do dia**: admin e supervisor sobem o "Estoque de aparelhos diário" (.xlsx) na própria sub-aba. O painel lê toda aba que tenha as colunas "Cod Aparelho" e "Aparelho" (marcas e Din), junta sem repetir código e pega só celular (descrição começando com "AP"; roteador fica de fora). A aba de reservas (com CNPJ) **não é lida**. A lista nova substitui a anterior.
+- Separação do nome: "AP 5G MARCA MODELO 256GB COR" → marca, modelo, memória (GB/TB, também "512PRETO") e cor. "DS" (dual chip) não é cor; "IPHONE17 PROMAX" vira "IPHONE 17 PRO MAX". As siglas conhecidas viram nome (PTO = Preto, AZL = Azul, GFTE = Grafite, TIT = Titânio, IMP = importado...). Sigla ambígua ou desconhecida (PT, NT, MD, JB, VLT...) aparece como veio, e passar o mouse mostra a descrição completa da planilha.
+- Banco: `aparelhos_cores` (leitura só para usuário logado) e `aparelhos_cores_importar` (SECURITY DEFINER, admin/supervisor). Migration `20261203180000_aparelhos_cores.sql`. Teste: `test_aparelhos_cores.js`.
+
+## §184 Alerta de Biometria em tela cheia para o consultor + sync de 5 em 5 min (03/12/2026, pedido do Rafael)
+
+Pedido do Rafael: "a partir do momento em que o pedido é movido para a etapa BIOMETRIA, o consultor deverá receber um
+alerta MUITO visível para que ele LIGUE para esse cliente / mande mensagem do link da biometria [...] que pegue a tela
+inteira e que ele tenha que minimizar o aviso ou fechar para voltar ao painel."
+
+- **Status:** **NO AR.** Sync de 5 min desde 03/12 17:22 (SP). Banco aplicado em 04/12 ~15:45 (check SQL "RESULTADO: ok
+  (§184)"); painel publicado em 04/12 16:08 (SP), com ok do Rafael — MD5 `44cfe77fc73fc5c8bc5f8e821f37f4f6`, backup
+  `~/deploy_backups/painel_clientes_apex_20261204_190819_antes_alerta_biometria.html` (o ar era idêntico à oficial/main,
+  `3416f23d…`). Alerta ligado em 04/12 16:08:58 (`ligado_desde`). RPC `producao_sync_agora` e
+  `config.producao_sync_agora_em` removidas logo depois.
+- **Sync de produção a cada 5 min (parte A):** job 1 `0-35/5,45-55/5 10-22 * * *` (UTC). Teste de 03/12: de 3 em 3 min a
+  API de carga devolveu **429 "Limite de três execuções em dez minutos por estrutura"** (a 4ª em 10 min); de 5 em 5 min,
+  tudo ok, inclusive com a exportação do :41 no meio. Cada rodada pede os últimos 25 min, então uma falha não perde dado.
+  Antes a biometria chegava ao banco 5,3 min (mediana) / 11 min (p90) depois do NEO; agora ~2,5 / ~4,5 min.
+- **Botão "Atualizar dashboard agora" (seção 106) removido**: não sobra vaga no limite da API.
+- **Quem recebe:** só **consultor** com vínculo NEO (`consultor_neo`), em qualquer aba do painel. Admin/supervisor não.
+- **Pendente** (RPC `minhas_biometrias_pendentes()`, security definer): o pedido está **agora** em `BIOMETRIA (NEOCRM)`, a
+  última entrada em biometria no `producao_etapa_historico` é ≥ `config.biometria_alerta.ligado_desde` e não existe ação
+  em `biometria_contatos` depois dessa entrada. Saiu da biometria → some sozinho; voltou → alerta de novo. Sem a linha
+  `biometria_alerta` no `config` = desligado.
+- **Telefone** (o pedido não traz): 1º o do formulário do **lead** (mesmo CNPJ), 2º o número em que o consultor ligou no
+  **discador** (prefere ligação com conversa), 3º o cadastro de **clientes**. Em 03/12 isso cobria 560 de 595 pedidos
+  (94%); `clientes` sozinho cobria 3%. Sem telefone: o cartão avisa para pegar o número no NEO.
+- **Tela cheia** (`#baTela`, módulo `ba*` no `_template.html`): "BIOMETRIA — LIGUE AGORA", um cartão por pedido (cliente,
+  CNPJ, pedido, valor, há quanto tempo entrou) com **Ligar** (`tel:`), **WhatsApp** (mensagem de biometria do Pedidos
+  Parados) e **Já falei com o cliente**; botão **Abrir aba Biometria** (imagem e link). Cada ação grava em
+  `biometria_contatos` (RPC `registrar_biometria_contato`) e tira o cartão; erro ao gravar devolve o cartão com o aviso
+  dentro da tela (os avisos de canto ficam por baixo dela).
+- **Minimizar** (botão ou Esc): vira um selo vermelho no topo ("N biometrias esperando — abrir"); a tela volta sozinha a
+  cada **10 min** enquanto houver pendente. Pedido novo abre na hora.
+- **Som:** 3 bips (880/660/880 Hz) a cada **20 s** com a tela aberta; com várias abas, só uma toca (trava de 15 s no
+  navegador). **Notificação do Windows** para cada pedido novo (se o consultor deu permissão) e título da aba com
+  `(N) BIOMETRIA ·`. Ações e "minimizar" passam entre abas por `BroadcastChannel('apex-biometria')`.
+- **Consulta** a cada **30 s**, mesmo com a aba escondida. A RPC leva ~16 ms (o telefone só é procurado para os pendentes;
+  procurando para todos os pedidos em biometria levava 890 ms).
+- **Arquivos:** `supabase/migrations/20261203170000_sync_producao_5min.sql` (cron + remove o botão — aplicar o drop só
+  depois do painel novo no ar) e `20261203180000_alerta_biometria.sql`; check `supabase/tests/alerta_biometria_check.sql`
+  (termina em "RESULTADO: ok (§184)"); testes `test_alerta_biometria.js` e `test_sync_agora.js` (sem a parte do botão).
+- **Ligar:** `insert into config (chave, valor, atualizado_em) values ('biometria_alerta', json_build_object('ligado_desde', now())::text, now());`
+  **Desligar:** `delete from config where chave = 'biometria_alerta';`
+- **Fora do escopo:** alerta para supervisor/admin, alerta fora do painel (celular), relatório de tempo de reação (os dados
+  ficam em `biometria_contatos`), sync rápida depois das 20h.
+- **Spec e plano:** `docs/superpowers/{specs,plans}/2026-12-03-alerta-biometria*`.
+
+## §185 Menu mais enxuto: saem Gerar Proposta, Funil e Digital; Mesa do Supervisor vai para Meus leads (04/12/2026, pedido do Rafael)
+
+- **Gerar Proposta e Funil** saem do menu de **quem vê a Renovação** (admin, supervisor e o time de renovação), porque os dois já estão dentro dela (subaba Proposta da §143.2 e Kanban). Quem não vê a Renovação (consultores de leads, Campinas) **continua** com as duas abas, para não perder a proposta avulsa e a análise de fatura. O painel da Gerar Proposta continua existindo por baixo, porque a Renovação move o formulário dele para a subaba (`rnMoverProposta`). O "Ver funil completo" do Dashboard leva quem vê a Renovação ao Kanban dela.
+- **Digital** (`panel-conversao`, a tela antiga da planilha, §48/§61) sai do menu de todos: os leads vivem em Meus leads desde a virada de 27/10 (§112), e a Conversão já é sub-aba de Meus leads (§138.1). O código da tela antiga fica sem acesso pelo menu.
+- **Mesa do Supervisor** sai do menu e vira a sub-aba **Mesa do Supervisor**, a última de Meus leads, **só para admin e supervisor** (`canSeeMesa`, como antes). Ela não depende do modo do Kanban (`kbPodeVer`): o gestor vê a Mesa mesmo que o Kanban não carregue. Nela somem a busca de lead, o filtro de consultor e o resumo, porque a Mesa tem os filtros dela. A atualização automática de 2 em 2 minutos só recarrega a Mesa quando ela está aberta (`mesaVisivel`).
+- Só painel; banco sem mudança. Testes: `test_mesa_supervisor.js`, `test_renovacao_abas_time.js`, `test_conversao_vendas.js`, `test_conversao_leads.js`, `test_meus_leads_redesign.js`, `test_reorganizacao_abas.js`.
+
+- **04/12/2026 — Dashboard > Conversão da biometria: base cadastro ou atualização**: o card ganhou o seletor **Cadastro do pedido** (padrão) / **Atualização do pedido**, que define qual data coloca o contrato no mês (e no mês anterior da comparação). Em *Atualização*, entram contratos de qualquer cadastro que tiveram atualização no mês, então o total de contratos sobe e a conversão deixa de ser "dos cadastrados no mês". RPC `biometria_conversao_mes(p_mes, p_base)`; migration `20261204110000_biometria_conversao_base.sql`.
+
+- **04/12/2026 — Conversão da biometria: filtro de datas (de/até)**: o card aceita um período livre no lugar do mês (para ver a conversão depois de um alinhamento). Com "de" preenchido, o mês fica desabilitado; "até" vazio vale até hoje; os dois dias entram. A comparação passa a ser com o **período anterior de mesmo tamanho**, logo antes. "Limpar datas" volta ao mês. Vale junto com a base cadastro/atualização. RPC `biometria_conversao_mes(p_mes, p_base, p_de, p_ate)`; migration `20261204120000_biometria_conversao_periodo.sql`.
+
+## 186. Mesa > Viabilidade de banda larga (04/12/2026)
+
+- Nova sub-aba **Viabilidade** na Mesa do Supervisor (admin e supervisor). RPC `mesa_viabilidade_enderecos(p_de, p_ate)` lê o endereço de instalação (`cepInstalacao`, `numeroInstalacao`, `logradouroInstalacao`, cidade/UF) de `producao_neo_raw` e devolve um registro por pedido, filtrado pela data de cadastro.
+- No navegador, cada pedido é geocodificado (CEP + número, chave Google já cadastrada) e comparado com o KMZ da cidade (raio de 150 m, mesma regra da ferramenta de cobertura). Cidade sem KMZ não é geocodificada e aparece como "Sem KMZ da cidade".
+- Resultado é estimativa por proximidade; não substitui a confirmação oficial da Claro. Exporta Excel por consultor. Teste: `test_viabilidade.js`.
+
+## §187 Visão Diária: todo pedido cadastrado no dia + busca paginada com ordem fixa (04/12/2026, pedido do Rafael)
+
+- **Problema:** no mesmo dia a Visão Diária da Apex mostrou 17, 21, 18, 32 e 33 linhas, enquanto o banco só subia (22 linhas às 19h). Causa: `fetchAllRows` busca `producao_pedidos` (≈4.300 linhas, 5 páginas de 1000) com `.range()` **sem `.order()`**. Sem ordem, o Postgres devolve cada página na ordem física das linhas, e o upsert da sincronização (de 5 em 5 min) move justamente os pedidos do dia: entre uma página e outra eles **sumiam ou vinham repetidos**. O número na tela dependia do momento da carga.
+- **Correção:** as 6 buscas paginadas de `producao_pedidos` no painel (Dashboard: carga e atualização automática; Boletim; Fechamento; reconciliação; Digital) usam `.order('id')`. Comentário em `fetchAllRows` avisa que toda busca paginada precisa de ordem numa coluna única. Teste estrutural em `test_visao_diaria.js` confere as 6.
+- **Regra nova (pedido do Rafael):** a Visão Diária é "quantas vendas subiram no NEO hoje" — conta **todo pedido cadastrado no dia, em qualquer etapa**. Sai a exclusão de `AGUARDANDO INTERACAO` e `PROPOSTA` da §16.16. ARQUIVADO (duplicata) continua fora (descartado na carga e apagado pela sincronização). Linhas seguem sendo só os grupos `VOZ -`.
+- **Vai junto (fonte única `resumoDiaria`):** relatórios das 17h e 21h e o Boletim da Manhã passam a contar também esses pedidos. O Ranking (§164) **não muda** (tem regra própria, `RANKING_ETAPAS_FORA`).
+- **No ar:** 04/12/2026 19:28 (SP), painel `cc7977a2` (antes `a2d07d7b`, backup em `~/deploy_backups/`). Abas já abertas precisam de F5 para pegar a correção.
+- **Contratos = pedidos do NEO (04/12, 2ª parte):** a Visão Diária deixa de juntar fibra + móvel do mesmo CNPJ num contrato só (convergência da §16.15). Cada pedido do NEO conta 1, para bater com a contagem do NEO (dia 04/12: NEO 19, painel 18 porque juntava 49669046 + 49669052). Só a Visão Diária (e o que usa `resumoDiaria`) muda; a Projeção de Ganho segue com a regra dela.
+- **Cache do HTML:** o servidor (Hostinger/hcdn) servia o painel sem `Cache-Control`, então o navegador podia continuar com o HTML antigo depois de uma publicação. O `.htaccess` passa a mandar `Cache-Control: no-cache` para `.html` (o navegador revalida a cada carga; sem mudança, volta 304).
+- **Fica para depois:** outras buscas com `fetchAllRows` sem ordem (leads, clientes etc.) têm o mesmo risco quando passam de 1000 linhas.
+
+## 188. Mesa > CNPJs reativados (05/12/2026)
+
+- Nova sub-aba na Mesa do Supervisor (admin e supervisor). RPC `mesa_cnpj_inaptos()` lista os leads com status "CNPJ INAPTO" (não apagados, CNPJ de 14 dígitos). O navegador reconsulta cada um na Edge Function `verificar-cnpj` já existente (BrasilAPI, CNPJ.ws de reserva; cache de 10 min) e mostra só os que voltaram a ficar ATIVA, com consultor, celular e link para o comprovante da Receita.
+- As fontes grátis atualizam 1 vez por mês (§136): confira no comprovante oficial antes de ligar. Exporta Excel. Teste: `test_cnpj_reativados.js`.
+
+## §189 Dashboard: sub-abas no topo, Pontuação com aba própria e três vendedores fora (05/12/2026, pedido do Rafael)
+
+- **Sub-abas no topo:** a barra segmentada `#dashAbas` (mesmo componente `.kbSeg` de Meus leads) fica logo abaixo do seletor de operação. Ordem: **Pontuação** (card da pontuação + "Meu dia" do consultor) · **Conversão da biometria** · e as abas do Dashboard de Produção (Visão Geral, Cadastro Diário, Visão Diária, Ranking, Pedidos em Alerta, Vendas Perdidas, Projeção de Ganho). As abas do Dashboard são lidas dos botões `.tab-btn` do iframe, que já tiram as de admin/supervisor de quem não pode ver, e abertas com o `switchTab` dele. Abre sempre na Pontuação; trocar de operação recria o iframe e a aba escolhida volta. Sem pontuação nem biometria (perfil sem vínculo no NEO), a barra começa na Visão Geral.
+- **Layout do iframe:** fora do Modo TV, o iframe não mostra mais a faixa bordô com os logos, o título, o "registros carregados" nem as próprias abas; sobra só "Atualizado em" à direita, com fundo transparente e sem margem própria (o conteúdo alinha com os cards da página). No Modo TV (tela cheia na TV da sala) a faixa com os logos continua.
+- **Área escondida:** a área fora da aba fica com altura 0 (`.dashOculto`), não `display:none`, para o iframe montar gráficos e tabelas com a largura real mesmo carregando escondido.
+- **Bruno Gasques, Silvana Faria e Gabriel da Silva Gomes:** saem do Dashboard (todas as sub-abas), do Boletim da Manhã, da Pontuação e da Conversão da biometria; **continuam no Fechamento** (como Danilo e Gabriel Macedo, §106). Produção/Boletim: nomes do NEO em `PRODUCAO_FORA_DO_DASHBOARD`. Pontuação e Biometria vêm por login com o nome do perfil, então o filtro é pelo id do NEO (`NEO_IDS_FORA_DO_DASHBOARD`: 103427, 103790, 103489). Os logins deles não foram mexidos.
+- Teste: `test_dashboard_abas.js`.
+
+## 190. Dashboard: filtro por Cadastro vale também para o Concluído (07/12/2026)
+
+- **Problema relatado pelo Rafael:** com "Cadastro" marcado, a Visão Geral não respeitava o período. Pela §113, o Concluído sempre contava pela data de ativação, qualquer que fosse o campo escolhido. Em dezembro isso trazia 19 concluídos cadastrados antes de 01/12 e deixava de fora 3 cadastrados em dezembro.
+- **Regra nova:** com **Cadastro** marcado, o Concluído conta pela **data de cadastro**, como as demais etapas. Com **Atualização** (o padrão), continua a §113: data de ativação (Portabilidade; Banda Larga sem ela usa a Instalação), batendo com o Fechamento.
+- **Alcance:** Visão Geral, Visão Diária e Cadastro Diário, que usam as mesmas linhas filtradas.
+- **Onde:** `applyFilters()` do template embutido (`PRODUCAO_DASHBOARD_TPL_B64`).
+- **Teste:** `test_dashboard_concluido_portabilidade.js` (as verificações de Cadastro foram trocadas pela regra nova).

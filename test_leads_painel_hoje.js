@@ -125,7 +125,7 @@ try{
   barra.querySelector('[data-kb-filtro="parado"][data-valor="5+"]').click();
   eq(kbEstado.filtros.parado, '5+', 'clicar no botão liga o filtro');
   eq(document.querySelector('#kbBoard .kbCol[data-kb-col="novos"] .kbConta').textContent, '1', 'coluna filtrada');
-  eq(document.querySelector('#kbBoard .kbCol[data-kb-col="andamento"] .kbConta').textContent, '0', 'coluna zerada mostra 0');
+  eq(KB_NIVEIS.map(n => document.querySelector('#kbBoard .kbCol[data-kb-col="' + n + '"] .kbConta').textContent).join(), '0,0,0,0', 'colunas de follow-up zeradas mostram 0');   // §177: Em andamento virou 4 níveis
   barra.querySelector('[data-kb-filtro="cidade"][data-valor="Campinas"]').click();
   eq(kbEstado.filtros.cidade, 'Campinas', 'opção da lista liga o filtro');
   assert(String(window.localStorage.getItem('kbFiltros')).includes('Campinas'), 'filtros guardados no navegador');
@@ -344,7 +344,7 @@ try{
   ];
   kbTrocarAba('quadro');
   kbRender();
-  eq([...document.querySelectorAll('#kbBoard .kbCol')].map(c => c.dataset.kbCol), ['livres', 'semlig', 'novos', 'andamento', 'semresp', 'convertido', 'perdido'], 'Quadro com a coluna Sem resposta depois de Em andamento');
+  eq([...document.querySelectorAll('#kbBoard .kbCol')].map(c => c.dataset.kbCol), ['livres', 'semlig', 'novos', 'and3', 'and2', 'and1', 'and0', 'semresp', 'convertido', 'perdido'], 'Quadro com a coluna Sem resposta depois dos níveis de Em andamento (§177)');
   eq(document.querySelector('#kbBoard .kbCol[data-kb-col="semresp"] h4').textContent, 'Sem resposta', 'título da coluna');
   eq(document.querySelector('#kbBoard .kbCol[data-kb-col="semresp"] .kbConta').textContent, '2', 'Sem resposta conta os dois status');
   eq(document.querySelector('#kbBoard .kbCol[data-kb-col="perdido"] .kbConta').textContent, '1', 'Perdido fica só com o resto');
@@ -369,26 +369,42 @@ try{
   const OD = (id, dias, extra) => Object.assign({ aba: 'OUTUBRO', lead_id: id, nome: 'Zz ' + id, categoria: 'andamento', status: 'EM NEGOCIAÇÂO', livre: false, ligacoes: 1,
     criado_em_lead: new Date(Date.now() - dias * 86400000).toISOString() }, extra || {});
   const LO = [OD('o2', 2, { retorno_em: '2026-11-01' }), OD('o9', 9), OD('o5', 5, { retorno_em: '2026-10-29' })];
-  eq(kbMontar(LO, { andamento: 'antigo' }).andamento.map(l => l.lead_id), ['o9', 'o5', 'o2'], 'Em andamento: mais antigo primeiro (pela chegada)');
-  eq(kbMontar(LO, { andamento: 'novo' }).andamento.map(l => l.lead_id), ['o2', 'o5', 'o9'], 'Em andamento: mais novo primeiro');
-  const LO2 = LO.map(l => l.lead_id === 'o5' ? Object.assign({}, l, { status: 'AGENDADO RETORNO', retorno_em: '2026-12-30', classificado_em: new Date().toISOString() }) : l);
-  eq(kbMontar(LO2, { andamento: 'antigo' }).andamento.map(l => l.lead_id), ['o9', 'o5', 'o2'], 'reclassificar não muda a posição do cartão');
+  // §177: Em andamento não ordena mais pela chegada; os 4 níveis ordenam pelo último contato (mais antigo no topo)
   const LC = [OD('c1', 3, { categoria: 'convertido' }), OD('c2', 8, { categoria: 'convertido', classificado_em: new Date().toISOString() })];
   eq(kbMontar(LC, { convertido: 'antigo' }).convertido.map(l => l.lead_id), ['c2', 'c1'], 'Convertido também ordena pela chegada');
-  // tela: botão no cabeçalho das 3 colunas, alterna e guarda
+  // ==== §177 níveis de follow-up (02/12) ====
+  const AG = Date.parse('2026-12-02T15:00:00-03:00');
+  const haDias = (n) => new Date(AG - n * 86400000).toISOString();
+  const NV = (id, dias, extra) => Object.assign({ aba: 'DEZEMBRO', lead_id: id, nome: 'Zz ' + id, categoria: 'andamento', status: 'EM NEGOCIAÇÂO', livre: false, ligacoes: 1,
+    criado_em_lead: haDias(60), classificado_em: dias === null ? null : haDias(dias) }, extra || {});
+  [[0, 'and0'], [6, 'and0'], [7, 'and1'], [14, 'and1'], [15, 'and2'], [29, 'and2'], [30, 'and3'], [90, 'and3']]
+    .forEach(([d, n]) => eq(kbNivelFollowup(NV('x', d), AG), n, d + ' dias sem contato → ' + n));
+  eq(kbNivelFollowup(NV('x', null), AG), 'and3', 'sem nenhuma data → Urgente');
+  eq(kbNivelFollowup(NV('x', 40, { ultima_ligacao: haDias(1) }), AG), 'and0', 'ligação recente conta como contato');
+  eq(kbNivelFollowup(NV('x', 40, { pego_em: haDias(10) }), AG), 'and1', 'pego há 10 dias sem outro contato → Nível 1');
+  const LN = [NV('n20', 20), NV('n45', 45), NV('n1', 1), NV('nsem', null), NV('n16', 16), NV('n8', 8), NV('n33', 33)];
+  const mN = kbMontar(LN, kbLerOrdens(), AG);
+  eq(mN.and3.map(l => l.lead_id), ['nsem', 'n45', 'n33'], 'Urgente: sem data primeiro, depois o contato mais antigo');
+  eq(mN.and2.map(l => l.lead_id), ['n20', 'n16'], 'Nível 2 pelo contato mais antigo');
+  eq(mN.and1.map(l => l.lead_id), ['n8'], 'Nível 1');
+  eq(mN.and0.map(l => l.lead_id), ['n1'], 'Em dia');
+  eq(mN.andamento.length, 7, 'a coluna lógica Em andamento continua com todos');
+  eq(kbGrupoDaColuna('and2'), 'andamento', 'soltar num nível classifica como Em andamento');
+  eq(kbAcaoDoArraste('andamento', 'and0'), null, 'mudar de nível arrastando não abre o Classificar');
+  eq(kbAcaoDoArraste('novos', 'and3'), 'classificar', 'de Meus novos para um nível abre o Classificar');
+  eq(kbAcaoDoArraste('livres', 'and0'), null, 'Livres não vai direto para um nível');
+  // tela: 4 colunas no lugar de Em andamento, botão de ordem só em Sem resposta e Convertido
   currentUser = { id: 'u-pode', nome: 'Zzpode Teste', role: 'consultor' };
   kbEstado.filtros = {};
-  kbEstado.leads = LO;
+  kbEstado.leads = LN.map(l => Object.assign({}, l, { classificado_em: l.classificado_em && new Date(Date.now() - (AG - Date.parse(l.classificado_em))).toISOString() }));
   kbTrocarAba('quadro');
   kbRender();
-  eq([...document.querySelectorAll('#kbBoard [data-kb-ordem]')].map(b => b.dataset.kbOrdem), ['andamento', 'semresp', 'convertido'], 'botão de ordem só em Em andamento, Sem resposta e Convertido');
-  const bOrd = document.querySelector('#kbBoard [data-kb-ordem="andamento"]');
-  const antesOrd = kbEstado.ordens.andamento;
-  bOrd.click();
-  assert(kbEstado.ordens.andamento !== antesOrd, 'clicar troca a ordem');
-  eq([...document.querySelectorAll('#kbBoard .kbCol[data-kb-col="andamento"] .kbCard')].map(c => c.dataset.id), kbEstado.ordens.andamento === 'novo' ? ['o2', 'o5', 'o9'] : ['o9', 'o5', 'o2'], 'coluna redesenha na ordem escolhida');
-  assert(document.querySelector('#kbBoard [data-kb-ordem="andamento"]').textContent.includes(kbEstado.ordens.andamento === 'novo' ? 'Mais novo' : 'Mais antigo'), 'rótulo do botão acompanha');
-  assert(String(window.localStorage.getItem('kbOrdens')).includes('"andamento"'), 'ordem guardada no navegador');
+  eq([...document.querySelectorAll('#kbBoard .kbCol')].map(c => c.dataset.kbCol).join(), 'livres,semlig,novos,and3,and2,and1,and0,semresp,convertido,perdido', 'ordem das colunas no Quadro');
+  eq(['and3', 'and2', 'and1', 'and0'].map(n => document.querySelector('#kbBoard .kbCol[data-kb-col="' + n + '"] h4').textContent).join(), 'Urgente,Nível 2,Nível 1,Em dia', 'títulos dos níveis');
+  eq(['and3', 'and2', 'and1', 'and0'].map(n => document.querySelector('#kbBoard .kbCol[data-kb-col="' + n + '"] .kbConta').textContent).join(), '3,2,1,1', 'contagem por nível');
+  eq([...document.querySelectorAll('#kbBoard .kbCol[data-kb-col="and3"] .kbCard')].map(c => c.dataset.id), ['nsem', 'n45', 'n33'], 'Urgente na tela, mais esquecido no topo');
+  eq([...document.querySelectorAll('#kbBoard [data-kb-ordem]')].map(b => b.dataset.kbOrdem), ['semresp', 'convertido'], 'botão de ordem só em Sem resposta e Convertido');
+  assert(!document.querySelector('#kbBoard .kbCol[data-kb-col="andamento"]'), 'a coluna única Em andamento saiu do Quadro');
   // ==== mais testes entram aqui ====
 
   console.log('--- RESULTADO:', ok, 'passaram,', fail, 'falharam ---');

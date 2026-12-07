@@ -198,10 +198,10 @@ try{
   await kbAplicarPermissao();
   await kbCarregar();
   kbTrocarAba('quadro');
-  const colAnd = () => document.querySelector('#kbBoard [data-kb-col="andamento"]');
+  const colAnd = () => document.querySelector('#kbBoard [data-kb-col="and0"]');
   eq(colAnd().querySelectorAll('.kbCard').length, 100, 'coluna mostra no máximo 100 cartões');
-  assert(colAnd().querySelector('[data-kb-vermais="andamento"]').textContent.includes('10'), '"Ver mais (10)" na coluna');
-  colAnd().querySelector('[data-kb-vermais="andamento"]').click();
+  assert(colAnd().querySelector('[data-kb-vermais="and0"]').textContent.includes('10'), '"Ver mais (10)" na coluna');
+  colAnd().querySelector('[data-kb-vermais="and0"]').click();
   eq(colAnd().querySelectorAll('.kbCard').length, 110, 'Ver mais mostra o resto');
   assert(!document.querySelector('#kbBoard [data-kb-col="perdido"] .kbCard') && document.querySelector('#kbBoard [data-kb-abrircol="perdido"]'), 'Perdido recolhido não monta cartões');
   // recarga com os mesmos dados não refaz a coluna (mesmo nó no DOM)
@@ -209,11 +209,11 @@ try{
   kbRender();
   assert(colAnd().querySelector('.kbCard') === noAntes, 'coluna sem mudança não é redesenhada');
   // telefone abre em aba nova; WhatsApp monta o link só no clique
-  const tel = document.querySelector('#kbBoard [data-kb-col="andamento"] a[data-kb-contato="ligar"]');
+  const tel = document.querySelector('#kbBoard [data-kb-col="and0"] a[data-kb-contato="ligar"]');
   assert(tel && tel.hasAttribute('data-kb-ligar') && !String(tel.getAttribute('href')).startsWith('tel:'), 'telefone do cartão não usa mais tel: (abre o ProContact)');
   assert(!document.getElementById('kbBoard').innerHTML.includes('wa.me'), 'cartão não carrega o link do WhatsApp pronto');
   const abertos = []; const openOrig = window.open; window.open = (u) => { abertos.push(String(u)); return null; };
-  document.querySelector('#kbBoard [data-kb-col="andamento"] [data-kb-whats]').click();
+  document.querySelector('#kbBoard [data-kb-col="and0"] [data-kb-whats]').click();
   window.open = openOrig;
   assert(abertos.length === 1 && abertos[0].includes('wa.me/5511900000001'), 'clique no WhatsApp abre a conversa');
   // §126.2: a faixa do Perdido recolhido mostra a contagem e abre a coluna

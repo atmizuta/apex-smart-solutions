@@ -14,7 +14,7 @@ function assert(cond, msg){ if(cond){ ok++; } else { fail++; console.log('FALHOU
 
 const d = (dia) => dia + 'T00:00:00-03:00';
 const ped = (o) => Object.assign({ numero_pedido: 'P' + Math.random().toString(36).slice(2, 8), etapa: 'CONCLUIDO (NEOCRM)',
-  quantidade: 1, valor: 0, produto: '', cadastro: d('2026-11-10'), atualizacao: d('2026-11-10'), tag: '' }, o);
+  quantidade: 1, valor: 0, produto: '', cadastro: d('2026-11-10'), atualizacao: d('2026-11-10'), tag: '', bio_ok: true }, o);
 // hoje = segunda 23/11/2026
 const FIXTURE = [
   // ANA: 3 linhas (10/11) + 2 hoje = 5 linhas, R$ 250; Monitor 5; aparelho caro (não conta em nada)
@@ -86,6 +86,19 @@ assert(!w.rankingConta('VENDA PERDIDA (NEOCRM)') && !w.rankingConta('DEVOLVIDO (
   && !w.rankingConta('AGUARDANDO INTERACAO (NEOCRM)') && !w.rankingConta('Aguardando Interação'), 'etapas fora');
 assert(w.rankingConta('BIOMETRIA (NEOCRM)') && w.rankingConta('CONCLUIDO (NEOCRM)') && w.rankingConta('ENTREGA (NEOCRM)'), 'etapas em andamento contam');
 
+// 03/12/2026: biometria em destaque (categoria própria, KPI e faixa na composição)
+assert(w.etapaCategory('BIOMETRIA (NEOCRM)') === 'biometria' && w.etapaCategory('PEDIDO (NEOCRM)') === 'andamento', 'Biometria é categoria própria; as outras etapas seguem como antes');
+{
+  const bioRows = [{ usuario: 'ANA TESTE', etapa: 'BIOMETRIA (NEOCRM)', valor: 100 }, { usuario: 'ANA TESTE', etapa: 'BIOMETRIA (NEOCRM)', valor: 50 }, { usuario: 'ANA TESTE', etapa: 'CONCLUIDO (NEOCRM)', valor: 400 }];
+  w.renderKpis(bioRows);
+  const q = (id) => w.document.getElementById(id).textContent;
+  assert(q('kpiBio') === '2' && /150/.test(q('kpiBioVal')), 'KPI Em biometria: 2 pedidos, R$ 150');
+  assert(/2 em biometria/.test(q('kpiCountBio')) && /em biometria/.test(q('kpiTotalBio')), 'selo de biometria nos cartões Pedidos e Valor Total');
+  w.renderKpis([{ usuario: 'ANA TESTE', etapa: 'CONCLUIDO (NEOCRM)', valor: 400 }]);
+  assert(q('kpiBio') === '0' && q('kpiTotalBio') === '', 'sem biometria: selo some');
+  w.renderComposition(bioRows, new w.Set(['ANA TESTE']));
+  assert(w.document.querySelectorAll('#compWrap [data-cat="biometria"]').length === 2, 'composição por vendedor tem faixa de Biometria (total + vendedor)');
+}
 const pm = w.rankingPeriodo('mes', '2026-11-23', null);
 assert(pm.inicio === '2026-11-01' && pm.fim === '2026-11-23', 'mês atual: 1º até hoje');
 const po = w.rankingPeriodo('mes', '2026-11-23', '2026-10');
@@ -95,6 +108,9 @@ assert(w.rankingPeriodo('semana', '2026-11-29', null).inicio === '2026-11-23', '
 assert(w.rankingPeriodo('hoje', '2026-11-23', null).inicio === '2026-11-23', 'hoje = hoje');
 
 const r = w.rankingCalcular(FIXTURE, { inicio: '2026-11-01', fim: '2026-11-23', operacao: 'apex', equipe: EQUIPE });
+// 03/12/2026: pedido que não saiu da Biometria (bio_ok falso/ausente) não entra no ranking
+const semBio = w.rankingCalcular(FIXTURE.concat([ped({ usuario: 'ANA TESTE', grupo: 'VOZ - Novo', quantidade: 50, valor: 999, bio_ok: false }), ped({ usuario: 'ANA TESTE', grupo: 'VOZ - Novo', quantidade: 50, valor: 999, bio_ok: undefined })]), { inicio: '2026-11-01', fim: '2026-11-23', operacao: 'apex', equipe: EQUIPE });
+assert(JSON.stringify(semBio.linhas) === JSON.stringify(r.linhas), 'ranking ignora pedidos que não saíram da Biometria (bio_ok falso ou ausente)');
 const nomes = l => l.map(x => x.nome + ':' + x.q).join(',');
 assert(nomes(r.linhas) === 'BRUNO TESTE:5,ANA TESTE:5,CARLA TESTE:5,EDU TESTE:0', 'linhas: empate de 5 desempatado pela receita (300 > 250 > 200); Edu com 0 no fim; Anderson e Campinas fora — ' + nomes(r.linhas));
 assert(Math.abs(r.linhas[1].r - 250) < 0.001, 'receita da Ana = só linhas (sem aparelho nem Monitor)');

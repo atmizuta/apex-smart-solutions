@@ -86,11 +86,11 @@ assert(dados.linhas === 7, 'Linhas do dia = soma das quantidades dos grupos VOZ 
 assert(dados.valor === 50 + 60 + 70 + 80 + 90 + 40 + 120 + 130 + 3000 + 10 + 5 + 5, 'valor total soma todos os pedidos do dia até as 17h — achou ' + dados.valor);
 assert(w.dadosRelatorioDia(DIA, null).rows.length === 15, 'sem corte, o dia tem 15 pedidos (confere com a Visão Diária)');
 
-// --- 2.1) 06/10/2026: pedidos em "AGUARDANDO INTERACAO"/"PROPOSTA" não contam no relatório (mesma
-// regra da Visão Diária, seção 16.16) — só o EXCL-3 (CONCLUIDO) deve aparecer ---
+// --- 2.1) §187 (04/12/2026): o relatório segue a Visão Diária — todo pedido cadastrado no dia conta, em qualquer
+// etapa (aguardando interação e proposta também; era §16.16) ---
 const dadosExcluidos = w.dadosRelatorioDia('2026-09-28', null);
-assert(dadosExcluidos.rows.length === 1, 'dia com pedidos em aguardando interação/proposta: só 1 pedido conta (o concluído) — achou ' + dadosExcluidos.rows.length);
-assert(dadosExcluidos.valor === 80, 'dia com pedidos em aguardando interação/proposta: valor soma só R$ 80 (EXCL-1 e EXCL-2 ficam de fora) — achou ' + dadosExcluidos.valor);
+assert(dadosExcluidos.rows.length === 3, '§187: aguardando interação, proposta e concluído contam — achou ' + dadosExcluidos.rows.length);
+assert(dadosExcluidos.valor === 1880, '§187: valor soma os 3 pedidos (R$ 1.880) — achou ' + dadosExcluidos.valor);
 
 // --- 2.2) 08/10/2026 (seção 76): o corte é pela hora de entrada (antes todo pedido caía às 00h e nada era cortado)
 const dadosEntrada = w.dadosRelatorioDia('2026-10-02', 17);

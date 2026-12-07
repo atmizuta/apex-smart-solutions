@@ -86,3 +86,8 @@ test("adicionarDocumento troca o mesmo id e não muda a ficha original", () => {
   assert.deepEqual(g.documentos, [{ mensagem_id: "w1", tipo: "cnh" }]);
   assert.equal(base.documentos, undefined);
 });
+
+test("plano escolhido (§167.2)", () => {
+  assert.equal(aplicar({}, { plano: "  3 linhas 80GB   Black Friday R$ 59,99 " }).ficha.plano, "3 linhas 80GB Black Friday R$ 59,99");
+  assert.equal(aplicar({}, { plano: "x" }).erros.length, 1);
+});
