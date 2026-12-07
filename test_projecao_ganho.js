@@ -380,7 +380,8 @@ secao('Projeção por PDU', () => {
     const n = i => Number((chips[i].match(/(\d+) linha/) || [])[1]);
     assert(d.getElementById('drilldownResumo').style.display !== 'none' && chips.length === 3 && /^Todos:/.test(chips[0]) && /^Linha Nova:/.test(chips[1]) && /^Demais produtos:/.test(chips[2]) && n(0) === n(1) + n(2) && n(1) >= 1, 'resumo: ' + JSON.stringify(chips));
     d.querySelectorAll('#drilldownResumo .dd-chip')[1].dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
-    const linhasTab = d.querySelectorAll('#drilldownTable tbody tr').length;
+    // §192: a lista agrupa por cliente; cada cartão diz quantas linhas tem
+    const linhasTab = [...d.querySelectorAll('#drilldownLista .dd-cli')].reduce((s, c) => s + Number(c.dataset.linhas), 0);
     assert(linhasTab === n(1) && new RegExp(n(1) + ' linha[(]s[)]').test(d.getElementById('drilldownSub').textContent), 'filtro Linha Nova: ' + linhasTab);
   }
 });

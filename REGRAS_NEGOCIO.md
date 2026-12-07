@@ -5720,7 +5720,7 @@ inteira e que ele tenha que minimizar o aviso ou fechar para voltar ao painel."
   tudo ok, inclusive com a exportação do :41 no meio. Cada rodada pede os últimos 25 min, então uma falha não perde dado.
   Antes a biometria chegava ao banco 5,3 min (mediana) / 11 min (p90) depois do NEO; agora ~2,5 / ~4,5 min.
 - **Botão "Atualizar dashboard agora" (seção 106) removido**: não sobra vaga no limite da API.
-- **Quem recebe:** só **consultor** com vínculo NEO (`consultor_neo`), em qualquer aba do painel. Admin/supervisor não.
+- **Quem recebe:** só **consultor** com vínculo NEO (`consultor_neo`), em qualquer aba do painel. Admin/supervisor não. **(07/12, §191: até 07/12 o painel também exigia ter leads, e 10 dos 21 consultores ficavam sem o alerta.)**
 - **Pendente** (RPC `minhas_biometrias_pendentes()`, security definer): o pedido está **agora** em `BIOMETRIA (NEOCRM)`, a
   última entrada em biometria no `producao_etapa_historico` é ≥ `config.biometria_alerta.ligado_desde` e não existe ação
   em `biometria_contatos` depois dessa entrada. Saiu da biometria → some sozinho; voltou → alerta de novo. Sem a linha
@@ -5797,3 +5797,22 @@ inteira e que ele tenha que minimizar o aviso ou fechar para voltar ao painel."
 - **Alcance:** Visão Geral, Visão Diária e Cadastro Diário, que usam as mesmas linhas filtradas.
 - **Onde:** `applyFilters()` do template embutido (`PRODUCAO_DASHBOARD_TPL_B64`).
 - **Teste:** `test_dashboard_concluido_portabilidade.js` (as verificações de Cadastro foram trocadas pela regra nova).
+
+## §191 Alerta de Biometria para todos os consultores, com ou sem leads (07/12/2026, pedido do Rafael)
+
+- **Problema:** a §184 ligava o alerta só para consultor que também tinha **leads** (`plEstado.vinculado`, vindo de `meus_leads_vinculado`), condição copiada por engano do aviso de lead novo. De 04/12 16:08 a 07/12, 10 dos 21 consultores nunca viram o alerta; só os que têm leads agiram nos pedidos.
+- **Regra:** todo usuário com papel **consultor** recebe o alerta. Quais pedidos aparecem continua decidido no banco (`minhas_biometrias_pendentes()`, pelo vínculo NEO em `consultor_neo`; os 21 consultores têm vínculo). Supervisor/admin continuam sem o alerta.
+- **Status:** NO AR 07/12 12:50 (painel MD5 5b943859; backup `~/deploy_backups/painel_clientes_apex.html.*.antes191`). Abas já abertas pegam a mudança ao recarregar.
+- **Onde:** `baPode()` no `_template.html` passa a ser só `canSeePedidosParados()`. O banco não mudou.
+- **Teste:** `test_alerta_biometria.js` agora confere que o consultor sem leads consulta e vê a tela cheia.
+
+## §192 Analítico do Dashboard em lista de clientes por CNPJ (07/12/2026, pedido do Rafael)
+
+- **Pedido:** "melhore o layout quando clicamos em Devolvido, Ganho, Em andamento etc. [...] quero uma lista organizada de cada CNPJ". A janela do analítico era uma tabela larga, uma linha por produto, com o mesmo cliente repetido várias vezes.
+- **Como ficou:** um cartão por **cliente**, agrupado pelo CNPJ (só os dígitos: pontuação diferente não separa). Fechado, mostra o nome (sem o número do MEI que o NEO põe na frente), o CNPJ formatado, o(s) vendedor(es), as etapas com a cor da categoria e, à direita, o total, as linhas, os pedidos e a última atualização. Aberto, um bloco por pedido (etapa, cadastro, atualização e motivo) e os produtos iguais somados ("2× Claro Pós 30GB · R$ 54,99 cada · R$ 109,98").
+- **Barra de cima:** quantidade de clientes, **Ordenar por** (Mais recente, o padrão; Maior valor; Cliente A–Z) e **Abrir todos / Fechar todos**. Com um cliente só, o cartão já abre aberto.
+- **Consultor** (o JSON dele não traz cliente nem CNPJ): um cartão por **pedido**, sem CNPJ.
+- **Continua igual:** título, subtítulo com linhas e valor, resumo Linha Nova × demais (§117) e **Exportar Excel**, que segue linha por linha, agora na ordem da lista.
+- **Status:** NO AR 07/12 15:06 (painel MD5 6121e303; backup `~/deploy_backups/painel_clientes_apex.html.*.antes192`).
+- **Onde:** `openDrilldown()` / `renderDrilldownTable()` no template embutido (`_dashboard_producao.html` → `PRODUCAO_DASHBOARD_TPL_B64`). Vale para todo lugar que abre o analítico (Visão Geral, Visão Diária, Cadastro Diário, Projeção de Ganho).
+- **Testes:** `test_dashboard_detalhe_cnpj.js` (novo, dados fictícios); `test_projecao_ganho.js` e `test_dashboard_producao.js` ajustados para a lista.
