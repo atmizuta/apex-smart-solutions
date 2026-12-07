@@ -136,9 +136,9 @@ assert(/#tabOverview \.cards \.value\{font-size:clamp\(15px,2vw,24px\);\}/.test(
 assert(/@media \(max-width:560px\)\{ #tabOverview \.cards\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\);\} \}/.test(finalCss), 'só em celular bem estreito os cartões passam a 2 por linha');
 assert(/\.layout\{grid-template-columns:1fr;\}/.test(finalCss), 'a página tem coluna única (some a coluna vazia da esquerda)');
 assert(/\.layout > \.panel\{display:flex;flex-wrap:wrap;/.test(finalCss) && /\.layout > \.panel \.filter-group\{margin:0;flex:1 1 150px;/.test(finalCss), 'os filtros viram uma faixa horizontal no topo');
-assert(/body:not\(\.tab-diaria\):not\(\.tab-alertas\):not\(\.tv-mode\) \.layout\{max-width:1240px;margin-left:auto;margin-right:auto;\}/.test(finalCss), 'o conteúdo (filtros e cartões) fica num bloco central; Visão Diária, Alertas e Modo TV não mudam');
-assert(/#tabOverview \.insights\{[^}]*margin-left:auto;margin-right:auto;/.test(finalCss), 'insights centralizados');
-assert(/#tabOverview\{max-width:1240px;margin-left:auto;margin-right:auto;\}/.test(finalCss), 'o conteúdo da Visão Geral fica num bloco central com margens iguais');
+// §189 (05/12/2026): dentro do painel o conteúdo ocupa a largura toda, alinhado com as abas e os cards da página
+assert(!/max-width:1240px/.test(finalCss) && !/max-width:1100px/.test(finalCss), 'sem bloco central de 1240/1100px (§189)');
+assert(/body:not\(\.tv-mode\) \.wrap\{max-width:none;padding:0 0 24px;\}/.test(finalCss), 'fora do Modo TV o conteúdo encosta nas margens da página (§189)');
 assert(!/body\.tab-diaria/.test(finalCss), 'os ajustes de centralização não mexem na Visão Diária (só #tabOverview)');
 
 console.log('--- test_dashboard_ajustes RESULTADO:', ok, 'passaram,', fail, 'falharam ---');
