@@ -516,6 +516,27 @@
   #bioCard .bioTop{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:var(--space-5);align-items:center;}
   #bioCard .bioGauge{width:100%;height:auto;display:block;}
   #bioCard .bioKp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+  /* §194 card Biometria na tela inicial */
+  #biIniCard .biIniTopo{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-4);}
+  #biIniCard .biIniPct{font-size:var(--fs-kpi);font-weight:700;line-height:1;color:var(--c-grafite);}
+  #biIniCard .biIniSelo{font-size:var(--fs-sm);font-weight:700;padding:4px 12px;border-radius:999px;}
+  #biIniCard .biIniSelo.acima{background:var(--st-ganho-bg);color:var(--st-ganho);}
+  #biIniCard .biIniSelo.abaixo{background:var(--st-perdido-bg);color:var(--st-perdido);}
+  #biIniCard .biIniSelo.na{background:var(--st-neutro-bg);color:var(--st-neutro);}
+  #biIniCard .biIniLinha{margin:var(--space-2) 0 0;color:var(--muted);font-size:var(--fs-sm);}
+  #biIniCard .biIniPars{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-top:var(--space-3);}
+  #biIniCard .biIniPar,#biIniCard .biIniMais{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--c-linha);background:var(--c-branco);border-radius:999px;padding:4px 12px;font-size:var(--fs-sm);color:var(--c-grafite);cursor:pointer;font-family:inherit;}
+  #biIniCard .biIniPar::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--muted);}
+  #biIniCard .biIniPar.quente::before{background:var(--st-ganho);}
+  #biIniCard .biIniPar.morno::before{background:var(--st-andamento);}
+  #biIniCard .biIniPar.frio::before{background:var(--st-perdido);}
+  #biIniCard .biIniPar:hover,#biIniCard .biIniMais:hover{border-color:var(--c-sinal);}
+  #biIniCard .biIniGuia{margin:var(--space-3) 0 0;font-size:var(--fs-sm);font-weight:600;color:var(--c-bordo);}
+  #biIniCard .biIniAtencao{margin-top:var(--space-4);display:flex;flex-direction:column;gap:var(--space-2);}
+  #biIniCard .biIniAtencao h4{margin:0;font-size:var(--fs-sm);text-transform:uppercase;color:var(--muted);}
+  #biIniCard .biIniVend{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--space-2);text-align:left;border:1px solid var(--c-linha);background:var(--c-branco);border-radius:var(--radius-sm);padding:var(--space-2) var(--space-3);cursor:pointer;font-family:inherit;font-size:var(--fs-sm);color:var(--c-grafite);}
+  #biIniCard .biIniVend:hover{border-color:var(--c-sinal);}
+  #biIniCard .biIniVend small{color:var(--muted);}
   #bioCard .bioKp div{border:1px solid var(--c-linha);border-radius:var(--radius);padding:8px 10px;background:var(--c-branco);}
   #bioCard .bioKp span{display:block;font-size:var(--fs-xs);color:var(--muted);text-transform:uppercase;letter-spacing:.06em;}
   #bioCard .bioKp b{display:block;font-family:var(--font-head);font-size:20px;font-weight:600;line-height:1.2;margin-top:2px;}
@@ -755,6 +776,10 @@
   .baCartao{background:var(--c-branco);color:var(--text);border:2px solid var(--c-sinal);padding:var(--space-5);margin:0 0 var(--space-4);}
   .baCartao h3{margin:0 0 var(--space-1);font-size:var(--fs-lg);}
   .baInfo{color:var(--muted);font-size:var(--fs-sm);margin:0 0 var(--space-3);}
+  .baIdade{display:inline-block;margin-left:var(--space-2);padding:2px 10px;border-radius:999px;font-size:var(--fs-xs);font-weight:700;vertical-align:middle;}
+  .baIdade-quente{background:var(--st-ganho-bg);color:var(--st-ganho);}
+  .baIdade-morno{background:var(--st-andamento-bg);color:var(--st-andamento);}
+  .baIdade-frio{background:var(--st-perdido-bg);color:var(--st-perdido);}
   .baSemTel{color:var(--st-perdido);font-size:var(--fs-sm);font-weight:600;margin:0 0 var(--space-3);}
   .baAcoes,.baRodape{display:flex;gap:var(--space-3);flex-wrap:wrap;}
   .baAcoes .btn,.baRodape .btn,.baTopo .btn{width:auto;}
@@ -2797,6 +2822,11 @@
            são as abas do iframe (lidas dos botões .tab-btn dele, que já respeitam o perfil) — ver dashAbasRender -->
       <nav class="kbSeg" id="dashAbas" aria-label="Visões do Dashboard"></nav>
       <div data-dash-area="pontuacao">
+      <!-- §194 (08/12/2026): Biometria na tela inicial — conversão do mês, você × média do time, previsão e parados (biIni*) -->
+      <div class="dashFunil" id="biIniCard" style="display:none">
+        <div class="dfHead"><h3 id="biIniTitulo">Biometria</h3></div>
+        <div id="biIniCorpo"></div>
+      </div>
       <!-- Pontuação do vendedor (§180): gráfico circular com 4 indicadores do mês e nota de 0 a 10 (ntAbrir) -->
       <div class="dashFunil" id="notaCard" style="display:none">
         <div class="dfHead"><h3 id="notaTitulo">Pontuação do mês</h3>
@@ -19351,7 +19381,16 @@ function baNotificar(novos){
   });
 }
 function baRender(){
-  const pend = baPendentes(), agora = Date.now();
+  // §194: do mais antigo para o mais novo, com selo de idade (quente/morno/frio)
+  const agora = Date.now(), curva = biIniEstado.dados && biIniEstado.dados.curva;
+  const pend = baPendentes().slice().sort((a, b) => new Date(a.entrou_em) - new Date(b.entrou_em));
+  const frio = pend.some(p => biIniFaixa(biIniIdadeH(p.entrou_em, agora)) === 'frio');
+  document.getElementById('baTitulo').innerHTML = frio ? 'BIOMETRIA ESFRIANDO <span>— LIGUE AGORA</span>' : 'BIOMETRIA <span>— LIGUE AGORA</span>';
+  const idadeHtml = (p) => {
+    const h = biIniIdadeH(p.entrou_em, agora), fx = biIniFaixa(h), ch = biIniChance(curva, h);
+    const t = fx === 'quente' ? 'agora é a melhor hora' : fx === 'morno' ? 'esfriando' : (ch != null ? 'esfriou: chance caiu para ' + biIniNum(ch) + '%' : 'esfriou');
+    return `<span class="baIdade baIdade-${fx}">${escapeHtml(t)}</span>`;
+  };
   if(!pend.length){ baEstado.aberto = false; baEstado.minimizadoEm = null; }
   document.getElementById('baTela').hidden = !baEstado.aberto;
   const selo = document.getElementById('baSelo');
@@ -19365,7 +19404,7 @@ function baRender(){
     const tel = String(p.telefone || '').replace(/^p:/, '').replace(/[^\d+]/g, '');
     const attrs = `data-ba-chave="${escapeHtml(baChave(p))}" data-ba-pedido="${escapeHtml(p.numero_pedido)}"`;
     const info = ['Pedido ' + p.numero_pedido, p.cnpj ? 'CNPJ ' + p.cnpj : '', fmtBRL(Number(p.valor) || 0) + '/mês', 'entrou ' + baTempo(p.entrou_em, agora)].filter(Boolean).join(' · ');
-    return `<div class="baCartao"><h3>${escapeHtml(p.cliente || '(sem nome)')}</h3><p class="baInfo">${escapeHtml(info)}</p>
+    return `<div class="baCartao"><h3>${escapeHtml(p.cliente || '(sem nome)')}</h3>${idadeHtml(p)}<p class="baInfo">${escapeHtml(info)}</p>
       ${tel ? '' : '<p class="baSemTel">Sem telefone no painel — pegue o número no pedido do NEO.</p>'}
       <div class="baAcoes">
         ${tel ? `<a class="btn btn-sm" href="tel:${escapeHtml(tel)}" data-ba-acao="ligar" ${attrs}>Ligar ${escapeHtml(tel)}</a>` : ''}
@@ -20617,6 +20656,8 @@ function ppResetar(){
   ['ppPlacar', 'ppKpis', 'ppPills', 'ppSecao', 'meuDiaStats'].forEach(id => { document.getElementById(id).innerHTML = ''; });
   ['ppConteudo', 'ppSemVinculo', 'ppErro', 'ppCarregando', 'meuDiaCard'].forEach(id => { document.getElementById(id).style.display = 'none'; });
   plResetar();
+  // §194: trocar de usuário não pode deixar o card de biometria do anterior (nem aceitar resposta atrasada dele)
+  biIniEstado.geracao++; biIniEstado.dados = null; biIniRender();
 }
 async function ppIniciar(){
   ppResetar();
@@ -20904,11 +20945,105 @@ async function bioCarregar(){
   bioRender();
 }
 function bioSeguirOperacao(op){ bioEstado.sel = 'op:' + op; if(bioEstado.rows.length) bioRender(); }
+/* ============ §194 Biometria na tela inicial (08/12/2026) ============
+   Topo da Pontuação: conversão do mês (regra da biometria_conversao_mes), você × média do time (sem nomes para o
+   consultor), previsão (convertidos + chance de cada parado pela idade) e até 3 parados com relógio. Gestor vê o time
+   e "precisam de atenção". A RPC biometria_inicio traz tudo; aqui só desenha. O alerta (§184) usa biIniFaixa/biIniChance. */
+const biIniEstado = { geracao: 0, dados: null, timer: null };
+const BI_INI_MORNO_H = 2, BI_INI_FRIO_H = 24, BI_INI_MAX_PARADOS = 3;
+const biIniNum = (n) => String(n).replace('.', ',');
+function biIniIdadeH(iso, agora){ return Math.max(0, (agora - new Date(iso).getTime()) / 3600000); }
+function biIniFaixa(h){ return h < BI_INI_MORNO_H ? 'quente' : h < BI_INI_FRIO_H ? 'morno' : 'frio'; }
+function biIniChance(curva, h){
+  const f = (curva || []).find(c => h >= c.de_h && (c.ate_h == null || h < c.ate_h));
+  return f && f.chance != null ? Number(f.chance) : null;
+}
+function biIniPct(ok, contratos){ return contratos > 0 ? Math.round(ok / contratos * 1000) / 10 : null; }
+function biIniPrevisao(ok, contratos, chances){
+  if(!(contratos > 0)) return null;
+  return Math.round((ok + chances.reduce((s, c) => s + (Number(c) || 0) / 100, 0)) / contratos * 1000) / 10;
+}
+function biIniSelo(pct, media){
+  if(pct == null || media == null) return null;
+  const d = Math.round((pct - media) * 10) / 10;
+  if(Math.abs(d) < 1) return { classe: 'na', texto: 'na média do time' };
+  return d > 0 ? { classe: 'acima', texto: '▲ ' + biIniNum(d) + ' p.p. acima da média' } : { classe: 'abaixo', texto: '▼ ' + biIniNum(-d) + ' p.p. abaixo da média' };
+}
+function biIniTempo(h){
+  if(h < 1) return 'há ' + Math.max(1, Math.round(h * 60)) + ' min';
+  if(h < 24) return 'há ' + Math.floor(h) + ' h';
+  const d = Math.floor(h / 24);
+  return 'há ' + d + (d === 1 ? ' dia' : ' dias');
+}
+function biIniTopoHtml(pct, media, prev){
+  const selo = biIniSelo(pct, media);
+  return `<div class="biIniTopo"><span class="biIniPct">${biIniNum(pct)}%</span>`
+    + (selo ? `<span class="biIniSelo ${selo.classe}">${escapeHtml(selo.texto)}</span>` : '') + `</div>`
+    + (prev != null ? `<p class="biIniLinha">Previsão do mês: <b>${biIniNum(prev)}%</b></p>` : '');
+}
+function biIniConsultorHtml(d, agora){
+  const eu = d.eu, media = d.media ? d.media.pct : null;
+  if(!eu || !(eu.contratos > 0)) return `<p class="biIniLinha">Média do time: <b>${media == null ? '—' : biIniNum(media) + '%'}</b></p>`;
+  const pars = (d.parados || []).map(p => Object.assign({}, p, { h: biIniIdadeH(p.entrou_em, agora) })).sort((a, b) => b.h - a.h);
+  const pct = biIniPct(eu.ok, eu.contratos), prev = biIniPrevisao(eu.ok, eu.contratos, pars.map(p => biIniChance(d.curva, p.h)));
+  const vis = pars.slice(0, BI_INI_MAX_PARADOS), resto = pars.length - vis.length;
+  const lista = pars.length
+    ? `<div class="biIniPars">${vis.map(p => `<button type="button" class="biIniPar ${biIniFaixa(p.h)}" data-bi-ini-abrir>${escapeHtml(p.cliente || 'Pedido ' + p.numero_pedido)} · ${biIniTempo(p.h)}</button>`).join('')}`
+      + (resto > 0 ? `<button type="button" class="biIniMais" data-bi-ini-abrir>+${resto}</button>` : '') + `</div>`
+      + (pars.some(p => p.h >= BI_INI_MORNO_H) ? '<p class="biIniGuia">Biometria feita em até 2h converte 2× mais.</p>' : '')
+    : '<p class="biIniLinha">Nenhuma biometria parada.</p>';
+  return biIniTopoHtml(pct, media, prev) + lista;
+}
+function biIniGestorHtml(d){
+  const m = d.media || {}, eq = d.equipe || [], pct = biIniPct(m.ok, m.contratos);
+  if(pct == null) return '<p class="biIniLinha">Sem contratos no mês.</p>';
+  const cMorno = biIniChance(d.curva, BI_INI_MORNO_H), cFrio = biIniChance(d.curva, BI_INI_FRIO_H);
+  const chances = eq.flatMap(l => [...Array(Math.max(0, l.parado - l.mais_24h)).fill(cMorno), ...Array(Math.max(0, l.mais_24h)).fill(cFrio)]);
+  const atencao = eq.map(l => Object.assign({}, l, { pct: biIniPct(l.ok, l.contratos) }))
+    .filter(l => l.mais_24h > 0 || (l.pct != null && l.pct < pct))
+    .sort((a, b) => b.mais_24h - a.mais_24h || a.pct - b.pct);
+  const linhas = atencao.length
+    ? atencao.map(l => { const dif = Math.round((l.pct - pct) * 10) / 10;
+        return `<button type="button" class="biIniVend" data-bi-ini-vend="${escapeHtml(l.neo_usuario_id)}"><span><b>${escapeHtml(l.nome)}</b> · ${biIniNum(l.pct)}% <small>(${dif >= 0 ? '+' : ''}${biIniNum(dif)} p.p.)</small></span>`
+          + (l.mais_24h > 0 ? `<small>${l.mais_24h} com mais de 24 h</small>` : '') + `</button>`; }).join('')
+    : '<p class="biIniLinha">Todos na média ou acima, sem biometria esfriando.</p>';
+  return biIniTopoHtml(pct, null, biIniPrevisao(m.ok, m.contratos, chances)) + `<div class="biIniAtencao"><h4>Precisam de atenção</h4>${linhas}</div>`;
+}
+function biIniRelogio(ligar){
+  if(ligar && !biIniEstado.timer) biIniEstado.timer = setInterval(() => { if(document.visibilityState !== 'hidden') biIniRender(); }, 60000);
+  else if(!ligar && biIniEstado.timer){ clearInterval(biIniEstado.timer); biIniEstado.timer = null; }
+}
+function biIniRender(){
+  const card = document.getElementById('biIniCard'), box = document.getElementById('biIniCorpo'), d = biIniEstado.dados;
+  if(!card || !box) return;
+  if(!d || !currentUser){ card.style.display = 'none'; box.innerHTML = ''; biIniRelogio(false); return; }
+  card.style.display = 'block';
+  document.getElementById('biIniTitulo').textContent = 'Biometria · ' + ntMesRotulo(d.mes);
+  box.innerHTML = d.papel === 'gestor' ? biIniGestorHtml(d) : biIniConsultorHtml(d, Date.now());
+  biIniRelogio(d.papel !== 'gestor' && (d.parados || []).length > 0);
+}
+async function biIniCarregar(){
+  const g = ++biIniEstado.geracao;
+  const r = await ppSeguro(() => sb.rpc('biometria_inicio', { p_fora: [...NEO_IDS_FORA_DO_DASHBOARD] }));
+  if(g !== biIniEstado.geracao) return;
+  if(r && r.error) console.error('biometria_inicio:', r.error);
+  biIniEstado.dados = r && !r.error && r.data ? r.data : null;
+  biIniRender();
+}
+document.getElementById('biIniCard').addEventListener('click', (e) => {
+  if(e.target.closest('[data-bi-ini-abrir]')){ baAbrir(); return; }
+  const v = e.target.closest('[data-bi-ini-vend]');
+  if(!v) return;
+  bioEstado.sel = v.dataset.biIniVend;
+  dashAbas.atual = 'biometria'; dashAbas.escolhida = true;
+  dashAbasMostrar();
+  if(bioEstado.rows.length) bioRender();
+});
 function ntAbrir(){
-  if(!currentUser || !['consultor', 'supervisor', 'admin'].includes(currentUser.role)){ ntEstado.linhas = []; ntRender(); return; }
+  if(!currentUser || !['consultor', 'supervisor', 'admin'].includes(currentUser.role)){ ntEstado.linhas = []; ntRender(); biIniEstado.dados = null; biIniRender(); return; }
   if(!ntEstado.mes) ntEstado.mes = ntMesesOpcoes()[0];
   if(!bioEstado.mes) bioEstado.mes = ntEstado.mes;
-  ntCarregar(); bioCarregar();
+  ntCarregar(); bioCarregar(); biIniCarregar();
 }
 document.getElementById('notaCard').addEventListener('change', async (e) => {
   if(e.target.id === 'notaMes'){ ntEstado.mes = e.target.value; ntCarregar(); return; }
@@ -20937,7 +21072,7 @@ const dashAbas = { atual: null, escolhida: false };
 function dashAbasLista(){
   const vis = id => { const el = document.getElementById(id); return !!el && el.style.display !== 'none'; };
   const l = [];
-  if(vis('notaCard') || vis('meuDiaCard')) l.push(['pontuacao', 'Pontuação']);
+  if(vis('notaCard') || vis('meuDiaCard') || vis('biIniCard')) l.push(['pontuacao', 'Pontuação']);
   if(vis('bioCard')) l.push(['biometria', 'Conversão da biometria']);
   let bts = [];
   try{ const d = document.getElementById('producaoFrame').contentDocument; if(d) bts = [...d.querySelectorAll('.tabs .tab-btn')]; }catch(e){}
@@ -20970,7 +21105,7 @@ document.getElementById('dashAbas').addEventListener('click', (e) => {
   dashAbasMostrar();
 });
 // os cards aparecem/somem depois das RPCs (ntRender, bioRender, ppRenderMeuDia): a barra acompanha
-(() => { const mo = new MutationObserver(dashAbasRender); ['notaCard', 'bioCard', 'meuDiaCard'].forEach(id => mo.observe(document.getElementById(id), { attributes: true, attributeFilter: ['style'] })); })();
+(() => { const mo = new MutationObserver(dashAbasRender); ['notaCard', 'bioCard', 'meuDiaCard', 'biIniCard'].forEach(id => mo.observe(document.getElementById(id), { attributes: true, attributeFilter: ['style'] })); })();
 dashAbasRender();
 
 /* ============ Ferramentas > Aparelhos (03/12/2026, §182) ============
