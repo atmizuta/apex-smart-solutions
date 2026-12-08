@@ -5847,3 +5847,10 @@ inteira e que ele tenha que minimizar o aviso ou fechar para voltar ao painel."
 - Conteúdo: **só o que o consultor vê**, passo a passo (o que é, quando usar, como fazer) e **rotina diária** (manhã, tarde, fechamento até 17h). Cobre Dashboard (sub-abas e analítico), Meus leads, Pendências, Portabilidade, Pedidos Parados, Agenda/Anotações, Buscar Clientes, Consultar sócios, Biometria, Aparelhos, Configurações e dúvidas frequentes.
 - **Manutenção:** quando uma regra de tela mudar (prazo das Pendências, níveis do Quadro, etc.), atualize o texto em `_template.html` (`#panel-ajuda`). Sem banco, sem mudança de permissão.
 - Testes: `test_ajuda.js`; `test_reorganizacao_abas.js` passou a esperar `pendencias` e `ajuda` na ordem do menu.
+
+## §196 Relatório 17h/21h: valor total sem aparelho (08/12/2026, pedido do Anderson)
+
+- **Pedido:** "separar o valor do aparelho ao clicar no botão gerar relatório, na verdade desconsiderar, pois mascara o valor dos serviços".
+- No texto do relatório (botões Gerar relatório 17h e 21h da Visão Diária), o **Valor total não soma o grupo APARELHO** e o rótulo virou "Valor total (sem aparelho)". A quantidade de aparelhos continua na lista.
+- **Não muda:** o card Valor total e o ticket médio da Visão Diária, o Boletim da Manhã e as demais telas (todos seguem `resumoDiaria`, que soma tudo).
+- Onde: `dadosRelatorioDia()` no template embutido do Dashboard. Teste: `test_relatorio_17h.js`.
