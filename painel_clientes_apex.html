@@ -2269,7 +2269,13 @@
         <h3>Biometria facial</h3>
         <p class="desc">Baixe a imagem personalizada e envie pelo WhatsApp como FOTO (baixe e anexe manualmente — enviada assim, ela aparece grande na tela do cliente, sem ser reduzida pelo WhatsApp).</p>
         <div class="field" style="margin:0;max-width:320px"><label>Nome do cliente</label><input type="text" id="bioNome" placeholder="Ex: João da Silva"></div>
-        <div class="field" style="margin:14px 0 0;max-width:520px"><label>Link da biometria (gerado no pedido da Claro)</label><input type="text" id="bioLegendaLink" placeholder="https://..." autocomplete="off"><div style="font-size:11px;color:var(--muted);margin-top:4px">O link entra automaticamente na legenda do WhatsApp, mais abaixo nesta página.</div></div>
+        <div class="field" style="margin:14px 0 0;max-width:320px"><label>CNPJ do cliente (opcional)</label><input type="text" id="bioCnpj" placeholder="00.000.000/0000-00" inputmode="numeric" autocomplete="off"><div style="font-size:11px;color:var(--muted);margin-top:4px">O começo do CNPJ entra no link para o cliente reconhecer.</div></div>
+        <!-- §194 (08/12/2026): o link do Serasa vira um link curto da Apex; só o link curto vai para o cliente -->
+        <div class="field" style="margin:14px 0 0;max-width:560px"><label>Link da biometria (gerado no pedido da Claro)</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" id="bioLegendaLink" placeholder="https://..." autocomplete="off" style="flex:1;min-width:200px"><button type="button" class="btn" id="btnBioEncurtar" style="width:auto">Encurtar link</button></div>
+          <div id="bioCurtoBox" style="display:none;margin-top:8px;gap:8px;align-items:center;flex-wrap:wrap"><code id="bioCurtoTxt" style="flex:1;font-weight:700;color:var(--st-ganho)"></code><button type="button" class="btn btn-sm btn-outline" id="btnBioCopiarCurto" style="width:auto">Copiar link</button></div>
+          <div class="loginError" id="bioCurtoErr" style="display:none;margin-top:8px"></div>
+          <div style="font-size:11px;color:var(--muted);margin-top:4px">Cole o link do Serasa e clique em Encurtar link. O cliente recebe só o link curto, na legenda mais abaixo.</div></div>
         <div class="field" style="margin:14px 0 0;max-width:320px">
           <label>Preview da imagem</label>
           <img id="bioImgPreview" src="https://apexsmart.com.br/biometria_preview.png?v=2" alt="Preview da imagem de biometria com o nome do cliente" style="width:100%;border-radius:12px;border:1px solid rgba(255,255,255,.12);display:block">
@@ -2294,6 +2300,13 @@
         <div class="field" style="margin:0;max-width:520px"><label>Legenda (pode editar)</label><textarea id="bioLegenda" rows="8" style="width:100%;box-sizing:border-box"></textarea></div>
         <div class="loginError" id="bioLegendaErr" style="display:none;margin-top:10px"></div>
         <button type="button" class="btn" id="btnCopiarLegendaBio" style="width:auto;margin-top:14px">Copiar legenda</button>
+      </div>
+      <!-- §194 (08/12/2026): links curtos dos últimos 3 dias e se o cliente abriu -->
+      <div class="card" style="margin-top:16px">
+        <h3>Links enviados (últimos 3 dias)</h3>
+        <p class="desc">Quem não abriu aparece primeiro: é quem precisa de ligação antes de o link vencer (24 h).</p>
+        <div id="bioLinksLista" style="overflow-x:auto"></div>
+        <button type="button" class="btn btn-sm btn-outline" id="btnBioLinksAtualizar" style="width:auto;margin-top:12px">Atualizar</button>
       </div>
     </section>
 
@@ -4454,6 +4467,7 @@ document.getElementById('tabsNav').addEventListener('click', function(e){
   if(btn.dataset.tab === 'discador') dcCarregar();
   if(btn.dataset.tab === 'tvvendas') tvAbrir(); else tvParar(); // §149
   if(btn.dataset.tab === 'mailing') mbCarregar();
+  if(btn.dataset.tab === 'biometria') bioLinksCarregar(); // §194
   if(btn.dataset.tab === 'agenda') loadAgenda();
   if(btn.dataset.tab === 'socios') scAbrir(); else scParar(); // §157
   if(btn.dataset.tab === 'portabilidade'){ if(pbEstado.carregado && Date.now() - pbEstado.carregadoEm < 120000) pbRender(); else pbCarregar(); }
@@ -11110,44 +11124,139 @@ function bioNormalizarLink(l){
   return '';
 }
 function bioLinkValido(l){ return !!bioNormalizarLink(l); }
-function bioMontarLegenda(nome, link){
+/* §194 (08/12/2026): link curto da biometria — o cliente não vê "serasa" antes de clicar.
+   Spec: docs/superpowers/specs/2026-12-08-link-curto-biometria-design.md. */
+const BIO_LINK_BASE = 'https://apexsmart.com.br/';
+let bioLinkCurto = '';   // link curto completo (https://...) do link + CNPJ que estavam nos campos ao encurtar
+let bioCurtoOrigem = ''; // link normalizado + '|' + dígitos do CNPJ usados para gerar bioLinkCurto
+let bioErroOrigem = null; // link + CNPJ de quando apareceu o erro do Encurtar (mudou = o erro some)
+function bioOrigemAtual(){ return bioNormalizarLink(document.getElementById('bioLegendaLink').value) + '|' + kbCnpjDigitos(document.getElementById('bioCnpj').value); }
+function bioCurtoSemProtocolo(u){ return String(u || '').replace(/^https?:\/\//, ''); }
+function bioLimparCurto(){
+  bioLinkCurto = ''; bioCurtoOrigem = '';
+  document.getElementById('bioCurtoBox').style.display = 'none';
+  document.getElementById('bioCurtoTxt').textContent = '';
+}
+function bioMontarLegenda(nome, linkCurto){
   const pn = bioPrimeiroNome(nome);
-  const url = bioNormalizarLink(link) || '[cole o link da biometria no campo acima]';
+  const url = linkCurto || '[clique em "Encurtar link" no topo da página]';
   return 'Olá' + (pn ? ', ' + pn : '') + '! Tudo bem?\n\n'
     + 'Falta só uma etapa para finalizarmos o seu pedido com a Claro Empresas: a confirmação de identidade. Ela existe para proteger você e garantir que ninguém use os seus dados sem autorização.\n\n'
     + 'É simples e rápido, feito direto pelo celular: pelo link abaixo você tira uma foto do rosto e do documento de identidade.\n'
     + url + '\n\n'
-    + 'O link leva ao ambiente seguro validado pelo Serasa. Se preferir, eu te acompanho por aqui durante o passo a passo.\n\n'
+    + 'O link leva ao ambiente seguro de validação da Claro. Se preferir, eu te acompanho por aqui durante o passo a passo.\n\n'
     + 'Fico à disposição!';
 }
 function bioAtualizarLegenda(){
   const ta = document.getElementById('bioLegenda');
   if(!ta) return;
-  ta.value = bioMontarLegenda(document.getElementById('bioNome').value, document.getElementById('bioLegendaLink').value);
+  // link ou CNPJ mudaram desde que encurtou: o link curto seria de outro cliente, então some
+  if(bioLinkCurto && bioOrigemAtual() !== bioCurtoOrigem) bioLimparCurto();
+  // avisos que deixaram de valer: já encurtou, ou o link/CNPJ com erro foi corrigido
+  if(bioLinkCurto) document.getElementById('bioLegendaErr').style.display = 'none';
+  if(bioErroOrigem !== null && bioOrigemAtual() !== bioErroOrigem){ document.getElementById('bioCurtoErr').style.display = 'none'; bioErroOrigem = null; }
+  ta.value = bioMontarLegenda(document.getElementById('bioNome').value, bioLinkCurto);
 }
-['input','change','keyup','paste'].forEach(function(ev){
-  document.getElementById('bioLegendaLink').addEventListener(ev, function(){ bioAtualizarLegenda(); if(ev === 'paste') setTimeout(bioAtualizarLegenda, 0); });
-  document.getElementById('bioNome').addEventListener(ev, function(){ bioAtualizarLegenda(); if(ev === 'paste') setTimeout(bioAtualizarLegenda, 0); });
-});
-document.getElementById('btnCopiarLegendaBio').addEventListener('click', function(){
-  const errEl = document.getElementById('bioLegendaErr');
-  const link = document.getElementById('bioLegendaLink').value;
-  const ta = document.getElementById('bioLegenda');
-  if(!bioLinkValido(link) && ta.value.indexOf('[cole o link da biometria no campo acima]') >= 0){
-    errEl.textContent = 'Informe um link válido da biometria no topo da página antes de copiar a legenda.';
-    errEl.style.display = 'block';
-    return;
-  }
-  errEl.style.display = 'none';
-  const texto = ta.value;
-  const ok = function(){ mostrarAviso('Legenda copiada. Cole no campo de legenda ao enviar a foto no WhatsApp.', 'ok'); };
+async function bioEncurtar(){
+  const errEl = document.getElementById('bioCurtoErr');
+  const btn = document.getElementById('btnBioEncurtar');
+  const mostrarErro = m => { errEl.textContent = m; errEl.style.display = 'block'; bioErroOrigem = bioOrigemAtual(); };
+  errEl.style.display = 'none'; bioErroOrigem = null;
+  const link = bioNormalizarLink(document.getElementById('bioLegendaLink').value);
+  const cnpjTxt = document.getElementById('bioCnpj').value;
+  if(!/^https:\/\//i.test(link)) return mostrarErro('Cole o link da biometria (começando com https://).');
+  if(kbCnpjDigitos(cnpjTxt) && !kbCnpjValido(cnpjTxt)) return mostrarErro('CNPJ inválido. Confira os números ou deixe em branco.');
+  const origem = bioOrigemAtual();
+  btn.disabled = true;
+  try{
+    const r = await sb.rpc('bio_link_criar', { p_link: link, p_cnpj: kbCnpjDigitos(cnpjTxt), p_nome: document.getElementById('bioNome').value.trim() });
+    if(!r || r.error || !r.data) throw (r && r.error) || new Error('sem código');
+    if(bioOrigemAtual() !== origem) return; // o consultor trocou o link/CNPJ enquanto esperava: descarta
+    bioLinkCurto = BIO_LINK_BASE + r.data;
+    bioCurtoOrigem = origem;
+    document.getElementById('bioCurtoTxt').textContent = bioCurtoSemProtocolo(bioLinkCurto);
+    document.getElementById('bioCurtoBox').style.display = 'flex';
+    bioAtualizarLegenda();
+    if(typeof bioLinksCarregar === 'function') bioLinksCarregar();
+  }catch(e){
+    console.error('bio_link_criar:', e);
+    mostrarErro('Não foi possível encurtar o link agora. Tente de novo.');
+  }finally{ btn.disabled = false; }
+}
+function bioCopiarTexto(texto, ta, msgOk){
+  const ok = function(){ mostrarAviso(msgOk, 'ok'); };
   const fallback = function(){
     try{ ta.focus(); ta.select(); document.execCommand('copy'); ok(); }
     catch(e){ mostrarAviso('Não foi possível copiar automaticamente. Selecione o texto e copie manualmente.', 'erro'); }
   };
   if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(texto).then(ok, fallback); } else { fallback(); }
+}
+['input','change','keyup','paste'].forEach(function(ev){
+  ['bioLegendaLink', 'bioCnpj', 'bioNome'].forEach(function(id){
+    document.getElementById(id).addEventListener(ev, function(){ bioAtualizarLegenda(); if(ev === 'paste') setTimeout(bioAtualizarLegenda, 0); });
+  });
+});
+document.getElementById('bioCnpj').addEventListener('blur', function(){ if(kbCnpjDigitos(this.value).length === 14) this.value = kbCnpjMascara(this.value); });
+document.getElementById('btnBioEncurtar').addEventListener('click', bioEncurtar);
+document.getElementById('btnBioCopiarCurto').addEventListener('click', function(){
+  // fallback usa a legenda, que já contém o link curto (só roda sem navigator.clipboard)
+  if(bioLinkCurto) bioCopiarTexto(bioLinkCurto, document.getElementById('bioLegenda'), 'Link curto copiado.');
+});
+document.getElementById('btnCopiarLegendaBio').addEventListener('click', function(){
+  const errEl = document.getElementById('bioLegendaErr');
+  const ta = document.getElementById('bioLegenda');
+  if(!bioLinkCurto){
+    errEl.textContent = 'Clique em "Encurtar link" antes de copiar a legenda.';
+    errEl.style.display = 'block';
+    return;
+  }
+  errEl.style.display = 'none';
+  bioCopiarTexto(ta.value, ta, 'Legenda copiada. Cole no campo de legenda ao enviar a foto no WhatsApp.');
 });
 bioAtualizarLegenda();
+/* §194: lista "Links enviados" — o banco filtra (consultor: os dele; gestor: todos) e não devolve o link do Serasa. */
+function bioHora(iso, agora){
+  const d = new Date(iso), p = n => String(n).padStart(2, '0');
+  const hm = p(d.getHours()) + ':' + p(d.getMinutes());
+  const dia = x => x.getFullYear() + '-' + x.getMonth() + '-' + x.getDate();
+  if(dia(d) === dia(agora)) return 'hoje ' + hm;
+  if(dia(d) === dia(new Date(agora.getTime() - 86400000))) return 'ontem ' + hm;
+  return p(d.getDate()) + '/' + p(d.getMonth() + 1) + ' ' + hm;
+}
+function bioLinkStatus(l, agora){
+  if(l.aberturas > 0) return { ordem: 1, cls: 'convertido', txt: '✅ abriu ' + bioHora(l.aberto_primeiro_em, agora) + (l.aberturas > 1 ? ' (' + l.aberturas + '×)' : '') };
+  const ms = new Date(l.expira_em) - agora;
+  if(ms > 0) return { ordem: 0, cls: 'andamento', txt: '⏳ não abriu · vence em ' + Math.max(1, Math.ceil(ms / 3600000)) + ' h' };
+  return { ordem: 2, cls: 'sem_contato', txt: '⌛ venceu sem abrir' };
+}
+function bioLinksRender(lista, agora, mostrarConsultor){
+  if(!lista || !lista.length) return '<p class="desc" style="margin:0">Nenhum link encurtado nos últimos 3 dias.</p>';
+  const t = x => new Date(x).getTime();
+  const linhas = lista.map(l => ({ l, s: bioLinkStatus(l, agora) }))
+    .sort((a, b) => a.s.ordem - b.s.ordem || (a.s.ordem === 0 ? t(a.l.criado_em) - t(b.l.criado_em) : t(b.l.criado_em) - t(a.l.criado_em)));
+  return '<table class="tbl"><thead><tr><th>Cliente</th>' + (mostrarConsultor ? '<th>Consultor</th>' : '')
+    + '<th>CNPJ</th><th>Link</th><th>Criado</th><th>Status</th></tr></thead><tbody>'
+    + linhas.map(({ l, s }) => '<tr><td>' + escapeHtml(l.nome_cliente || '—') + '</td>'
+      + (mostrarConsultor ? '<td>' + escapeHtml(l.consultor || '—') + '</td>' : '')
+      + '<td>' + (l.cnpj ? escapeHtml(kbCnpjMascara(l.cnpj).slice(0, 10)) : '—') + '</td>'
+      + '<td>…/' + escapeHtml(l.codigo) + '</td>'
+      + '<td>' + escapeHtml(bioHora(l.criado_em, agora)) + '</td>'
+      + '<td><span class="catBadge ' + s.cls + '">' + escapeHtml(s.txt) + '</span></td></tr>').join('')
+    + '</tbody></table>';
+}
+async function bioLinksCarregar(){
+  const el = document.getElementById('bioLinksLista');
+  if(!el) return;
+  let r;
+  try{ r = await sb.rpc('bio_links_lista'); }catch(e){ r = { error: e }; }
+  if(!r || r.error){
+    if(r && r.error) console.error('bio_links_lista:', r.error);
+    el.innerHTML = '<p class="desc" style="margin:0">Não foi possível carregar a lista agora.</p>';
+    return;
+  }
+  el.innerHTML = bioLinksRender(r.data || [], new Date(), !!currentUser && currentUser.role !== 'consultor');
+}
+document.getElementById('btnBioLinksAtualizar').addEventListener('click', bioLinksCarregar);
 
 /* ============ BUSCA ============ */
 const searchInput = document.getElementById('searchInput');
