@@ -12,9 +12,9 @@ saber **quem abriu e quem não abriu** enquanto o link ainda vale.
 | Tema | Decisão |
 |---|---|
 | Caminho | Página estática no apexsmart + função no banco (abordagem 1). Sem PHP, sem Edge Function. |
-| Formato | `apexsmart.com.br/<raiz do CNPJ>-<5 aleatórios>` (ex.: `apexsmart.com.br/12345678-k7p2x`). Sem CNPJ: `apexsmart.com.br/<7 aleatórios>`. Sem `/b/`. |
+| Formato | `apexsmart.com.br/<raiz do CNPJ>-<7 aleatórios>` (ex.: `apexsmart.com.br/12345678-k7p2xq9`). Sem CNPJ: `apexsmart.com.br/<7 aleatórios>`. Sem `/b/`. |
 | Por que não só o CNPJ | CNPJ é público: quem soubesse o CNPJ abriria a biometria do cliente, e dava para varrer quais empresas fecham com a Apex. A parte aleatória é a "senha" do link. |
-| Alfabeto aleatório | `23456789abcdefghijkmnpqrstuvwxyz` (32 símbolos, só minúsculas, sem 0/1/l/o). 5 símbolos = 33,5 milhões por CNPJ; 7 = 34 bilhões. |
+| Alfabeto aleatório | `23456789abcdefghijkmnpqrstuvwxyz` (32 símbolos, só minúsculas, sem 0/1/l/o). 7 símbolos = 34 bilhões de combinações (com ou sem CNPJ). Com 5 seriam só 33,5 milhões por CNPJ, varríveis em menos de 24 h por quem conhece o CNPJ (achado da revisão final; Rafael escolheu 7 em 08/12). |
 | CNPJ | Opcional, só numérico (mesma regra do §147 / `kbCnpjValido` / `leads_cnpj_valido`). Alfanumérico fora, como no §147. |
 | Validade | 24 h a partir da criação do código (não temos a hora em que a Claro gerou o link). |
 | Prévia do WhatsApp | Tags OG fixas da Claro Empresas na página curta; o robô do WhatsApp não roda JS, então nunca segue até o Serasa e **nunca conta como abertura**. |
@@ -27,7 +27,7 @@ saber **quem abriu e quem não abriu** enquanto o link ainda vale.
 
 | coluna | tipo | regra |
 |---|---|---|
-| codigo | text pk | `check (codigo ~ '^([0-9]{8}-[2-9a-km-np-z]{5}\|[2-9a-km-np-z]{7})$')` |
+| codigo | text pk | `check (codigo ~ '^([0-9]{8}-[2-9a-km-np-z]{7}\|[2-9a-km-np-z]{7})$')` |
 | link | text not null | `check (link ~ '^https://\S+$' and length(link) <= 2000)` |
 | cnpj | text | `check (cnpj ~ '^[0-9]{14}$')`, nulo quando não informado |
 | nome_cliente | text | até 150 caracteres |
@@ -92,7 +92,7 @@ nada `bio_*` no banco (a consulta ficou pendente na conversa).
    sai cru pela aba**.
 
 **Card novo "Links enviados (últimos 3 dias)"** (depois do card da legenda):
-- Colunas: Cliente, CNPJ (só a raiz, `12.345.678`), Link (`…/12345678-k7p2x`), Criado, Status; + Consultor para gestor.
+- Colunas: Cliente, CNPJ (só a raiz, `12.345.678`), Link (`…/12345678-k7p2xq9`), Criado, Status; + Consultor para gestor.
 - Status: `✅ abriu HH:MM (N×)` / `⏳ não abriu · vence em X h` / `⌛ venceu sem abrir` (mesmas cores `--st-*`).
 - Ordem: não abertos e ainda válidos primeiro (os mais antigos no topo), depois abertos, depois vencidos.
 - Carrega ao abrir a aba, ao encurtar um link e no botão **Atualizar**. Sem auto-refresh.
@@ -126,7 +126,7 @@ Bloco novo, no padrão `# ===== Apex: ... =====`, dentro de `mod_rewrite`, **dep
 # ===== Apex: link curto da biometria (§194, 08/12/2026) =====
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
-RewriteRule ^([0-9]{8}-[2-9a-km-np-z]{5}|[2-9a-km-np-z]{7})$ abrir.html [L,NC]
+RewriteRule ^([0-9]{8}-[2-9a-km-np-z]{7}|[2-9a-km-np-z]{7})$ abrir.html [L,NC]
 # ===== fim =====
 ```
 
