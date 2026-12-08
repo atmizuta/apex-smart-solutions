@@ -247,7 +247,7 @@ try{
 
   // --- 5.2) exportar Excel: ranking (3 abas) e só os sem data ---
   window.__xlsx.length = 0;
-  document.getElementById('btnFechamentoExportar').click();
+  document.getElementById('btnFechamentoExportar').click(); await new Promise(r => setTimeout(r, 30)); // §192: exportação async
   const arq = window.__xlsx[0];
   assert(!!arq && arq.nome === 'fechamento_2026-08-01_a_2026-08-31.xlsx', 'nome do arquivo leva o período — achou ' + (arq && arq.nome));
   assert(!!arq && arq.abas.map(a => a.nome).join('|') === 'Ranking|Ativações|Sem data de ativação', 'Excel com 3 abas — achou ' + (arq && arq.abas.map(a => a.nome).join('|')));
@@ -262,7 +262,7 @@ try{
     assert(arq.abas[2].linhas.length === 2, 'aba Sem data de ativação: 2 itens em agosto');
   }
   window.__xlsx.length = 0;
-  document.getElementById('btnFechamentoSemDataExportar').click();
+  document.getElementById('btnFechamentoSemDataExportar').click(); await new Promise(r => setTimeout(r, 30)); // §192: exportação async
   const arq2 = window.__xlsx[0];
   assert(!!arq2 && arq2.nome === 'fechamento_sem_data_2026-08-01_a_2026-08-31.xlsx' && arq2.abas.length === 1 && arq2.abas[0].linhas.length === 2, 'exportar só os sem data: 1 aba com 2 itens — achou ' + JSON.stringify(arq2 && { nome: arq2.nome, abas: arq2.abas.length }));
   if(arq2){

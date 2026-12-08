@@ -39,7 +39,7 @@ function montar(adminMode){
 }
 
 // --- admin: um cartão por CNPJ ---
-{
+const blocoAdmin = (async () => { // §193: async porque o Excel espera as movimentações
   const w = montar(true), d = w.document;
   w.openDrilldown(DADOS, 'Apex Smart — Ganho');
   const cards = [...d.querySelectorAll('#drilldownLista .dd-cli')];
@@ -57,6 +57,8 @@ function montar(adminMode){
   const z1 = a.querySelectorAll('.dd-ped')[0];
   assert(z1.querySelectorAll('.dd-itens tr').length === 1 && txt(z1.querySelector('.dd-qtd').textContent) === '2×', 'linhas iguais somadas em "2×"');
   assert(z1.textContent.includes('109,98'), 'total do produto somado');
+  const lnk = z1.querySelector('.dd-ped-top a[data-mp-pedido]');
+  assert(lnk && lnk.textContent === lnk.getAttribute('data-mp-pedido'), '§193: número do pedido é link para a linha do tempo');
   assert(a.querySelectorAll('.dd-etapas .dd-etapa').length === 2, 'etapas do cliente sem repetir');
   assert(!a.open && !cards[1].open, 'com vários clientes, os cartões começam fechados');
 
@@ -66,7 +68,7 @@ function montar(adminMode){
   assert(txt(d.querySelector('#drilldownLista .dd-cli .dd-cli-id b').textContent) === 'ZZ CLIENTE B LTDA', 'maior valor primeiro');
   let planilha = null;
   w.XLSX = { utils: { json_to_sheet: rows => { planilha = rows; return {}; }, book_new: () => ({}), book_append_sheet(){} }, writeFile(){} };
-  w.exportDrilldownExcel();
+  await w.exportDrilldownExcel();
   assert(planilha && JSON.stringify(planilha.map(r => r.Pedido)) === JSON.stringify(['Z3', 'Z1', 'Z1', 'Z2']), 'Excel sai linha por linha na ordem da lista: ' + JSON.stringify(planilha && planilha.map(r => r.Pedido)));
 
   // abrir todos
@@ -80,7 +82,7 @@ function montar(adminMode){
   assert(d.querySelector('#drilldownLista .dd-cli').open, 'um cliente só já abre aberto');
   w.openDrilldown([], 'Vazio');
   assert(d.querySelector('#drilldownLista .dd-vazio'), 'lista vazia avisa');
-}
+})();
 
 // --- consultor (sem CNPJ no JSON): agrupa por pedido e não mostra CNPJ ---
 {
@@ -93,5 +95,7 @@ function montar(adminMode){
   assert(!/99\.000|99000/.test(d.getElementById('drilldownLista').textContent), 'consultor não vê CNPJ');
 }
 
-console.log(`--- RESULTADO: ${ok} passaram, ${fail} falharam ---`);
-process.exit(fail ? 1 : 0);
+blocoAdmin.catch(e => { fail++; console.log('FALHOU:', e && e.stack || e); }).then(() => {
+  console.log(`--- RESULTADO: ${ok} passaram, ${fail} falharam ---`);
+  process.exit(fail ? 1 : 0);
+});

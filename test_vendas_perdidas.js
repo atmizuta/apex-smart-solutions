@@ -190,7 +190,7 @@ const FIXTURE = [
 }
 
 // ---------------- tela ----------------
-{
+const blocoTela = (async () => { // §192: async porque a exportação espera as movimentações
   // aba só com ADMIN_MODE, logo depois de Pedidos em Alerta
   const wc = montar({ adminMode: false, perdidas: FIXTURE });
   assert(!$(wc, '[data-tab="perdidas"]') && !$(wc, '#tabPerdidas'), 'consultor: sem botão e sem painel de Vendas Perdidas');
@@ -323,7 +323,7 @@ const FIXTURE = [
   w.limparFiltrosPerdidas();
   $(w, '#perdFiltroPeriodo').value = 'mes';
   w.onFiltroPerdidas();
-  w.exportarPerdidasExcel();
+  await w.exportarPerdidasExcel(); // §192: a exportação espera as movimentações
   assert(w.__arquivos.length === 1 && w.__arquivos[0].nome === 'VendasPerdidas_2026-10-01_2026-10-05.xlsx', 'Excel gerado com o período no nome — ' + (w.__arquivos[0] || {}).nome);
   const wb = w.__arquivos[0].wb;
   assert(JSON.stringify(wb.SheetNames) === JSON.stringify(['Resumo por motivo', 'Motivo x Tipo', 'Consultor x Motivo', 'Pedidos']), 'abas do Excel — ' + JSON.stringify(wb.SheetNames));
@@ -339,7 +339,7 @@ const FIXTURE = [
   // Excel respeita os filtros
   $(w, '#perdFiltroConsultor').value = 'CAIO TESTE';
   w.onFiltroPerdidas();
-  w.exportarPerdidasExcel();
+  await w.exportarPerdidasExcel(); // §192: a exportação espera as movimentações
   assert(XLSX.utils.sheet_to_json(w.__arquivos[1].wb.Sheets['Pedidos'], { header: 1 }).length === 3, 'Excel com filtro de consultor: só os 2 pedidos dele');
   w.limparFiltrosPerdidas();
 
@@ -379,7 +379,7 @@ const FIXTURE = [
   w.limparFiltrosPerdidas();
   // exportar só o analítico
   const nArq = w.__arquivos.length;
-  w.exportarPerdidasAnalitico();
+  await w.exportarPerdidasAnalitico(); // §192: a exportação espera as movimentações
   const an = w.__arquivos[w.__arquivos.length - 1];
   assert(w.__arquivos.length === nArq + 1 && /Analitico/.test(an.nome || an.name || '') && an.wb.SheetNames.join() === 'Pedidos', 'analítico: arquivo só com a aba Pedidos');
   // escape de HTML
@@ -391,10 +391,10 @@ const FIXTURE = [
   const celMal = $$(w, '#perdMatrizConsultor tbody tr').find(tr => tr.children[0].textContent === MALICIOSO).querySelector('[data-perd-tip]');
   celMal.dispatchEvent(new w.MouseEvent('mouseover', { bubbles: true, clientX: 10, clientY: 10 }));
   assert($(w, '#appTooltip').classList.contains('show') && $(w, '#appTooltip').querySelectorAll('img').length === 0 && $(w, '#appTooltip').textContent.includes(MALICIOSO), 'tooltip mostra o nome malicioso como texto');
-}
+})();
 
 // ---------------- aviso de sync, erro, vazio, atualização ----------------
-{
+const blocoAviso = (async () => {
   const w1 = montar({ perdidas: FIXTURE, sync: new Date(AGORA_PADRAO - HORA).toISOString() });
   assert(txt(w1, '#perdAviso') === '', 'sync há 1 h: sem aviso');
   const w4 = montar({ perdidas: FIXTURE, sync: new Date(AGORA_PADRAO - 4 * HORA).toISOString() });
@@ -414,7 +414,7 @@ const FIXTURE = [
   assert(txt(w0, '#perdPreenchimento').includes('Nenhuma venda perdida'), 'preenchimento com 0 pedidos');
   assert(kpi(w0, 'Tempo médio até perder') === '—' && kpi(w0, 'Maior motivo') === '—' && kpi(w0, 'Com motivo informado') === '—', 'KPIs com 0 pedidos mostram —');
   assert(txt(w0, '#perdAviso') === '' , 'lista vazia sem erro não mostra "não foi possível carregar"');
-  w0.exportarPerdidasExcel();
+  await w0.exportarPerdidasExcel(); // §192: a exportação espera as movimentações
   assert(w0.__arquivos.length === 0, 'Excel não gera arquivo vazio');
 
   // erro inesperado na sub-aba não derruba o Dashboard
@@ -435,7 +435,7 @@ const FIXTURE = [
   assert(!txt(we, '#perdAviso').includes('Não foi possível') && txt(we, '#perdAviso').includes('nenhuma vez'), 'depois de uma carga boa, some o aviso de erro');
   we.atualizarVendasPerdidas(null, null);
   assert(kpi(we, 'Vendas perdidas') === '5', 'atualização sem lista (falha) mantém o que estava na tela');
-}
+})();
 
 // ---------------- painel: loadProducaoDashboard injeta os placeholders ----------------
 assert(!/panel-vendasperdidas|tabBtnVendasPerdidas|function vpRender/.test(outerHtml), 'a aba antiga do menu lateral saiu do _template.html');
@@ -480,6 +480,7 @@ function rodarPainel(role, opcoes){
 
 (async () => {
   try{
+    await blocoTela; await blocoAviso;
     const linhaMal = lp({ numero_pedido: 'Z1', usuario: '</script><script>window.__fura=1</script>', categoria: 'Duplicidade' });
     const wa = await rodarPainel('supervisor', { perdidas: [linhaMal] });
     const srcA = wa.document.getElementById('producaoFrame').srcdoc || '';
