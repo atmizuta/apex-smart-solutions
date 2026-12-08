@@ -5720,7 +5720,7 @@ inteira e que ele tenha que minimizar o aviso ou fechar para voltar ao painel."
   tudo ok, inclusive com a exportação do :41 no meio. Cada rodada pede os últimos 25 min, então uma falha não perde dado.
   Antes a biometria chegava ao banco 5,3 min (mediana) / 11 min (p90) depois do NEO; agora ~2,5 / ~4,5 min.
 - **Botão "Atualizar dashboard agora" (seção 106) removido**: não sobra vaga no limite da API.
-- **Quem recebe:** só **consultor** com vínculo NEO (`consultor_neo`), em qualquer aba do painel. Admin/supervisor não.
+- **Quem recebe:** só **consultor** com vínculo NEO (`consultor_neo`), em qualquer aba do painel. Admin/supervisor não. **(07/12, §191: até 07/12 o painel também exigia ter leads, e 10 dos 21 consultores ficavam sem o alerta.)**
 - **Pendente** (RPC `minhas_biometrias_pendentes()`, security definer): o pedido está **agora** em `BIOMETRIA (NEOCRM)`, a
   última entrada em biometria no `producao_etapa_historico` é ≥ `config.biometria_alerta.ligado_desde` e não existe ação
   em `biometria_contatos` depois dessa entrada. Saiu da biometria → some sozinho; voltou → alerta de novo. Sem a linha
@@ -5782,7 +5782,54 @@ inteira e que ele tenha que minimizar o aviso ou fechar para voltar ao painel."
 - Nova sub-aba na Mesa do Supervisor (admin e supervisor). RPC `mesa_cnpj_inaptos()` lista os leads com status "CNPJ INAPTO" (não apagados, CNPJ de 14 dígitos). O navegador reconsulta cada um na Edge Function `verificar-cnpj` já existente (BrasilAPI, CNPJ.ws de reserva; cache de 10 min) e mostra só os que voltaram a ficar ATIVA, com consultor, celular e link para o comprovante da Receita.
 - As fontes grátis atualizam 1 vez por mês (§136): confira no comprovante oficial antes de ligar. Exporta Excel. Teste: `test_cnpj_reativados.js`.
 
-## 189. Aba Pendências: portabilidade, devolvidos e biometria (08/12/2026)
+## §189 Dashboard: sub-abas no topo, Pontuação com aba própria e três vendedores fora (05/12/2026, pedido do Rafael)
+
+- **Sub-abas no topo:** a barra segmentada `#dashAbas` (mesmo componente `.kbSeg` de Meus leads) fica logo abaixo do seletor de operação. Ordem: **Pontuação** (card da pontuação + "Meu dia" do consultor) · **Conversão da biometria** · e as abas do Dashboard de Produção (Visão Geral, Cadastro Diário, Visão Diária, Ranking, Pedidos em Alerta, Vendas Perdidas, Projeção de Ganho). As abas do Dashboard são lidas dos botões `.tab-btn` do iframe, que já tiram as de admin/supervisor de quem não pode ver, e abertas com o `switchTab` dele. Abre sempre na Pontuação; trocar de operação recria o iframe e a aba escolhida volta. Sem pontuação nem biometria (perfil sem vínculo no NEO), a barra começa na Visão Geral.
+- **Layout do iframe:** fora do Modo TV, o iframe não mostra mais a faixa bordô com os logos, o título, o "registros carregados" nem as próprias abas; sobra só "Atualizado em" à direita, com fundo transparente e sem margem própria (o conteúdo alinha com os cards da página). No Modo TV (tela cheia na TV da sala) a faixa com os logos continua.
+- **Área escondida:** a área fora da aba fica com altura 0 (`.dashOculto`), não `display:none`, para o iframe montar gráficos e tabelas com a largura real mesmo carregando escondido.
+- **Bruno Gasques, Silvana Faria e Gabriel da Silva Gomes:** saem do Dashboard (todas as sub-abas), do Boletim da Manhã, da Pontuação e da Conversão da biometria; **continuam no Fechamento** (como Danilo e Gabriel Macedo, §106). Produção/Boletim: nomes do NEO em `PRODUCAO_FORA_DO_DASHBOARD`. Pontuação e Biometria vêm por login com o nome do perfil, então o filtro é pelo id do NEO (`NEO_IDS_FORA_DO_DASHBOARD`: 103427, 103790, 103489). Os logins deles não foram mexidos.
+- Teste: `test_dashboard_abas.js`.
+
+## 190. Dashboard: filtro por Cadastro vale também para o Concluído (07/12/2026)
+
+- **Problema relatado pelo Rafael:** com "Cadastro" marcado, a Visão Geral não respeitava o período. Pela §113, o Concluído sempre contava pela data de ativação, qualquer que fosse o campo escolhido. Em dezembro isso trazia 19 concluídos cadastrados antes de 01/12 e deixava de fora 3 cadastrados em dezembro.
+- **Regra nova:** com **Cadastro** marcado, o Concluído conta pela **data de cadastro**, como as demais etapas. Com **Atualização** (o padrão), continua a §113: data de ativação (Portabilidade; Banda Larga sem ela usa a Instalação), batendo com o Fechamento.
+- **Alcance:** Visão Geral, Visão Diária e Cadastro Diário, que usam as mesmas linhas filtradas.
+- **Onde:** `applyFilters()` do template embutido (`PRODUCAO_DASHBOARD_TPL_B64`).
+- **Teste:** `test_dashboard_concluido_portabilidade.js` (as verificações de Cadastro foram trocadas pela regra nova).
+
+## §191 Alerta de Biometria para todos os consultores, com ou sem leads (07/12/2026, pedido do Rafael)
+
+- **Problema:** a §184 ligava o alerta só para consultor que também tinha **leads** (`plEstado.vinculado`, vindo de `meus_leads_vinculado`), condição copiada por engano do aviso de lead novo. De 04/12 16:08 a 07/12, 10 dos 21 consultores nunca viram o alerta; só os que têm leads agiram nos pedidos.
+- **Regra:** todo usuário com papel **consultor** recebe o alerta. Quais pedidos aparecem continua decidido no banco (`minhas_biometrias_pendentes()`, pelo vínculo NEO em `consultor_neo`; os 21 consultores têm vínculo). Supervisor/admin continuam sem o alerta.
+- **Status:** NO AR 07/12 12:50 (painel MD5 5b943859; backup `~/deploy_backups/painel_clientes_apex.html.*.antes191`). Abas já abertas pegam a mudança ao recarregar.
+- **Onde:** `baPode()` no `_template.html` passa a ser só `canSeePedidosParados()`. O banco não mudou.
+- **Teste:** `test_alerta_biometria.js` agora confere que o consultor sem leads consulta e vê a tela cheia.
+
+## §192 Analítico do Dashboard em lista de clientes por CNPJ (07/12/2026, pedido do Rafael)
+
+- **Pedido:** "melhore o layout quando clicamos em Devolvido, Ganho, Em andamento etc. [...] quero uma lista organizada de cada CNPJ". A janela do analítico era uma tabela larga, uma linha por produto, com o mesmo cliente repetido várias vezes.
+- **Como ficou:** um cartão por **cliente**, agrupado pelo CNPJ (só os dígitos: pontuação diferente não separa). Fechado, mostra o nome (sem o número do MEI que o NEO põe na frente), o CNPJ formatado, o(s) vendedor(es), as etapas com a cor da categoria e, à direita, o total, as linhas, os pedidos e a última atualização. Aberto, um bloco por pedido (etapa, cadastro, atualização e motivo) e os produtos iguais somados ("2× Claro Pós 30GB · R$ 54,99 cada · R$ 109,98").
+- **Barra de cima:** quantidade de clientes, **Ordenar por** (Mais recente, o padrão; Maior valor; Cliente A–Z) e **Abrir todos / Fechar todos**. Com um cliente só, o cartão já abre aberto.
+- **Consultor** (o JSON dele não traz cliente nem CNPJ): um cartão por **pedido**, sem CNPJ.
+- **Continua igual:** título, subtítulo com linhas e valor, resumo Linha Nova × demais (§117) e **Exportar Excel**, que segue linha por linha, agora na ordem da lista.
+- **Status:** NO AR 07/12 15:06 (painel MD5 6121e303; backup `~/deploy_backups/painel_clientes_apex.html.*.antes192`).
+- **Onde:** `openDrilldown()` / `renderDrilldownTable()` no template embutido (`_dashboard_producao.html` → `PRODUCAO_DASHBOARD_TPL_B64`). Vale para todo lugar que abre o analítico (Visão Geral, Visão Diária, Cadastro Diário, Projeção de Ganho).
+- **Testes:** `test_dashboard_detalhe_cnpj.js` (novo, dados fictícios); `test_projecao_ganho.js` e `test_dashboard_producao.js` ajustados para a lista.
+
+## §193 Movimentações dos pedidos nas planilhas e no clique do pedido (07/12/2026, pedido do Rafael)
+
+- **Pedido:** "em todas as abas que dá para exportar pedidos do NEO, quero que na planilha venha junto as movimentações dos pedidos, principalmente perdido e devolvido" e "em tudo que for pedido do NEO, quero clicar e enxergar as movimentações sem abrir o NEO".
+- **Planilhas:** cada pedido ganha as colunas **Vezes devolvido, Último devolvido em, Devolvido por, Motivo da devolução** (texto da BKO na entrada em DEVOLVIDO), **Venda perdida em, Perdido por, Motivo da VP** (categoria; sem ela, o texto), **Saiu da VP** ("Sim, voltou para …") e **Histórico de etapas** (ETAPA dd/mm → …), mais a aba **Movimentações** (uma linha por passagem: entrou/saiu, tempo na etapa, quem moveu, texto). Vale para: Dashboard › Visão Geral/Visão Diária/Cadastro Diário (analítico), Vendas Perdidas (Excel e analítico), Pedidos em Alerta, Projeção de Ganho; Fechamento (as duas); Mesa › Biometria.
+- **Clique no pedido:** o número do pedido abre a gaveta **Linha do tempo do pedido** (§166) em: analítico do Dashboard (cartão do cliente, §192), janela de vendas do Cadastro Diário, Fechamento (ativações e sem data), Pedidos parados › novidades, Mesa › Biometria, Viabilidade e ficha da Portabilidade (Pedidos em Alerta e Vendas Perdidas já abriam). A gaveta passou a `z-index:75` para abrir por cima da ficha da Portabilidade (70).
+- **Quem vê:** mesma regra da §166 (`pedido_pode_ver`): admin tudo, supervisor a operação dele, consultor só os pedidos dele — pedido fora do escopo sai com as colunas em branco / gaveta "sem permissão".
+- **Banco:** RPC `pedidos_movimentacoes_lote(text[])` (security definer, até 1000 pedidos por chamada, escopo calculado uma vez; só `authenticated`). Migration `20261207150000_movimentacoes_export.sql`, **aplicada 07/12** (conferido: consultor recebe só os pedidos dele; 500 pedidos ≈ 0,16 s).
+- **Painel:** `movExportLote` busca em lotes de 500 e monta resumo + aba; o Dashboard (iframe) chama `window.parent.movExportLote`. Falha na busca: aviso e a planilha sai como antes, sem as colunas.
+- **Histórico:** as movimentações guardadas começam em 27/05/2026 (sync da §166); pedido sem passagem guardada sai em branco.
+- **Testes:** `test_movimentacoes_export.js` (novo, dados fictícios); `test_vendas_perdidas.js`, `test_fechamento.js` e `test_dashboard_detalhe_cnpj.js` esperam a exportação (agora assíncrona).
+- **Status:** NO AR 08/12/2026 09:02 SP (painel MD5 e3d81d9a; backup `~/deploy_backups/painel_clientes_apex.html.20261208_120233.antes193`). Publicado junto com o card **Clientes do NEO** (§181 parte C), que estava no ar (9015e9b7) mas ainda não na oficial — juntado, não sobrescrito. Migration renomeada para `20261207150000` (colidia com `20261207120000_cliente_neo_mailing.sql` da §181).
+
+## 194. Aba Pendências: portabilidade, devolvidos e biometria (08/12/2026)
 
 - Menu **Pendências** (grupo Vendas), para todos menos o time de Renovação. Obrigação diária do consultor: cada pendência aberta precisa de uma tratativa (resultado + observação) até as **17h**. Admin e supervisor veem a equipe (padrão: a operação deles; filtro Apex/Campinas/Todas), com semáforo por consultor (abertas, tratadas hoje, vencidas), botão Cobrar (WhatsApp) e Excel.
 - **Portabilidade**: vem da planilha da Claro "Portabilidade CPC", que admin/supervisor sobem todo dia na própria aba (substitui a anterior; só fica no banco, nunca no repositório). Coluna S (COD_MOTIVO_RECUSA) **N** = o cliente aceitou o SMS; qualquer outro valor é pendência (sem resposta de SMS, CNPJs/CPFs diferentes, tipo de cliente diferente, assinante não encontrado). Coluna Q (status): N com *Processo cancelamento efetivado*, *Ativação assinante falha parcial* ou *Atualização bilhete rejeitada* também é pendência ("Aceitou, mas travou", decisão de 08/12). O consultor é o do pedido de portabilidade mais recente do CNPJ no NEO.
@@ -5792,3 +5839,4 @@ inteira e que ele tenha que minimizar o aviso ou fechar para voltar ao painel."
 - RPCs `pendencias_listar`, `pendencias_tratar`, `pendencias_importar_claro` (SECURITY DEFINER; tabelas `pendencias_claro` e `pendencias_tratativas` fechadas para leitura direta); migrations `20261208100000_pendencias.sql` e `20261208110000_pendencias_operacao.sql`. Teste: `test_pendencias.js`.
 - **Validação pelo NEO (08/12, pedido do Rafael/Anderson):** em devolvidos e biometria o "Tratei" não fecha a pendência: ela só sai quando o NEO tira o pedido da etapa (troca de fila). Se no dia seguinte o pedido continuar parado, sem nova atividade depois da tratativa (`atualizacao` do NEO ≤ data da tratativa), volta como **"sem movimento no NEO"** e entra numa coluna do semáforo da equipe. Portabilidade continua fechando por *resolvido/desistiu* (a planilha da Claro é a validação: status novo = pendência nova).
 - **Como foi o contato:** a tratativa exige o canal (ligação, WhatsApp, SMS, e-mail, outro) além do resultado. O clique no botão WhatsApp grava o evento `whatsapp_aberto` (aparece na linha, mas **não conta** como tratativa). Migration `20261208120000_pendencias_validacao.sql`.
+- **Cobrar (08/12):** o botão avisa o consultor **dentro do painel**, sem abrir o WhatsApp. `pendencias_cobrar` (admin/supervisor) grava a cobrança com o total de abertas e vencidas; o consultor vê uma janela "Aviso da supervisão" ao abrir o painel ou em até 1 minuto, e ela é marcada como lida ao fechar. Não repete se já houver cobrança não lida nos últimos 30 minutos. Migration `20261208130000_pendencias_cobranca.sql`.

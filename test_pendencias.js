@@ -1,4 +1,4 @@
-// Testa Aba Pendências (REGRAS_NEGOCIO.md §189). DADOS FICTÍCIOS.
+// Testa Aba Pendências (REGRAS_NEGOCIO.md §194). DADOS FICTÍCIOS.
 // Spec: docs/superpowers/specs/2026-10-02-velocidade-lead-mesa-supervisor-design.md
 // Mesma técnica dos outros testes: decodifica o <script> real de _template.html, mocka o Supabase e roda num jsdom.
 // DADOS FICTÍCIOS — o repositório é público (nada de telefone, nome ou CNPJ real).
@@ -137,6 +137,28 @@ try{
   assert(eqs[0].nome === 'Cons A' && eqs[0].abertas === 4 && eqs[0].tratadas === 1 && eqs[0].vencidas >= 3 && eqs[0].semMov === 1, 'Cons A: 3 abertas, 1 tratada, vencidas contadas: ' + JSON.stringify(eqs[0]));
   document.getElementById('pdOperacao').value = 'todas'; document.getElementById('pdOperacao').dispatchEvent(new window.Event('change'));
   assert(pdItensEscopo().length === 7 && document.getElementById('pdEquipeTbody').textContent.includes('Cons C'), 'filtro Todas inclui Campinas');
+  // cobrar: aviso dentro do painel, sem WhatsApp
+  window.__abertos = []; window.open = (u) => { window.__abertos.push(u); };
+  window.__rpcRespostas.pendencias_cobrar = { data: { ok: true, abertas: 4, vencidas: 3 }, error: null };
+  const bcob = document.querySelector('[data-pd-cobrar]'); assert(!!bcob, 'botão Cobrar existe');
+  bcob.click(); await espera(30);
+  const cc = window.__rpcCalls.find(x => x.nome === 'pendencias_cobrar');
+  assert(cc && cc.args.p_usuario_id === 7, 'Cobrar chama a RPC com o consultor');
+  assert(window.__abertos.length === 0, 'Cobrar não abre o WhatsApp');
+  // consultor recebe o aviso
+  currentUser = { id: 'u1', role: 'consultor', operacao: 'apex', equipe: null, nome: 'Cons A' };
+  window.__rpcRespostas.pendencias_cobrancas_minhas = { data: [{ id: 11, de_nome: 'Anderson', abertas: 4, vencidas: 3, criado_em: '2026-12-08T19:00:00Z' }], error: null };
+  window.__rpcRespostas.pendencias_cobranca_lida = { data: 1, error: null };
+  await pdVerCobrancas(); await espera(20);
+  const ovc = document.getElementById('pdCobrancaOv');
+  assert(ovc && ovc.textContent.includes('Anderson') && ovc.textContent.includes('4 aberta') && ovc.textContent.includes('3 vencidas'), 'consultor vê o aviso da supervisão');
+  ovc.querySelector('[data-pd-cob-fechar]').click(); await espera(30);
+  const lido = window.__rpcCalls.find(x => x.nome === 'pendencias_cobranca_lida');
+  assert(lido && lido.args.p_ids[0] === 11, 'aviso marcado como lido ao fechar');
+  // gestor não recebe aviso de cobrança
+  currentUser = { id: 'g1', role: 'supervisor', operacao: 'apex', equipe: null, nome: 'Sup' };
+  window.__rpcCalls.length = 0; await pdVerCobrancas();
+  assert(!window.__rpcCalls.some(x => x.nome === 'pendencias_cobrancas_minhas'), 'gestor não consulta cobranças');
   // planilha da Claro
   const aoa = [['CNPJ_CLIENTE','RAZAO_SOCIAL','MSISDN','ID_COTACAO','ID_ORDEM','STATUS_PORTABILIDADE_EA','COD_MOTIVO_RECUSA','DATA_BILHETE_EA'],
     ['11.222.333/0001-81','EMPRESA TESTE','19999990001','Q1','O1','Autenticação rejeitada EA','SEM RESPOSTA DE SMS','2026-12-04 17:47:00'],

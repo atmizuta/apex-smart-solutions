@@ -172,14 +172,9 @@ try{
 
   // --- 13) analítico: menos rolagem horizontal (card mais largo + colunas de texto longo quebram linha) ---
   assert(tpl.includes('max-width:1400px'), 'card do analítico mais largo (1150px → 1400px), aproveitando que a aba agora tem mais espaço de tela');
-  assert(tpl.includes('#drilldownTable td.col-wrap{white-space:normal;max-width:200px;}'), 'colunas de texto mais longo têm uma regra pra quebrar linha em vez de esticar a tabela');
-  assert(/<td class="col-wrap">\\$\\{shortEtapa\\(r\\.etapa\\)\\}<\\/td>/.test(tpl), 'coluna Etapa quebra linha em vez de forçar rolagem horizontal');
-  assert(/<td class="col-wrap">\\$\\{r\\.usuario \\|\\| '-'\\}<\\/td>/.test(tpl), 'coluna Vendedor quebra linha em vez de forçar rolagem horizontal');
-  assert(/<td class="col-wrap">\\$\\{tagLabel\\(r\\.tag\\)\\}<\\/td>/.test(tpl), 'coluna Motivo (a mais sujeita a texto longo) quebra linha em vez de forçar rolagem horizontal');
-  assert(/<td class="col-wrap">\\$\\{r\\.cliente \\|\\| '-'\\}<\\/td>/.test(tpl), 'coluna Cliente (admin) quebra linha em vez de forçar rolagem horizontal');
-  // Pedido, Grupo, datas, Valor e CNPJ são compactos por natureza — continuam numa linha só.
-  assert(/<td>\\$\\{r\\.numero_pedido \\|\\| '-'\\}<\\/td>/.test(tpl), 'coluna Pedido continua compacta (sem quebrar linha)');
-  assert(/<td>\\$\\{r\\.cnpj \\|\\| '-'\\}<\\/td>/.test(tpl), 'coluna CNPJ/CPF continua compacta (sem quebrar linha)');
+  // §192: a tabela larga virou lista de clientes (cartões que quebram linha), sem rolagem horizontal
+  assert(tpl.includes('id="drilldownLista"') && !tpl.includes('id="drilldownTable"'), 'analítico em lista de clientes, sem a tabela larga');
+  assert(tpl.includes('.dd-cli summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;'), 'resumo do cliente quebra linha em tela estreita');
 
   // --- 12) lógica de reposicionamento do drilldown: roda de verdade contra geometria simulada ---
   // Extrai só as duas funções puras (sem depender do resto do dashboard) e roda com um

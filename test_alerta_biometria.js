@@ -21,16 +21,17 @@ require('./renovacao_test_harness.js').rodar(`
   eq(baNovos([P1, P2], new Set([baChave(P1)])).map(p => p.numero_pedido), ['ZZB2'], 'novos = ainda não vistos');
   eq(BA_POLL_MS, 30000, 'consulta a cada 30 s');
 
-  // quem não é consultor com vínculo NEO não consulta
+  // supervisor não consulta, mesmo com leads
   currentUser = { id: 'u-s', nome: 'Zz Sup', role: 'supervisor' }; plEstado.vinculado = true;
   await baCarregar();
   eq(chamadas('minhas_biometrias_pendentes').length, 0, 'supervisor não consulta');
+  // §191: consultor SEM leads também recebe (antes ficava de fora)
   currentUser = { id: 'u-c', nome: 'Zzc Consultor', role: 'consultor' }; plEstado.vinculado = false;
   await baCarregar();
-  eq(chamadas('minhas_biometrias_pendentes').length, 0, 'consultor sem vínculo não consulta');
+  eq(chamadas('minhas_biometrias_pendentes').length, 1, 'consultor sem leads consulta');
 
-  // consultor com vínculo: tela cheia com um cartão por pedido
-  plEstado.vinculado = true; baResetar();
+  // consultor sem leads: tela cheia com um cartão por pedido
+  baResetar();
   await baCarregar(); await espera();
   assert(!q('#baTela').hidden, 'tela cheia abre');
   eq(cartoes().length, 2, 'um cartão por pedido');
