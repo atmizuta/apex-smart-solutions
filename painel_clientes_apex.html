@@ -2008,6 +2008,8 @@
       <button data-tab="funil" id="tabBtnFunil" data-sub="Negociações em andamento, por estágio"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg><span class="sbLabel">Funil</span></button>
       <!-- Portabilidade: controle do SMS da Anatel (cliente que vem de outra operadora precisa responder SIM). Consultor vê só os seus; admin/supervisor veem todos. -->
       <button data-tab="portabilidade" id="tabBtnPortabilidade" style="display:none" data-sub="Controle do SMS da Anatel dos clientes de portabilidade"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h11l-3-3"/><path d="M17 17H6l3 3"/></svg><span class="sbLabel">Portabilidade</span></button>
+      <!-- §189: Pendências do dia (portabilidade da Claro, devolvidos e biometria do NEO) — obrigação diária do consultor -->
+      <button data-tab="pendencias" id="tabBtnPendencias" style="display:none" data-sub="Portabilidades pendentes, devolvidos e biometria para tratar hoje"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span class="sbLabel">Pendências</span></button>
       <!-- §157/§163: Consultar sócios — operações Apex e Campinas; o time da Renovação usa a aba Sócios da ficha -->
       <button data-tab="socios" id="tabBtnSocios" style="display:none" data-sub="CPF e telefones dos sócios de qualquer CNPJ"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span class="sbLabel">Consultar sócios</span></button>
       <!-- 30/09/2026: aba só do consultor (vê apenas os pedidos dele). Admin/supervisor seguem com "Pedidos em Alerta" no Dashboard. Ver seção 53 do REGRAS_NEGOCIO.md. -->
@@ -2050,6 +2052,10 @@
     <!-- Aviso de sincronização da produção parada (admin/supervisor) — ver verificarAlertaSyncProducao() -->
     <div id="syncAlertaBanner" class="card" role="alert" style="display:none;border-left:4px solid var(--st-perdido);background:var(--st-perdido-bg);margin-bottom:14px">
       <b>Sincronização da produção parada.</b> <span id="syncAlertaTexto"></span>
+    </div>
+    <!-- §189: aviso das pendências do dia (todas as telas, menos a própria aba) -->
+    <div id="pdBanner" class="card" role="alert" style="display:none;border-left:4px solid var(--c-sinal);margin-bottom:14px">
+      <b id="pdBannerTexto"></b> <button type="button" class="btn btn-sm" id="pdBannerVer" style="width:auto;margin-left:8px">Ver pendências</button>
     </div>
     <!-- BUSCA -->
     <section class="panel active" id="panel-busca">
@@ -3213,6 +3219,45 @@
         <div class="agSemana"><span>DOM</span><span>SEG</span><span>TER</span><span>QUA</span><span>QUI</span><span>SEX</span><span>SÁB</span></div>
         <div class="agGrade" id="agGrade"></div>
         <div class="agLista" id="agLista"></div>
+      </div>
+    </section>
+
+    <!-- PENDÊNCIAS (08/12/2026, §189): o que o consultor precisa tratar hoje -->
+    <section class="panel" id="panel-pendencias">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <h3 style="margin:0" id="pdTitulo">Pendências do dia</h3>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            <span id="pdStatus" style="font-size:12px;color:var(--muted)"></span>
+            <button type="button" class="btn btn-sm btn-outline" id="btnPdAtualizar" style="width:auto">Atualizar</button>
+          </div>
+        </div>
+        <p class="desc" id="pdMeta"></p>
+        <div style="height:8px;background:var(--c-linha);border-radius:4px;overflow:hidden"><div id="pdBarra" style="height:8px;width:0;background:var(--st-ganho)"></div></div>
+        <p class="desc" id="pdProgresso" style="margin-top:6px"></p>
+        <div class="filterPills" id="pdPills" style="margin-top:10px"></div>
+      </div>
+      <div class="card" id="pdGestor" style="display:none">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <h3 style="margin:0">Equipe</h3>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            <select id="pdOperacao" style="width:auto"><option value="apex">Operação Apex</option><option value="campinas">Operação Campinas</option><option value="todas">Todas</option></select>
+            <button type="button" class="btn btn-sm btn-outline" id="btnPdExportar" style="width:auto">Exportar Excel</button>
+          </div>
+        </div>
+        <p class="desc">Abertas = pendências sem tratativa hoje. Vencidas = abertas de dias anteriores ou, depois das 17h, qualquer uma aberta. Sem movimento = o consultor registrou a tratativa, mas o NEO não mostrou nova atividade nem troca de fila (devolvidos e biometria). Clique no consultor para filtrar a lista.</p>
+        <div class="mlTabelaWrap"><table class="tbl">
+          <thead><tr><th>Consultor</th><th>Abertas</th><th>Tratadas hoje</th><th>Vencidas</th><th>Sem movimento no NEO</th><th></th></tr></thead>
+          <tbody id="pdEquipeTbody"></tbody>
+        </table></div>
+      </div>
+      <div id="pdLista"></div>
+      <div class="card" id="pdUpload" style="display:none;margin-top:16px">
+        <h3>Planilha da Claro (portabilidade)</h3>
+        <p class="desc" id="pdClaroInfo"></p>
+        <p class="desc">Para admin e supervisor: suba todo dia o arquivo "Portabilidade CPC" (.xlsx). Ele substitui o anterior. Coluna S (motivo da recusa) diferente de N vira pendência; N com cancelamento, falha parcial ou bilhete rejeitado na coluna Q aparece como "Aceitou, mas travou". Cada linha vai para o consultor do pedido de portabilidade no NEO, pelo CNPJ.</p>
+        <input type="file" id="pdArquivo" accept=".xlsx,.xls">
+        <div id="pdPrevia" style="margin-top:10px"></div>
       </div>
     </section>
 
@@ -4431,6 +4476,8 @@ document.getElementById('tabsNav').addEventListener('click', function(e){
   if(btn.dataset.tab === 'proposta') rnMoverProposta(false);   // §143.2: o formulário pode estar na subaba da Renovação
   if(btn.dataset.tab === 'anotacoes') loadAnotacoes();
   if(btn.dataset.tab === 'aparelhos'){ if(apEstado.carregado) apRender(); else apCarregar(); }
+  if(btn.dataset.tab === 'pendencias') pdCarregar();
+  pdAtualizarBanner();
 });
 
 // 28/09/2026: o menu lateral do chefe (27/09, com gaveta/hambúrguer no celular) foi substituído pelo
@@ -4569,6 +4616,7 @@ function rnSoRenovacao(){ return !!currentUser && currentUser.role === 'consulto
 function rnAplicarPermissao(){
   if(typeof rnFutEstado !== 'undefined'){ rnFutEstado.carregado = false; rnFutEstado.itens = []; }
   pbAplicarPermissao();
+  pdAplicarPermissao();
   document.getElementById('tabBtnRenovacao').style.display = rnPodeVer() ? 'inline-block' : 'none';
   const abaAtv = document.getElementById('rnAbaAtividade'); if(abaAtv) abaAtv.style.display = rnGestor() ? '' : 'none';   // §165: só admin/supervisor
   // §143.2: o time de renovação trabalha só pela aba Renovação (Busca e Agenda saem do menu dele)
@@ -21215,6 +21263,244 @@ document.getElementById('ppMetasMes').addEventListener('change', ppAdminCarregar
     await loadProfileAndEnter(session.user);
   }
 })();
+
+/* ============ PENDÊNCIAS — 08/12/2026, REGRAS_NEGOCIO.md §189 ============
+   Obrigação diária do consultor: portabilidade (planilha da Claro: coluna S = motivo da recusa, N = cliente aceitou o SMS),
+   pedidos devolvidos (7 dias) e biometria parada (NEO). RPCs pendencias_listar / pendencias_tratar / pendencias_importar_claro.
+   Visibilidade: número no menu, faixa em todas as telas, aviso 1x por dia ao entrar e semáforo da equipe para admin/supervisor. */
+const PD_PRAZO_HORA = 17;
+const PD_ROTULO = { portabilidade: 'Portabilidade', devolvido: 'Devolvidos', biometria: 'Biometria' };
+const PD_RESULTADOS = [['contatou', 'Falei com o cliente'], ['reenviou_sms', 'Reenviei o SMS'], ['sem_retorno', 'Sem retorno'], ['resolvido', 'Resolvido'], ['desistiu', 'Cliente desistiu']];
+const PD_MOTIVOS = { 'SEM RESPOSTA DE SMS': 'Sem resposta ao SMS', 'CNPJS DIFERENTES': 'CNPJ diferente do titular da linha', 'CPFS DIFERENTES': 'CPF diferente do titular',
+  'TIPO CLIENTE DIFERENTE': 'Tipo de cliente diferente (PF/PJ)', 'ASSINANTE NÃO ENCONTRADO OU CANCELADO': 'Assinante não encontrado ou cancelado' };
+const pdEstado = { itens: [], carregado: false, carregadoEm: 0, tipo: 'portabilidade', operacao: '', consultor: '', claroEm: null, claroLinhas: 0, pendente: null, aberto: null, geracao: 0, avisou: false };
+function pdPodeVer(){ return !!currentUser && !rnSoRenovacao(); }
+function pdGestor(){ return rnGestor(); }
+function pdHoraSP(){ return Number(new Date().toLocaleString('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hour12: false })) % 24; }
+function pdOperacaoAtiva(){ return pdGestor() ? (pdEstado.operacao || minhaOperacao()) : 'todas'; }
+function pdItensEscopo(){ const op = pdOperacaoAtiva(); return pdEstado.itens.filter(i => op === 'todas' || (i.operacao || 'apex') === op); }
+function pdAberta(i){ return !i.tratada_hoje; }
+function pdVencida(i){ return !i.tratada_hoje && (Number(i.dias) >= 1 || pdHoraSP() >= PD_PRAZO_HORA); }
+function pdMotivoTxt(i){ const k = String(i.motivo || '').toUpperCase(); return PD_MOTIVOS[k] || i.motivo || ''; }
+function pdSugestao(i){
+  if(i.tipo === 'devolvido') return 'Veja o motivo da devolução no NEO, corrija o cadastro e reenvie o pedido.';
+  if(i.tipo === 'biometria') return 'Reenvie o link da biometria e acompanhe até o cliente concluir a selfie.';
+  const m = String(i.motivo || '').toUpperCase(), d = String(i.detalhe || '').toUpperCase();
+  if(m.indexOf('SEM RESPOSTA') >= 0) return 'Reenvie o SMS ao titular e confirme que ele respondeu SIM.';
+  if(m.indexOf('CNPJS') >= 0) return 'Confira se a linha está no mesmo CNPJ do pedido e corrija no NEO.';
+  if(m.indexOf('CPFS') >= 0) return 'Peça ao cliente o CPF cadastrado na operadora atual.';
+  if(m.indexOf('TIPO CLIENTE') >= 0) return 'A linha é de outro tipo de cliente (PF/PJ): confira com o cliente.';
+  if(m.indexOf('NÃO ENCONTRADO') >= 0) return 'Confirme o número com o cliente: a Claro não achou o assinante.';
+  if(d.indexOf('CANCELAMENTO') >= 0) return 'A Claro cancelou o processo mesmo com o aceite: refaça a portabilidade.';
+  if(d.indexOf('FALHA PARCIAL') >= 0) return 'Ativação com falha parcial: confira a linha e abra chamado.';
+  if(d.indexOf('REJEITADA') >= 0) return 'Atualização do bilhete rejeitada: corrija os dados e reenvie.';
+  return '';
+}
+const PD_CANAIS = [['ligacao', 'Ligação'], ['whatsapp', 'WhatsApp'], ['sms', 'SMS'], ['email', 'E-mail'], ['outro', 'Outro']];
+function pdCanalTxt(c){ const x = PD_CANAIS.find(k => k[0] === c); return x ? x[1] : ''; }
+function pdFmtDias(i){
+  const d = Number(i.dias) || 0;
+  if(i.tipo !== 'portabilidade') return d === 0 ? 'movimentado hoje no NEO' : 'sem movimento no NEO há ' + d + (d === 1 ? ' dia' : ' dias');
+  return d === 0 ? 'novo hoje' : 'há ' + d + (d === 1 ? ' dia' : ' dias');
+}
+function pdDiaCurto(v){ const d = mesaDiaSP(v); return d ? ppFmtDia(d).slice(0, 5) : ''; }
+async function pdCarregar(silencioso){
+  if(!pdPodeVer()) return;
+  const g = ++pdEstado.geracao, st = document.getElementById('pdStatus');
+  if(!silencioso) st.textContent = 'Carregando...';
+  const r = await ppSeguro(() => sb.rpc('pendencias_listar'));
+  if(g !== pdEstado.geracao) return;
+  if(!r || r.error || !r.data){ if(!silencioso) st.textContent = 'Não foi possível carregar.'; return; }
+  pdEstado.itens = Array.isArray(r.data.itens) ? r.data.itens : [];
+  pdEstado.claroEm = r.data.claro_importado_em || null; pdEstado.claroLinhas = Number(r.data.claro_linhas) || 0;
+  pdEstado.carregado = true; pdEstado.carregadoEm = Date.now();
+  st.textContent = 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
+  pdRender(); pdAtualizarBanner(); pdAvisoDiario();
+}
+function pdAtualizarBadge(){
+  const b = document.getElementById('tabBtnPendencias'); if(!b) return;
+  let el = document.getElementById('pdBadgeMenu');
+  if(!el){ el = document.createElement('span'); el.id = 'pdBadgeMenu'; el.className = 'kbBadge'; b.appendChild(el); }
+  const n = pdItensEscopo().filter(pdAberta).length;
+  el.textContent = n ? String(n) : '';
+}
+function pdAtualizarBanner(){
+  const bn = document.getElementById('pdBanner'); if(!bn) return;
+  pdAtualizarBadge();
+  const abertas = pdItensEscopo().filter(pdAberta), venc = abertas.filter(pdVencida).length;
+  const naAba = document.getElementById('panel-pendencias') && document.getElementById('panel-pendencias').classList.contains('active');
+  const mostrar = pdPodeVer() && pdEstado.carregado && abertas.length > 0 && !naAba;
+  bn.style.display = mostrar ? '' : 'none';
+  if(mostrar) document.getElementById('pdBannerTexto').textContent = pdGestor()
+    ? `A equipe tem ${abertas.length} pendência${abertas.length === 1 ? '' : 's'} aberta${abertas.length === 1 ? '' : 's'}${venc ? ' (' + venc + ' vencida' + (venc === 1 ? '' : 's') + ')' : ''}.`
+    : `Você tem ${abertas.length} pendência${abertas.length === 1 ? '' : 's'} para tratar hoje${venc ? ' (' + venc + ' vencida' + (venc === 1 ? '' : 's') + ')' : ''}. Prazo: ${PD_PRAZO_HORA}h.`;
+}
+// Aviso ao entrar: uma vez por dia e por usuário, só se houver pendência aberta.
+function pdAvisoDiario(){
+  if(pdEstado.avisou || !currentUser) return;
+  const abertas = pdItensEscopo().filter(pdAberta);
+  pdEstado.avisou = true;
+  if(!abertas.length) return;
+  const chave = 'apex_pend_aviso_' + currentUser.id, hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  try{ if(localStorage.getItem(chave) === hoje) return; localStorage.setItem(chave, hoje); }catch(e){ /* sem armazenamento: avisa mesmo assim */ }
+  const por = {}; abertas.forEach(i => { por[i.tipo] = (por[i.tipo] || 0) + 1; });
+  const venc = abertas.filter(pdVencida).length;
+  let ov = document.getElementById('pdAvisoOv');
+  if(!ov){ ov = document.createElement('div'); ov.className = 'overlay'; ov.id = 'pdAvisoOv'; document.body.appendChild(ov); }
+  ov.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="pdAvisoT"><div class="mHead"><button type="button" class="mClose" data-pd-fechar aria-label="Fechar">&times;</button><h2 id="pdAvisoT">Pendências de hoje</h2></div>
+    <div class="mBody"><p>${pdGestor() ? 'A equipe tem' : 'Você tem'} <b>${abertas.length}</b> pendência${abertas.length === 1 ? '' : 's'} para tratar${venc ? `, <b>${venc}</b> já vencida${venc === 1 ? '' : 's'}` : ''}. Meta: zerar até as ${PD_PRAZO_HORA}h.</p>
+    <p class="desc">${Object.keys(por).map(k => escapeHtml(PD_ROTULO[k]) + ': ' + por[k]).join(' · ')}</p>
+    <button type="button" class="btn" data-pd-ir style="width:auto">Tratar agora</button></div></div>`;
+  ov.classList.add('active');
+  ov.onclick = (e) => {
+    if(e.target === ov || e.target.closest('[data-pd-fechar]')){ fecharOverlay(ov); return; }
+    if(e.target.closest('[data-pd-ir]')){ fecharOverlay(ov); document.getElementById('tabBtnPendencias').click(); }
+  };
+}
+function pdResumoEquipe(){
+  const m = {};
+  pdItensEscopo().forEach(i => { const k = i.consultor || '—'; const x = m[k] || (m[k] = { nome: k, uid: i.usuario_id, abertas: 0, tratadas: 0, vencidas: 0, semMov: 0 }); if(i.tratada_hoje) x.tratadas++; else { x.abertas++; if(pdVencida(i)) x.vencidas++; if(i.sem_movimento) x.semMov++; } });
+  return Object.values(m).sort((a, b) => b.vencidas - a.vencidas || b.abertas - a.abertas || a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+function pdRender(){
+  if(!pdPodeVer()) return;
+  const gest = pdGestor(), esc = pdItensEscopo();
+  const abertas = esc.filter(pdAberta), tratadas = esc.filter(i => i.tratada_hoje), venc = abertas.filter(pdVencida);
+  document.getElementById('pdTitulo').textContent = gest ? 'Pendências da equipe' : 'Suas pendências de hoje';
+  document.getElementById('pdMeta').textContent = abertas.length
+    ? (gest ? `${abertas.length} aberta${abertas.length === 1 ? '' : 's'}` : `${abertas.length} para tratar`) + (venc.length ? `, ${venc.length} vencida${venc.length === 1 ? '' : 's'}.` : '.') + ` Meta: zerar até as ${PD_PRAZO_HORA}h.`
+    : 'Tudo tratado por hoje.';
+  const total = abertas.length + tratadas.length;
+  document.getElementById('pdBarra').style.width = (total ? Math.round(100 * tratadas.length / total) : 100) + '%';
+  document.getElementById('pdProgresso').textContent = total ? `${tratadas.length} de ${total} tratadas hoje` : 'Nenhuma pendência.';
+  document.getElementById('pdPills').innerHTML = Object.keys(PD_ROTULO).map(k => `<button type="button" class="filterPill${pdEstado.tipo === k ? ' active' : ''}" data-pd-tipo="${k}">${PD_ROTULO[k]} (${abertas.filter(i => i.tipo === k).length})</button>`).join('');
+  document.getElementById('pdGestor').style.display = gest ? '' : 'none';
+  document.getElementById('pdUpload').style.display = gest ? '' : 'none';
+  if(gest){
+    document.getElementById('pdOperacao').value = pdOperacaoAtiva();
+    const eq = pdResumoEquipe();
+    document.getElementById('pdEquipeTbody').innerHTML = eq.length ? eq.map(x => {
+      const cor = x.vencidas > 2 ? 'var(--c-sinal)' : (x.vencidas > 0 ? 'var(--c-carmim)' : 'var(--st-ganho)');
+      return `<tr data-pd-cons="${escapeHtml(String(x.uid))}" style="cursor:pointer${pdEstado.consultor === String(x.uid) ? ';background:var(--c-linha)' : ''}"><td><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${cor};margin-right:6px"></span>${escapeHtml(x.nome)}</td><td>${x.abertas}</td><td>${x.tratadas}</td><td>${x.vencidas}</td><td>${x.semMov}</td>
+        <td>${x.abertas ? `<button type="button" class="btn btn-sm btn-outline" data-pd-cobrar="${escapeHtml(String(x.uid))}" style="width:auto">Cobrar</button>` : ''}</td></tr>`;
+    }).join('') : '<tr><td colspan="6" class="desc">Nenhuma pendência.</td></tr>';
+    const ci = document.getElementById('pdClaroInfo');
+    ci.textContent = pdEstado.claroEm ? `Última planilha: ${new Date(pdEstado.claroEm).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}, ${pdEstado.claroLinhas} linhas.` : 'Nenhuma planilha da Claro enviada ainda: a aba Portabilidade fica vazia até o primeiro envio.';
+  }
+  const lista = esc.filter(i => i.tipo === pdEstado.tipo && (!pdEstado.consultor || String(i.usuario_id) === pdEstado.consultor))
+    .sort((a, b) => (pdAberta(b) - pdAberta(a)) || (pdVencida(b) - pdVencida(a)) || String(a.desde).localeCompare(String(b.desde)));
+  const sub = t => `<div style="font-size:var(--fs-xs);color:var(--muted)">${t}</div>`;
+  document.getElementById('pdLista').innerHTML = `<div class="card">` + (lista.length ? lista.map((i, n) => {
+    const tel = onlyDigits(i.telefone), sug = pdSugestao(i), venc1 = pdVencida(i);
+    const chave = i.tipo + '|' + i.chave;
+    const aberto = pdEstado.aberto === chave;
+    return `<div style="padding:12px 0;border-bottom:1px solid var(--c-linha)${i.tratada_hoje ? ';opacity:.6' : ''}"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+      <div style="min-width:0;flex:1 1 320px"><b>${escapeHtml(i.cliente || '—')}</b> ${i.cnpj ? '<span class="desc">' + escapeHtml(kbCnpjMascara(i.cnpj)) + '</span>' : ''}
+        <div style="margin:4px 0"><span class="badge ${i.tipo === 'portabilidade' && String(i.motivo).indexOf('travou') >= 0 ? 'neutro' : 'naoapto'}">${escapeHtml(pdMotivoTxt(i))}</span>
+          <span class="desc" style="margin-left:6px">${pdFmtDias(i)}${venc1 ? ' · <b style="color:var(--c-sinal)">vencida</b>' : ''}${i.tratada_hoje ? ' · tratada hoje' : ''}</span></div>
+        ${i.detalhe ? sub('Status na Claro: ' + escapeHtml(i.detalhe)) : ''}${i.linha ? sub('Linha ' + escapeHtml(rnFoneFmt ? rnFoneFmt(i.linha) : i.linha)) : ''}${i.pedido ? sub('Pedido ' + escapeHtml(i.pedido)) : ''}
+        ${gest ? sub('Consultor: ' + escapeHtml(i.consultor || '—')) : ''}${sug ? sub('Sugestão: ' + escapeHtml(sug)) : ''}
+        ${i.ultimo_resultado ? sub('Última tratativa' + (pdDiaCurto(i.ultimo_em) ? ' (' + escapeHtml(pdDiaCurto(i.ultimo_em)) + ')' : '') + ': ' + escapeHtml((PD_RESULTADOS.find(r => r[0] === i.ultimo_resultado) || ['', i.ultimo_resultado])[1]) + (i.ultimo_canal ? ' por ' + escapeHtml(pdCanalTxt(i.ultimo_canal)) : '') + (i.ultima_nota ? ' · ' + escapeHtml(i.ultima_nota) : '')) : ''}
+        ${i.sem_movimento ? `<div style="font-size:var(--fs-xs);color:var(--c-sinal)"><b>Sem movimento no NEO desde a tratativa:</b> o pedido precisa de nova atividade ou de mudança de fila para sair daqui.</div>` : ''}
+        ${i.whatsapp_em ? sub('WhatsApp aberto hoje às ' + escapeHtml(new Date(i.whatsapp_em).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' })) + ' (só vale como tratativa depois que você registrar o resultado)') : ''}</div>
+      <div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap">
+        ${tel.length >= 10 ? `<a class="btn btn-sm btn-outline" style="width:auto" target="_blank" rel="noopener" data-pd-wa="${n}" href="https://wa.me/55${escapeHtml(tel.replace(/^55(?=\d{10,11}$)/, ''))}">WhatsApp</a>` : ''}
+        <button type="button" class="btn btn-sm" data-pd-tratar="${n}" style="width:auto">${i.tratada_hoje ? 'Registrar de novo' : 'Tratei'}</button></div></div>
+      ${aberto ? `<div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end"><div class="field" style="margin:0"><label>Como foi o contato</label><select data-pd-canal>${PD_CANAIS.map(r => `<option value="${r[0]}">${r[1]}</option>`).join('')}</select></div><div class="field" style="margin:0"><label>Resultado</label><select data-pd-res>${PD_RESULTADOS.map(r => `<option value="${r[0]}">${r[1]}</option>`).join('')}</select></div>
+        <div class="field" style="margin:0;flex:1 1 220px"><label>Observação (obrigatória se o cliente desistiu)</label><input type="text" data-pd-nota maxlength="300"></div>
+        <button type="button" class="btn btn-sm" data-pd-salvar="${n}" style="width:auto">Salvar</button></div>` : ''}</div>`;
+  }).join('') : `<p class="desc" style="margin:0">${pdEstado.tipo === 'portabilidade' && !pdEstado.claroEm ? 'Ainda não há planilha da Claro enviada.' : 'Nenhuma pendência aqui.'}</p>`) + '</div>';
+  pdEstado.listaAtual = lista;
+  pdAtualizarBadge();
+}
+async function pdSalvar(n){
+  const i = (pdEstado.listaAtual || [])[n]; if(!i) return;
+  const raiz = document.getElementById('pdLista');
+  const res = raiz.querySelector('[data-pd-res]').value, nota = raiz.querySelector('[data-pd-nota]').value.trim();
+  if(res === 'desistiu' && !nota){ mostrarAviso('Informe o motivo da desistência.', 'erro'); return; }
+  const canal = raiz.querySelector('[data-pd-canal]').value;
+  const r = await ppSeguro(() => sb.rpc('pendencias_tratar', { p_tipo: i.tipo, p_chave: i.chave, p_usuario_id: i.usuario_id, p_resultado: res, p_nota: nota || null, p_canal: canal }));
+  if(!r || r.error){ console.error(r && r.error); mostrarAviso('Não foi possível registrar agora.', 'erro'); return; }
+  mostrarAviso('Tratativa registrada', 'ok');
+  pdEstado.aberto = null; await pdCarregar(true);
+}
+function pdAplicarPermissao(){
+  const b = document.getElementById('tabBtnPendencias'); if(b) b.style.display = pdPodeVer() ? 'inline-block' : 'none';
+  pdEstado.carregado = false; pdEstado.avisou = false; pdEstado.itens = []; pdEstado.consultor = ''; pdEstado.operacao = '';
+  if(pdPodeVer()) pdCarregar(true);
+}
+setInterval(() => { if(pdPodeVer() && document.visibilityState === 'visible' && Date.now() - pdEstado.carregadoEm > 300000) pdCarregar(true); }, 60000);
+document.getElementById('pdBannerVer').addEventListener('click', () => document.getElementById('tabBtnPendencias').click());
+document.getElementById('btnPdAtualizar').addEventListener('click', () => pdCarregar());
+document.getElementById('pdOperacao').addEventListener('change', (e) => { pdEstado.operacao = e.target.value; pdEstado.consultor = ''; pdRender(); pdAtualizarBanner(); });
+document.getElementById('panel-pendencias').addEventListener('click', (ev) => {
+  const t = ev.target.closest('[data-pd-tipo]'); if(t){ pdEstado.tipo = t.dataset.pdTipo; pdEstado.aberto = null; pdRender(); return; }
+  const cb = ev.target.closest('[data-pd-cobrar]');
+  if(cb){
+    ev.stopPropagation();
+    const x = pdResumoEquipe().find(r => String(r.uid) === cb.dataset.pdCobrar); if(!x) return;
+    const txt = `Oi ${String(x.nome).split(' ')[0]}, você tem ${x.abertas} pendência${x.abertas === 1 ? '' : 's'} aberta${x.abertas === 1 ? '' : 's'} no painel${x.vencidas ? ' (' + x.vencidas + ' vencida' + (x.vencidas === 1 ? '' : 's') + ')' : ''}. Pode tratar até as ${PD_PRAZO_HORA}h?`;
+    try{ navigator.clipboard.writeText(txt); }catch(e){ /* sem área de transferência: o WhatsApp abre com o texto mesmo assim */ }
+    window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank', 'noopener');
+    mostrarAviso('Mensagem copiada', 'ok'); return;
+  }
+  const wa = ev.target.closest('[data-pd-wa]');
+  if(wa){   // o link abre normalmente; o painel só anota que o WhatsApp foi aberto (não conta como tratativa)
+    const i = (pdEstado.listaAtual || [])[Number(wa.dataset.pdWa)];
+    if(i) ppSeguro(() => sb.rpc('pendencias_tratar', { p_tipo: i.tipo, p_chave: i.chave, p_usuario_id: i.usuario_id, p_resultado: 'whatsapp_aberto', p_nota: null, p_canal: 'whatsapp' }));
+    return;
+  }
+  const tr = ev.target.closest('tr[data-pd-cons]'); if(tr){ pdEstado.consultor = pdEstado.consultor === tr.dataset.pdCons ? '' : tr.dataset.pdCons; pdRender(); return; }
+  const tt = ev.target.closest('[data-pd-tratar]');
+  if(tt){ const i = (pdEstado.listaAtual || [])[Number(tt.dataset.pdTratar)]; if(i){ const k = i.tipo + '|' + i.chave; pdEstado.aberto = pdEstado.aberto === k ? null : k; pdRender(); } return; }
+  const sv = ev.target.closest('[data-pd-salvar]'); if(sv) pdSalvar(Number(sv.dataset.pdSalvar));
+});
+document.getElementById('btnPdExportar').addEventListener('click', () => {
+  const linhas = pdItensEscopo().map(i => ({ Consultor: i.consultor || '', Tipo: PD_ROTULO[i.tipo], Cliente: i.cliente || '', CNPJ: i.cnpj ? kbCnpjMascara(i.cnpj) : '', Motivo: pdMotivoTxt(i), 'Status na Claro': i.detalhe || '',
+    Pedido: i.pedido || '', Linha: i.linha || '', Dias: Number(i.dias) || 0, Situação: i.tratada_hoje ? 'Tratada hoje' : (pdVencida(i) ? 'Vencida' : 'Aberta'), 'Sem movimento no NEO após tratativa': i.sem_movimento ? 'Sim' : '', 'Última tratativa': i.ultimo_resultado ? ((PD_RESULTADOS.find(r => r[0] === i.ultimo_resultado) || ['', ''])[1] + (i.ultimo_canal ? ' por ' + pdCanalTxt(i.ultimo_canal) : '')) : '' }));
+  if(!linhas.length){ mostrarAviso('Não há pendências para exportar.', 'info'); return; }
+  mlBaixarXlsx('Pendencias_' + new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }) + '.xlsx', [{ nome: 'Pendências', linhas }]);
+});
+// Planilha da Claro: lê as colunas pelo nome do cabeçalho.
+function pdNorm(s){ return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().trim(); }
+function pdParsearClaro(wb){
+  const m = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: null, dateNF: 'yyyy-mm-dd hh:mm:ss' });
+  const hi = m.findIndex(r => (r || []).some(c => pdNorm(c) === 'CNPJ_CLIENTE'));
+  if(hi < 0) throw new Error('Não achei a coluna CNPJ_CLIENTE: esta não parece a planilha "Portabilidade CPC".');
+  const H = m[hi].map(pdNorm), col = (n) => H.indexOf(n);
+  const c = { cnpj: col('CNPJ_CLIENTE'), rs: col('RAZAO_SOCIAL'), ms: col('MSISDN'), cot: col('ID_COTACAO'), ord: col('ID_ORDEM'), st: col('STATUS_PORTABILIDADE_EA'), mot: col('COD_MOTIVO_RECUSA'), dt: col('DATA_BILHETE_EA') };
+  if(c.ms < 0 || c.mot < 0 || c.st < 0) throw new Error('Faltam as colunas MSISDN, STATUS_PORTABILIDADE_EA ou COD_MOTIVO_RECUSA.');
+  const linhas = [];
+  m.slice(hi + 1).forEach(r => {
+    if(!r || !onlyDigits(r[c.cnpj])) return;
+    const d = r[c.dt] ? new Date(String(r[c.dt]).replace(' ', 'T') + '-03:00') : null;
+    linhas.push({ cnpj: onlyDigits(r[c.cnpj]), razao_social: c.rs >= 0 ? r[c.rs] : null, msisdn: onlyDigits(r[c.ms]), id_cotacao: c.cot >= 0 ? r[c.cot] : null, id_ordem: c.ord >= 0 ? r[c.ord] : null,
+      status_ea: r[c.st], motivo_recusa: String(r[c.mot] == null ? '' : r[c.mot]).trim().toUpperCase() || 'N', data_bilhete_ea: d && !isNaN(d) ? d.toISOString() : null });
+  });
+  if(!linhas.length) throw new Error('Nenhuma linha com CNPJ abaixo do cabeçalho.');
+  return linhas;
+}
+document.getElementById('pdArquivo').addEventListener('change', async (e) => {
+  const f = e.target.files && e.target.files[0], pv = document.getElementById('pdPrevia');
+  pdEstado.pendente = null; pv.innerHTML = '';
+  if(!f) return;
+  try{
+    const linhas = pdParsearClaro(XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: false }));
+    pdEstado.pendente = linhas;
+    const recusas = linhas.filter(l => l.motivo_recusa !== 'N').length;
+    pv.innerHTML = `<p class="desc">Lido: <b>${linhas.length}</b> linhas de <b>${new Set(linhas.map(l => l.cnpj)).size}</b> CNPJs. Recusas (coluna S diferente de N): <b>${recusas}</b>. Ao enviar, substitui a planilha anterior.</p><button type="button" class="btn" id="pdImportar" style="width:auto">Enviar planilha</button>`;
+  }catch(err){ pv.innerHTML = `<p class="desc" style="color:var(--c-sinal)">${escapeHtml(err.message || String(err))}</p>`; }
+});
+document.getElementById('pdPrevia').addEventListener('click', async (ev) => {
+  const b = ev.target.closest('#pdImportar'); if(!b || !pdEstado.pendente) return;
+  b.disabled = true;
+  const r = await ppSeguro(() => sb.rpc('pendencias_importar_claro', { p_linhas: pdEstado.pendente }));
+  b.disabled = false;
+  if(!r || r.error){ console.error(r && r.error); mostrarAviso('Não foi possível enviar a planilha agora.', 'erro'); return; }
+  mostrarAviso('Planilha enviada: ' + r.data + ' linhas.', 'ok');
+  pdEstado.pendente = null; document.getElementById('pdPrevia').innerHTML = ''; document.getElementById('pdArquivo').value = '';
+  pdCarregar();
+});
 
 /* ============ MESA DO SUPERVISOR — 02/10/2026, REGRAS_NEGOCIO.md §68 ============
    Admin/supervisor: pendências da equipe numa tela só (leads esperando, retornos, propostas, pedidos,
