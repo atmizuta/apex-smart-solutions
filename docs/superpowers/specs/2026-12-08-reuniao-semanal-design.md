@@ -47,8 +47,8 @@ devolvido e perdido marcado, e com a legenda de cores descrita pelos dois.
   - Perdida = VENDA PERDIDA;
   - Devolvido = DEVOLVIDO;
   - Em andamento = o resto.
-- **Filas** (só no bloco Devolvido): pílulas (`.filterPill`) com contagem: Inadimplência / linha não encontrada,
-  Documento / cadastro, Crédito, Biometria, Antifraude, Concorrência / outro contrato, Sem motivo claro.
+- **Filas** (só no bloco Devolvido): pílulas (`.filterPill`) com contagem, uma por fila da seção 5 que tenha pedido,
+  mais "Sem motivo claro".
 - **Lista** (`table.tbl`, uma linha por **pedido**, não por item):
   - nº do pedido (abre a gaveta), cliente, consultor, etapa atual e há quantas horas está nela;
   - fila (só devolvido) ou categoria da VP (só perdida);
@@ -61,18 +61,23 @@ devolvido e perdido marcado, e com a legenda de cores descrita pelos dois.
 
 ## 5. Filas automáticas (motivo da devolução)
 
-- **Texto analisado:** as anotações do pedido (`pedido_anotacoes.descricao` + `texto`) desde a **última entrada em DEVOLVIDO**.
-  Se não houver nenhuma nesse período, usa todas as anotações do pedido.
+- **Texto analisado:** **todas** as anotações do pedido (`pedido_anotacoes.status` + `descricao` + `texto`), sem os links.
+  Medido em 08/12: limitar às anotações posteriores à última devolução subia "sem motivo" de 2 para 23, porque o back
+  office costuma escrever o motivo um pouco **antes** de mover o pedido. O link `lvs.serasa.com.br` é a biometria e é removido.
 - **Regras numa tabela** `reuniao_filas` (`id`, `nome`, `ordem`, `padrao` regex case-insensitive, `ativo`). Vale a primeira
   regra que casar, pela `ordem`. Nenhuma casou = "Sem motivo claro". Acrescentar palavra é um `update` no banco, sem
   mexer no painel.
-- **Carga inicial** (a mesma usada na medição da seção 2):
-  1. Inadimplência / linha não encontrada: `inadimpl|fatura em aberto|fatura pendente|d[eé]bitos? em aberto|linhas? n[aã]o (foi|foram) encontrad|n[aã]o tem (nem uma )?linhas?|fideliz`
-  2. Antifraude: `antifraude`
-  3. Crédito: `cr[eé]dito|cota[cç][aã]o em aberto`
-  4. Biometria: `biometria`
-  5. Documento / cadastro: `inapt|contrato social|titular|n[uú]mero que ser|ddd|endere[cç]o|cpf|cadastro`
-  6. Concorrência / outro contrato: `instala|cancelar|concorr`
+- **Carga inicial** (refinada em 08/12 nos 67 devolvidos da semana 30/11–05/12; só 2 ficaram sem motivo):
+  1. Inadimplência / linha não encontrada: `inadimpl|fatura em aberto|fatura pendente|d[eé]bitos? em aberto|linhas? n[aã]o (foi|foram) encontrad|n[aã]o (foi|foram) encontrad[oa]s? linhas?|\d - ?n[aã]o foi encontrad|n[aã]o tem (nem uma )?linhas?|fideliz` (24)
+  2. Antifraude: `antifraude` (1)
+  3. Crédito: `cr[eé]dito|cota[cç][aã]o em aberto` (10)
+  4. Biometria: `biometria|limite de tentativas` (13)
+  5. Documento / cadastro: `inapt|baixad|contrato social|titular|n[uú]mero que ser|\mddd\M|endere[cç]o|\mcpf\M|erro de cadastro` (8). Não usar só `cadastro`: "Cadastro atividade" é texto automático do NEO.
+  6. Portabilidade: `portabilidade|port-in|\mportar\M` (3)
+  7. Plano / aparelho: `alterar o plano|exclusivo d[eo]|venda de aparelho|possibilidade de venda` (2)
+  8. Duplicado / já é cliente: `duplicad|j[aá] consta|j[aá] tem o chip` (1)
+  9. Cliente desistiu: `desist` (2)
+  10. Concorrência / outro contrato: `instala[cç]|cancelar|concorr` (1)
 - **Fila ≠ cor.** A fila diz **por que** o pedido travou e é automática. A cor é a **decisão** da reunião e é manual.
 
 ## 6. Cores (legenda editável)
@@ -90,14 +95,15 @@ devolvido e perdido marcado, e com a legenda de cores descrita pelos dois.
 
 ## 7. Marcação e resposta
 
-- **Marcar** (só admin): na linha ou na gaveta, escolher a cor e escrever uma observação de até 300 caracteres.
+- **Marcar** (só admin): na gaveta do pedido (clique no número na lista), escolher a cor e escrever uma observação de até 300 caracteres.
   - Tabela `reuniao_marcacoes` (`id`, `numero_pedido`, `cor_id`, `obs`, `marcado_por`, `marcado_em`).
   - **Toda marcação é uma linha nova.** A cor atual é a mais recente, e o histórico mostra a evolução entre reuniões.
 - **Responder** (supervisor e admin, só pedido que `pedido_pode_ver` libera): texto de até 500 caracteres.
   - Tabela `reuniao_respostas` (`id`, `numero_pedido`, `texto`, `por`, `em`). Não muda a cor.
   - "Marcado sem resposta" = existe marcação e não existe resposta com `em` posterior à última marcação.
-- **Gaveta** (`pedido_linha_do_tempo`, §166) ganha o bloco **"Reunião"**: cor atual, histórico de cores (quem, quando,
-  observação), respostas do supervisor, e os controles de marcar (admin) ou responder (supervisor).
+- **Gaveta** (§166) ganha o bloco **"Reunião"**: cor atual, histórico de cores (quem, quando, observação), respostas do
+  supervisor, e os controles de marcar (admin) ou responder (supervisor). Vem de uma RPC própria (`reuniao_pedido`),
+  chamada em paralelo com `pedido_linha_do_tempo`, que **não é alterada**. O consultor não chama essa RPC nem vê o bloco.
   - A gaveta abre de vários lugares (§193). Então a cor aparece em qualquer lugar que abra o pedido.
 
 ## 8. Banco
@@ -113,10 +119,12 @@ devolvido e perdido marcado, e com a legenda de cores descrita pelos dois.
   - `reuniao_marcar(p_numero text, p_cor int, p_obs text)`: só admin.
   - `reuniao_responder(p_numero text, p_texto text)`: admin ou supervisor com `pedido_pode_ver(p_numero)`.
   - `reuniao_cores_salvar(p_cores jsonb)`: só admin; insere e atualiza a legenda inteira.
-  - `pedido_linha_do_tempo`: acrescentar a chave `reuniao` (cor atual, histórico, respostas, `pode_marcar`, `pode_responder`).
-    É `create or replace` da função da §170; **juntar** com a versão que estiver no banco na hora, não com a do repo.
-- **Migration:** `supabase/migrations/202612XX_reuniao_semanal.sql`, com o timestamp do dia da implementação, conferindo que não colide
-  com outra migration (já aconteceu na §193). Aplicar via `execute_sql` com begin/commit (o `apply_migration` falha neste
+  - `reuniao_pedido(p_numero text)`: cores, histórico de marcações, respostas, `pode_marcar` (admin), `pode_responder`
+    (admin/supervisor). Exige `pedido_pode_ver`; devolve `null` para consultor. Em vez de mexer em `pedido_linha_do_tempo`,
+    que já foi recriada pela §166 e pela §170: um `create or replace` a partir de uma cópia velha apagaria campos.
+  - `reuniao_fila_de(p_numero text)`: interna (sem grant), usada por `reuniao_semana`.
+- **Migration:** `supabase/migrations/20261208120000_reuniao_semanal.sql`; conferir que não colide com outra migration (já
+  aconteceu na §193). Aplicar via `execute_sql` com begin/commit (o `apply_migration` falha neste
   conector) e **só com ok do Rafael**. Banco de produção.
 
 ## 9. Testes e verificação
