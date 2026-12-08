@@ -2031,6 +2031,8 @@
            hostinger com a plataforma e faça o envio automatico") — aba pessoal de configurações,
            por enquanto só com a conexão do e-mail (ver panel-config). -->
       <button data-tab="config" id="tabBtnConfig" data-sub="Sua conexão de e-mail pra notificar clientes"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="sbLabel">Configurações</span></button>
+      <!-- §195: Manual do consultor (treinamento dentro do painel) -->
+      <button data-tab="ajuda" id="tabBtnAjuda" data-sub="Treinamento: passo a passo de cada tela e rotina diária"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><span class="sbLabel">Manual</span></button>
       <div class="navGroupLabel">Administração</div>
       <button data-tab="basedados" id="tabBtnBaseDados" style="display:none" data-sub="Base de clientes, mapas de cobertura e chaves"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></svg><span class="sbLabel">Upload Base</span></button>
       <button data-tab="movimentacao" id="tabBtnMovimentacao" style="display:none" data-sub="Atualização do dashboard e movimentação da base"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M3 21v-5h5"/></svg><span class="sbLabel">Upload Dash</span></button>
@@ -3292,6 +3294,150 @@
       </div>
     </section>
 
+    <!-- AJUDA / MANUAL DO CONSULTOR (§195): treinamento passo a passo, só o que o consultor vê -->
+    <section class="panel" id="panel-ajuda">
+      <div class="card">
+        <h3 style="margin:0 0 4px">Manual do consultor</h3>
+        <p class="desc">Treinamento de uso do painel: o que cada tela é, quando usar e como fazer, com a rotina do dia no topo. Abas que não aparecem no seu menu não são do seu perfil.</p>
+        <input type="search" id="ajBusca" placeholder="Buscar no manual (ex.: biometria, devolvido, agenda, ranking)" autocomplete="off">
+        <div class="filterPills" id="ajPills" style="margin-top:10px">
+          <button type="button" class="filterPill active" data-aj-pill="">Tudo</button>
+          <button type="button" class="filterPill" data-aj-pill="rotina">Rotina diária</button>
+          <button type="button" class="filterPill" data-aj-pill="dashboard">Dashboard</button>
+          <button type="button" class="filterPill" data-aj-pill="leads">Leads</button>
+          <button type="button" class="filterPill" data-aj-pill="pedidos">Pedidos</button>
+          <button type="button" class="filterPill" data-aj-pill="ferramentas">Ferramentas</button>
+        </div>
+        <p class="desc" id="ajVazio" style="display:none;margin-top:10px">Nada encontrado. Tente outra palavra.</p>
+      </div>
+
+      <details class="card ajSec" data-aj-grupo="rotina" open>
+        <summary><strong>Rotina diária: o que fazer de manhã, à tarde e no fechamento</strong></summary>
+        <h4>Manhã (ao abrir o painel)</h4>
+        <ol>
+          <li>Se aparecer o alerta de tela cheia de <strong>Biometria</strong>, ligue ou mande o link da biometria para o cliente antes de qualquer outra coisa. Só feche o aviso depois de agir.</li>
+          <li>Se aparecer um aviso de <strong>cobrança</strong> da supervisão, clique em Entendi e vá direto para <strong>Pendências</strong>.</li>
+          <li>Abra o <strong>Dashboard</strong> (aba Pontuação): veja sua nota do mês e o cartão <strong>Meu dia</strong>.</li>
+          <li>Abra <strong>Pendências</strong> e trate tudo o que estiver em aberto (portabilidade, devolvidos e biometria). O prazo é <strong>17h</strong>.</li>
+          <li>Abra <strong>Meus leads &gt; Hoje</strong> e clique em <strong>Próximo lead</strong> até esvaziar a fila (novos sem contato, retornos vencidos, leads esfriando).</li>
+        </ol>
+        <h4>Tarde</h4>
+        <ol>
+          <li>Confira a <strong>Agenda</strong>: retornos de hoje e atrasados. Ligue no horário marcado.</li>
+          <li>Veja <strong>Pedidos Parados</strong>: comece pelos de nível MÁXIMO (10 dias úteis ou mais) e MÉDIO.</li>
+          <li>Em <strong>Portabilidade</strong>, reenvie o SMS dos clientes que ainda não responderam SIM e mova o card de coluna.</li>
+          <li>Registrou venda? Use <strong>Classificar</strong> no lead ou o botão <strong>Vendi!</strong> na hora, sem deixar para depois.</li>
+        </ol>
+        <h4>Fechamento (até as 17h e antes de sair)</h4>
+        <ol>
+          <li>Em <strong>Pendências</strong>, a barra de progresso precisa estar completa: toda pendência com tratativa registrada (como foi o contato) ou concluída.</li>
+          <li>Em <strong>Meus leads</strong>, nenhum lead pego pode ficar sem classificação ou sem retorno marcado.</li>
+          <li>Anote o que combinou com clientes importantes em <strong>Anotações</strong> (Caderno) e marque o retorno na Agenda.</li>
+        </ol>
+      </details>
+
+      <details class="card ajSec" data-aj-grupo="dashboard">
+        <summary><strong>Dashboard: como ler cada sub-aba</strong></summary>
+        <p><strong>O que é:</strong> seus números e os da equipe, vindos do NEO (atualizam sozinhos a cada poucos minutos). <strong>Quando usar:</strong> ao começar o dia e ao fechar. <strong>As sub-abas ficam no topo:</strong></p>
+        <ul>
+          <li><strong>Pontuação:</strong> sua nota de 0 a 10 no mês (anel com 4 indicadores: Biometria, Venda bruta, Banda Larga e Portabilidade). Clique em <em>Como funciona</em> para ver as faixas de pontos e o que falta para subir de faixa. O cartão <strong>Meu dia</strong> mostra pedidos parados, agenda de hoje e atrasos.</li>
+          <li><strong>Conversão da biometria:</strong> de cada 100 contratos, quantos passaram da biometria. Use o seletor de mês, ou o período (de/até) para ver depois de um ajuste. Cadastro = contratos cadastrados no mês; Atualização = contratos movimentados no mês.</li>
+          <li><strong>Visão Geral:</strong> contratos, linhas e valor por etapa (ganho, em andamento, devolvido, perdido). Filtre por período e escolha se a data é de <em>Cadastro</em> ou <em>Atualização</em>.</li>
+          <li><strong>Cadastro Diário e Visão Diária:</strong> o que subiu no NEO em cada dia. A Visão Diária conta todo pedido cadastrado no dia.</li>
+          <li><strong>Ranking:</strong> três rankings (Linhas, Fibra e Soluções digitais) da sua operação. Veja sua posição e quanto falta para o próximo.</li>
+          <li><strong>Pedidos em Alerta:</strong> pedidos parados há tempo demais.</li>
+          <li><strong>Vendas Perdidas:</strong> o que foi perdido e o motivo, para recuperar ou aprender.</li>
+          <li><strong>Projeção de Ganho:</strong> quanto deve virar ativação se o ritmo atual continuar.</li>
+        </ul>
+        <p><strong>Passo a passo para ver os clientes de um número:</strong> clique no número (ex.: "Devolvido" ou "Ganho"). Abre a lista agrupada por cliente (CNPJ). Clique no cliente para abrir os pedidos dele. Clique no número do pedido para ver a <strong>linha do tempo</strong> (por onde ele passou e o motivo da devolução ou perda). <strong>Exportar Excel</strong> baixa a lista com as movimentações.</p>
+      </details>
+
+      <details class="card ajSec" data-aj-grupo="leads">
+        <summary><strong>Meus leads: pegar, ligar e classificar</strong></summary>
+        <p><strong>O que é:</strong> os leads das campanhas, distribuídos para você. <strong>Quando usar:</strong> ao longo do dia todo; é onde você vende.</p>
+        <ol>
+          <li>Entre na aba <strong>Hoje</strong>. Clique em <strong>Próximo lead</strong>: o painel abre a ficha do lead mais urgente (novo sem contato, retorno vencido, lead esfriando, perdido para resgatar).</li>
+          <li>Na ficha, use <strong>Ligar</strong> ou <strong>WhatsApp</strong>. O painel registra o clique na linha do tempo do lead.</li>
+          <li>Clique em <strong>Classificar</strong> e escolha o resultado: venda, perda (com o motivo), <em>Em negociação</em> ou <em>Agendado retorno</em>. No retorno, informe data e hora: ele vai para a sua Agenda e o alarme toca 5 minutos antes.</li>
+          <li>Se vendeu fibra junto, marque no Classificar (ou no <strong>Vendi!</strong>) para a venda contar certo.</li>
+          <li>Use a <strong>pesquisa</strong> do topo (CNPJ, nome ou telefone, a partir de 3 caracteres) para achar qualquer lead seu.</li>
+        </ol>
+        <p><strong>Quadro:</strong> mostra o funil em colunas. A coluna Em andamento tem 4 níveis pelo tempo sem contato: <strong>Urgente</strong> (30 dias ou mais), <strong>Nível 2</strong> (15 a 29), <strong>Nível 1</strong> (7 a 14) e <strong>Em dia</strong> (até 6). Comece sempre pelo Urgente. Ligou ou anotou, o lead volta sozinho para Em dia.</p>
+        <p><strong>Alertas:</strong> o número vermelho no menu avisa lead pego sem contato há mais de 15 minutos, retorno vencido e lead parado em andamento. O horário de atendimento é de segunda a sexta, das 11h às 21h.</p>
+      </details>
+
+      <details class="card ajSec" data-aj-grupo="pedidos">
+        <summary><strong>Pendências: a obrigação diária (prazo 17h)</strong></summary>
+        <p><strong>O que é:</strong> lista do que você precisa tratar hoje, em 3 tipos: <strong>Portabilidade</strong> (a Claro recusou ou travou a portabilidade), <strong>Devolvidos</strong> (pedido devolvido pelo back office) e <strong>Biometria</strong> (cliente que não fez a biometria). <strong>Quando usar:</strong> logo cedo e de novo antes das 17h.</p>
+        <ol>
+          <li>Abra <strong>Pendências</strong>. O topo mostra sua meta do dia e a barra de progresso. Use as pílulas para filtrar por tipo.</li>
+          <li>Para cada item, entre em contato com o cliente (ligação, WhatsApp, SMS ou e-mail). O botão de WhatsApp fica registrado, mas <strong>só abrir o WhatsApp não conta como tratativa</strong>.</li>
+          <li>Clique em <strong>Registrar</strong>. Informe <strong>como foi o contato</strong> (canal) e o resultado: <em>Contatou</em>, <em>Reenviou SMS</em>, <em>Sem retorno</em>, <em>Resolvido</em> ou <em>Desistiu</em> (nesse caso o motivo é obrigatório).</li>
+          <li>Item tratado sai da lista de abertas. <em>Resolvido</em> e <em>Desistiu</em> fecham a portabilidade; devolvido e biometria só fecham de verdade quando o NEO mostra movimento.</li>
+        </ol>
+        <p><strong>Atenção:</strong> em devolvido e biometria, no dia seguinte o NEO precisa ter nova atividade ou troca de fila. Se não tiver, a pendência volta marcada <strong>"sem movimento no NEO"</strong>. Faça a ação no NEO, não só no painel. A supervisão acompanha pelo semáforo e pode enviar uma <strong>cobrança</strong>, que aparece como aviso no seu painel.</p>
+      </details>
+
+      <details class="card ajSec" data-aj-grupo="pedidos">
+        <summary><strong>Portabilidade: controle do SMS da Anatel</strong></summary>
+        <p><strong>O que é:</strong> quadro com um card por cliente que traz o número de outra operadora. O cliente precisa responder <strong>SIM</strong> ao SMS da Anatel. <strong>Quando usar:</strong> todo dia, para os clientes ainda sem resposta.</p>
+        <ol>
+          <li>Escolha o mês no seletor. Os cards estão em colunas: Aguardando SMS, SMS reenviado, Cliente sem resposta, Confirmou e Portado.</li>
+          <li>Abra o card: veja as linhas do cliente (número e etapa no NEO). <strong>Copiar números</strong> ajuda a pedir o reenvio do SMS.</li>
+          <li>Reenviou o SMS? Clique em <strong>Reenviei o SMS</strong>: o contador sobe e o card muda de coluna.</li>
+          <li>Registre próximo retorno e observação. Retorno vencido aparece em destaque.</li>
+        </ol>
+        <p><strong>Portado</strong> é automático: quando todas as linhas do cliente chegam em CONCLUIDO no NEO.</p>
+      </details>
+
+      <details class="card ajSec" data-aj-grupo="pedidos">
+        <summary><strong>Pedidos Parados: não deixe dinheiro parado</strong></summary>
+        <p><strong>O que é:</strong> seus pedidos que estão há dias úteis na mesma etapa (antifraude, crédito, biometria, assinatura, eSIM, portabilidade, entrega), com quem está com a bola (cliente, operadora ou back office). <strong>Quando usar:</strong> uma vez de manhã e outra à tarde.</p>
+        <ol>
+          <li>Veja os cartões: pedidos parados e quanto (R$/mês) está parado. A tabela "onde está o dinheiro parado" mostra por etapa.</li>
+          <li>Na lista, comece pelo nível <strong>MÁXIMO</strong> (10 dias úteis ou mais), depois MÉDIO (6 a 9) e MÍNIMO (3 a 5).</li>
+          <li>Se a bola está com o cliente, use <strong>WhatsApp</strong> ou <strong>Copiar</strong> a mensagem pronta e revise antes de enviar.</li>
+          <li>Clique no número do pedido para ver o que aconteceu nele.</li>
+        </ol>
+        <p>Na mesma aba há ainda <strong>vendas perdidas para recuperar</strong>, <strong>devolvidos</strong>, <strong>clientes para reoferecer</strong> e <strong>novidades</strong> (pedidos que mudaram de etapa nos últimos 3 dias). O selo "outro consultor" avisa que o CNPJ já tem pedido aberto com colega: não duplique.</p>
+      </details>
+
+      <details class="card ajSec" data-aj-grupo="pedidos">
+        <summary><strong>Agenda e Anotações (Caderno)</strong></summary>
+        <p><strong>Agenda:</strong> seus retornos do mês e as datas de portabilidade/instalação dos pedidos. Grupos: Atrasados, Hoje, Amanhã, Próximos 7 dias, Mais adiante e Sem data. Para confirmar uma instalação, use o WhatsApp com mensagem pronta (você revisa antes de enviar; o painel nunca envia sozinho). O alarme toca 5 minutos antes do retorno e abre a ficha do lead.</p>
+        <p><strong>Anotações:</strong> tudo o que você escreveu no Caderno (botão flutuante em qualquer tela). Escreva o que combinou com o cliente, busque por palavra e filtre por data. Cada consultor vê só as próprias anotações.</p>
+      </details>
+
+      <details class="card ajSec" data-aj-grupo="ferramentas">
+        <summary><strong>Buscar Clientes e Consultar sócios</strong></summary>
+        <p><strong>Buscar Clientes:</strong> digite razão social, CNPJ ou telefone para ver a ficha do cliente na base. Use antes de ligar para saber o histórico e evitar abordar quem é de outro consultor.</p>
+        <p><strong>Consultar sócios:</strong> informe um CNPJ e veja CPF e telefones dos sócios, para chegar ao decisor. Use só para atendimento comercial.</p>
+      </details>
+
+      <details class="card ajSec" data-aj-grupo="ferramentas">
+        <summary><strong>Biometria: alerta e consulta</strong></summary>
+        <p><strong>Alerta em tela cheia:</strong> assim que um pedido seu entra na etapa BIOMETRIA, o painel cobre a tela. Ligue para o cliente ou mande o link da biometria; depois feche ou minimize o aviso.</p>
+        <p><strong>Aba Biometria:</strong> ferramenta da biometria facial do cliente. Use para gerar/acompanhar o link e confirmar que o cliente concluiu. Biometria parada também vira item em <strong>Pendências</strong>.</p>
+        <p><strong>Dica:</strong> quanto mais rápido o contato, maior a conversão (indicador de maior peso na sua nota).</p>
+      </details>
+
+      <details class="card ajSec" data-aj-grupo="ferramentas">
+        <summary><strong>Aparelhos e Configurações</strong></summary>
+        <p><strong>Aparelhos:</strong> escolha marca, modelo e plano para ver o preço em 12x e 24x. A sub-aba <strong>Cores e códigos</strong> mostra o estoque do dia.</p>
+        <p><strong>Configurações:</strong> conecte o seu e-mail (Hostinger) para o painel avisar clientes em seu nome. Faça uma vez e teste o envio.</p>
+      </details>
+
+      <details class="card ajSec" data-aj-grupo="rotina">
+        <summary><strong>Dúvidas frequentes</strong></summary>
+        <ul>
+          <li><strong>O número do painel está diferente do NEO.</strong> O painel sincroniza a cada 5 minutos. Aperte <em>Atualizar</em> ou F5. Se persistir, avise a supervisão.</li>
+          <li><strong>Não vejo uma aba que o colega tem.</strong> O menu muda conforme o perfil (consultor, supervisor, renovação).</li>
+          <li><strong>Esqueci de registrar a pendência antes das 17h.</strong> Ela fica vencida e a supervisão enxerga. Registre assim que possível e explique no campo de observação.</li>
+          <li><strong>O painel está com visual antigo ou sem uma novidade.</strong> Aperte Ctrl+F5.</li>
+        </ul>
+      </details>
+    </section>
+
     <!-- APARELHOS (03/12/2026, §182): tabela de preços por marca, modelo e plano, com 12x e 24x -->
     <section class="panel" id="panel-aparelhos">
       <!-- §183: sub-abas Preços (§182) e Cores e códigos (estoque do dia) -->
@@ -4508,12 +4654,44 @@ document.getElementById('tabsNav').addEventListener('click', function(e){
   if(btn.dataset.tab === 'anotacoes') loadAnotacoes();
   if(btn.dataset.tab === 'aparelhos'){ if(apEstado.carregado) apRender(); else apCarregar(); }
   if(btn.dataset.tab === 'pendencias') pdCarregar();
+  if(btn.dataset.tab === 'ajuda') ajAbrir();
   pdAtualizarBanner();
 });
 
 // 28/09/2026: o menu lateral do chefe (27/09, com gaveta/hambúrguer no celular) foi substituído pelo
 // menu lateral do redesign "Sinal de Ápice" (no celular ele fica só com ícones). Os grupos do menu
 // (Visão geral / Vendas / Ferramentas / Administração) foram mantidos. Ver REGRAS_NEGOCIO.md seção 37.
+
+/* ============ MANUAL DO CONSULTOR — §195 ============ */
+const ajEstado = { grupo: '', texto: '' };
+function ajNorm(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+function ajFiltrar(){
+  const q = ajNorm(ajEstado.texto).trim();
+  let achou = 0;
+  document.querySelectorAll('#panel-ajuda .ajSec').forEach(sec => {
+    const okG = !ajEstado.grupo || sec.dataset.ajGrupo === ajEstado.grupo;
+    const okT = !q || ajNorm(sec.textContent).includes(q);
+    const ver = okG && okT;
+    sec.style.display = ver ? '' : 'none';
+    if(ver) achou++;
+    if(ver && q) sec.open = true;
+  });
+  const v = document.getElementById('ajVazio');
+  if(v) v.style.display = achou ? 'none' : '';
+}
+function ajAbrir(){ ajFiltrar(); }
+(function ajIniciar(){
+  const b = document.getElementById('ajBusca');
+  if(b) b.addEventListener('input', () => { ajEstado.texto = b.value; ajFiltrar(); });
+  const pills = document.getElementById('ajPills');
+  if(pills) pills.addEventListener('click', e => {
+    const x = e.target.closest('[data-aj-pill]');
+    if(!x) return;
+    ajEstado.grupo = x.dataset.ajPill;
+    pills.querySelectorAll('.filterPill').forEach(el => el.classList.toggle('active', el === x));
+    ajFiltrar();
+  });
+})();
 
 /* ============ RENOVAÇÃO — §143 ============
    07/11/2026: a carteira do time de renovação sai da planilha do Google e vem para o painel (Fase 1: Carteira, Retornos,

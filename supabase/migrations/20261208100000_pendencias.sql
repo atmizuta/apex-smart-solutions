@@ -1,4 +1,4 @@
--- Aba Pendências (REGRAS_NEGOCIO.md §189): portabilidade (planilha da Claro), devolvidos e biometria (NEO), por consultor.
+-- Aba Pendências (REGRAS_NEGOCIO.md §194): portabilidade (planilha da Claro), devolvidos e biometria (NEO), por consultor.
 -- Tudo passa pelas RPCs abaixo (SECURITY DEFINER); as tabelas ficam fechadas para leitura direta.
 create table if not exists public.pendencias_claro (
   id bigserial primary key,
