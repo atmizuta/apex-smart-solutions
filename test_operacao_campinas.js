@@ -123,7 +123,7 @@ try{
   const selFech = document.querySelector('#panel-fechamento [data-operacao-seletor]');
   assert(!!selDash && !!selFech, 'seletor existe no Dashboard e no Fechamento');
   assert(selDash && selDash.querySelectorAll('button[data-operacao]').length === 3, 'três opções (Apex, Campinas e Apex + Campinas)');
-  assert(selDash && /Operação Apex/.test(selDash.textContent) && /Operação Campinas/.test(selDash.textContent), 'rótulos "Operação Apex" e "Operação Campinas"');
+  assert(selDash && /APEX/.test(selDash.textContent) && /Regional São Paulo/.test(selDash.textContent) && /Regional Campinas/.test(selDash.textContent), '§197: rótulos APEX, Regional São Paulo e Regional Campinas');
 
   let chamadas = [];
   loadProducaoDashboard = async () => { chamadas.push('dash:' + operacaoAtiva()); };
@@ -145,8 +145,7 @@ try{
   await new Promise(r => setTimeout(r, 0));
   assert(chamadas.length === 0, 'clicar na operação que já está não recarrega');
 
-  // seção 101: "Apex + Campinas" (só admin) — as duas operações juntas no Dashboard e no Fechamento
-  assert(selDash.textContent.indexOf('Apex + Campinas') >= 0 && !!selFech.querySelector('button[data-operacao="todas"]'), 'botão "Apex + Campinas" no Dashboard e no Fechamento');
+  assert(selDash.textContent.trim().startsWith('APEX') && !!selFech.querySelector('button[data-operacao="todas"]'), 'botão "Apex + Campinas" no Dashboard e no Fechamento');
   chamadas = [];
   selDash.querySelector('button[data-operacao="todas"]').click();
   await new Promise(r => setTimeout(r, 0));

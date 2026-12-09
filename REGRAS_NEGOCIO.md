@@ -5854,3 +5854,10 @@ inteira e que ele tenha que minimizar o aviso ou fechar para voltar ao painel."
 - No texto do relatório (botões Gerar relatório 17h e 21h da Visão Diária), o **Valor total não soma o grupo APARELHO** e o rótulo virou "Valor total (sem aparelho)". A quantidade de aparelhos continua na lista.
 - **Não muda:** o card Valor total e o ticket médio da Visão Diária, o Boletim da Manhã e as demais telas (todos seguem `resumoDiaria`, que soma tudo).
 - Onde: `dadosRelatorioDia()` no template embutido do Dashboard. Teste: `test_relatorio_17h.js`.
+
+## §197 Seletor de regional: APEX, Regional São Paulo e Regional Campinas (09/12/2026, pedido do Anderson)
+
+- **Pedido:** trocar "Operação Apex / Operação Campinas / Apex + Campinas" por **APEX** (as duas juntas), **Regional São Paulo** e **Regional Campinas**, nessa ordem, e cada consultor e gestor abrir direto na sua regional.
+- **Nomes:** só mudam os rótulos. Os valores internos e do banco continuam `apex` (= **Regional São Paulo**), `campinas` e `todas` (= **APEX**). O seletor do Dashboard e do Fechamento, a Projeção de Ganho (títulos, Excel `ProjecaoGanho_SoPaulo_…`/`_APEX_…`), o Ranking, a Pendências (filtro do gestor) e o Discador usam os novos nomes.
+- **Quem abre onde:** consultor e supervisor (gestor) **não têm seletor** e já abrem travados na regional do perfil (`profiles.operacao`), como antes. O **admin**, que não tem regional, passa a abrir em **APEX** (era Operação Apex) e troca com os botões. O Boletim da Manhã continua só da Regional São Paulo: ao abrir, volta o Dashboard para ela.
+- Testes ajustados: `test_operacao_campinas.js`, `test_dashboard_ranking.js`, `test_projecao_ganho.js`, `test_discador.js`.

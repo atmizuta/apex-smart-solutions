@@ -174,7 +174,7 @@ assert(w.rankingSuaPosicao(r.linhas, 'NINGUEM') === null, 'nome fora da operaç�
   const tab = w2.document.getElementById('tabRanking');
   const blocos = tab.querySelectorAll('.rk-bloco');
   assert(blocos.length === 2, 'Apex + Campinas: dois blocos');
-  assert(blocos[0].textContent.includes('Operação Apex') && blocos[1].textContent.includes('Operação Campinas'), 'títulos das operações');
+  assert(blocos[0].textContent.includes('Regional São Paulo') && blocos[1].textContent.includes('Regional Campinas'), 'títulos das operações');
   assert(!blocos[0].textContent.includes('Dario') && blocos[1].textContent.includes('Dario'), 'Dario só no bloco de Campinas');
   assert(!tab.querySelector('.rk-voce'), 'sem vínculo: sem faixa "sua posição"');
 }
