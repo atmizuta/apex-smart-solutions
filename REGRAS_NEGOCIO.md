@@ -5828,3 +5828,29 @@ inteira e que ele tenha que minimizar o aviso ou fechar para voltar ao painel."
 - **Histórico:** as movimentações guardadas começam em 27/05/2026 (sync da §166); pedido sem passagem guardada sai em branco.
 - **Testes:** `test_movimentacoes_export.js` (novo, dados fictícios); `test_vendas_perdidas.js`, `test_fechamento.js` e `test_dashboard_detalhe_cnpj.js` esperam a exportação (agora assíncrona).
 - **Status:** NO AR 08/12/2026 09:02 SP (painel MD5 e3d81d9a; backup `~/deploy_backups/painel_clientes_apex.html.20261208_120233.antes193`). Publicado junto com o card **Clientes do NEO** (§181 parte C), que estava no ar (9015e9b7) mas ainda não na oficial — juntado, não sobrescrito. Migration renomeada para `20261207150000` (colidia com `20261207120000_cliente_neo_mailing.sql` da §181).
+
+## 194. Aba Pendências: portabilidade, devolvidos e biometria (08/12/2026)
+
+- Menu **Pendências** (grupo Vendas), para todos menos o time de Renovação. Obrigação diária do consultor: cada pendência aberta precisa de uma tratativa (resultado + observação) até as **17h**. Admin e supervisor veem a equipe (padrão: a operação deles; filtro Apex/Campinas/Todas), com semáforo por consultor (abertas, tratadas hoje, vencidas), botão Cobrar (WhatsApp) e Excel.
+- **Portabilidade**: vem da planilha da Claro "Portabilidade CPC", que admin/supervisor sobem todo dia na própria aba (substitui a anterior; só fica no banco, nunca no repositório). Coluna S (COD_MOTIVO_RECUSA) **N** = o cliente aceitou o SMS; qualquer outro valor é pendência (sem resposta de SMS, CNPJs/CPFs diferentes, tipo de cliente diferente, assinante não encontrado). Coluna Q (status): N com *Processo cancelamento efetivado*, *Ativação assinante falha parcial* ou *Atualização bilhete rejeitada* também é pendência ("Aceitou, mas travou", decisão de 08/12). O consultor é o do pedido de portabilidade mais recente do CNPJ no NEO.
+- **Devolvidos**: pedido na etapa Devolvido há até 7 dias. **Biometria**: pedido na etapa Biometria agora. Ambos vêm do NEO (pedidos dos últimos 60 dias).
+- **Tratativa** (`pendencias_tratativas`): contatou, reenviou SMS, sem retorno, resolvido ou desistiu (exige motivo). Conta como tratada no dia; no dia seguinte reabre se ainda estiver pendente na fonte. *Resolvido* e *desistiu* fecham de vez aquela pendência (a chave de portabilidade inclui linha, motivo e status: se o status da Claro mudar, volta como nova).
+- **Vencida** = aberta de dias anteriores ou, depois das 17h, qualquer aberta. **Visibilidade**: número no menu, faixa no topo de todas as telas (some dentro da aba), aviso ao entrar uma vez por dia (por usuário) e atualização automática a cada 5 min.
+- RPCs `pendencias_listar`, `pendencias_tratar`, `pendencias_importar_claro` (SECURITY DEFINER; tabelas `pendencias_claro` e `pendencias_tratativas` fechadas para leitura direta); migrations `20261208100000_pendencias.sql` e `20261208110000_pendencias_operacao.sql`. Teste: `test_pendencias.js`.
+- **Validação pelo NEO (08/12, pedido do Rafael/Anderson):** em devolvidos e biometria o "Tratei" não fecha a pendência: ela só sai quando o NEO tira o pedido da etapa (troca de fila). Se no dia seguinte o pedido continuar parado, sem nova atividade depois da tratativa (`atualizacao` do NEO ≤ data da tratativa), volta como **"sem movimento no NEO"** e entra numa coluna do semáforo da equipe. Portabilidade continua fechando por *resolvido/desistiu* (a planilha da Claro é a validação: status novo = pendência nova).
+- **Como foi o contato:** a tratativa exige o canal (ligação, WhatsApp, SMS, e-mail, outro) além do resultado. O clique no botão WhatsApp grava o evento `whatsapp_aberto` (aparece na linha, mas **não conta** como tratativa). Migration `20261208120000_pendencias_validacao.sql`.
+- **Cobrar (08/12):** o botão avisa o consultor **dentro do painel**, sem abrir o WhatsApp. `pendencias_cobrar` (admin/supervisor) grava a cobrança com o total de abertas e vencidas; o consultor vê uma janela "Aviso da supervisão" ao abrir o painel ou em até 1 minuto, e ela é marcada como lida ao fechar. Não repete se já houver cobrança não lida nos últimos 30 minutos. Migration `20261208130000_pendencias_cobranca.sql`.
+
+## §195 Manual do consultor: treinamento dentro do painel (08/12/2026, pedido do Anderson)
+
+- Nova aba **Manual** (grupo Ferramentas, `data-tab="ajuda"`, visível a todos os perfis). Painel `panel-ajuda` só com conteúdo estático: seções em `<details>` (rotina diária aberta), busca por texto (sem acento nem maiúscula; abre as seções encontradas) e pílulas por grupo (Rotina diária, Dashboard, Leads, Pedidos, Ferramentas).
+- Conteúdo: **só o que o consultor vê**, passo a passo (o que é, quando usar, como fazer) e **rotina diária** (manhã, tarde, fechamento até 17h). Cobre Dashboard (sub-abas e analítico), Meus leads, Pendências, Portabilidade, Pedidos Parados, Agenda/Anotações, Buscar Clientes, Consultar sócios, Biometria, Aparelhos, Configurações e dúvidas frequentes.
+- **Manutenção:** quando uma regra de tela mudar (prazo das Pendências, níveis do Quadro, etc.), atualize o texto em `_template.html` (`#panel-ajuda`). Sem banco, sem mudança de permissão.
+- Testes: `test_ajuda.js`; `test_reorganizacao_abas.js` passou a esperar `pendencias` e `ajuda` na ordem do menu.
+
+## §196 Relatório 17h/21h: valor total sem aparelho (08/12/2026, pedido do Anderson)
+
+- **Pedido:** "separar o valor do aparelho ao clicar no botão gerar relatório, na verdade desconsiderar, pois mascara o valor dos serviços".
+- No texto do relatório (botões Gerar relatório 17h e 21h da Visão Diária), o **Valor total não soma o grupo APARELHO** e o rótulo virou "Valor total (sem aparelho)". A quantidade de aparelhos continua na lista.
+- **Não muda:** o card Valor total e o ticket médio da Visão Diária, o Boletim da Manhã e as demais telas (todos seguem `resumoDiaria`, que soma tudo).
+- Onde: `dadosRelatorioDia()` no template embutido do Dashboard. Teste: `test_relatorio_17h.js`.
