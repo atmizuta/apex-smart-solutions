@@ -1,4 +1,4 @@
-// Testa a §192 — movimentações dos pedidos nas planilhas exportadas (resumo + aba). DADOS FICTÍCIOS.
+// Testa a §193 e §197 — movimentações dos pedidos nas planilhas exportadas (resumo + aba). DADOS FICTÍCIOS.
 require('./renovacao_test_harness.js').rodar(`
   const ps = [
     { numero: 'ZZ1', etapa: 'NEGOCIACAO', entrou_em: '2026-12-01T12:00:00Z', saiu_em: '2026-12-01T13:00:00Z', entrou_por: 'ZZ CONS', texto: null, vp_categoria: null },
@@ -54,5 +54,40 @@ require('./renovacao_test_harness.js').rodar(`
   lk.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true })); await espera(30);
   assert(document.getElementById('mpFicha').classList.contains('aberta'), 'clique abre a gaveta');
   eq(window.__rpcCalls.filter(c => c.nome === 'pedido_linha_do_tempo').at(-1).args, { p_numero: 'ZZ1' }, 'busca a linha do tempo do pedido');
+
+  // §197: de quem é cada anotação (o NEO manda a nota sem autor; vale quem mudou a etapa colado nela)
+  const ps3 = [
+    { numero: 'ZZ3', etapa: 'PEDIDO', entrou_em: '2026-12-07T18:40:25Z', saiu_em: '2026-12-08T12:47:41Z', entrou_por: 'ZZ CONS', texto: 'Movimentado para PEDIDO', sla_horas: 0 },
+    { numero: 'ZZ3', etapa: 'DEVOLVIDO', entrou_em: '2026-12-08T12:47:41Z', saiu_em: null, entrou_por: 'ZZ BKO D', texto: 'Movimentado para DEVOLVIDO', sla_horas: 0 },
+  ];
+  const ns3 = [
+    { numero: 'ZZ3', em: '2026-12-07T18:40:33Z', tipo: 'livre', texto: 'BIOMETRIA FEITA' },
+    { numero: 'ZZ3', em: '2026-12-08T12:47:41Z', tipo: 'livre', texto: 'inadimplência teste' },
+    { numero: 'ZZ3', em: '2026-12-08T12:52:00Z', tipo: 'livre', texto: 'ZZ provavel' },
+    { numero: 'ZZ3', em: '2026-12-08T14:08:20Z', tipo: 'livre', texto: 'ZZ sem autor' },
+  ];
+  eq(movAutorTexto(movAutorDaNota(ns3[0].em, ps3)), 'ZZ CONS', '8 s depois da mudança: autor certo');
+  eq(movAutorTexto(movAutorDaNota(ns3[1].em, ps3)), 'ZZ BKO D', 'mesmo segundo: autor certo');
+  eq(movAutorTexto(movAutorDaNota(ns3[2].em, ps3)), 'provavelmente ZZ BKO D', 'até 10 min depois: provável');
+  eq(movAutorTexto(movAutorDaNota(ns3[3].em, ps3)), 'não informado pelo NEO', 'sem mudança perto: não informado');
+  const m3 = movExportMontar(ps3, ns3);
+  eq(m3.resumo.ZZ3['Motivo da devolução'], 'inadimplência teste', 'passagem genérica: motivo vem da anotação da mudança');
+  eq(m3.linhas.map(l => l['O que']), ['Mudança de etapa', 'Anotação', 'Mudança de etapa', 'Anotação', 'Anotação', 'Anotação'], 'aba mistura passagens e anotações em ordem');
+  eq(m3.linhas.map(l => l.Quem), ['ZZ CONS', 'ZZ CONS', 'ZZ BKO D', 'ZZ BKO D', 'provavelmente ZZ BKO D', 'não informado pelo NEO'], 'quem de cada linha da aba');
+  eq(m3.abaCols, Object.keys(m3.linhas[1]), 'linha de anotação tem as mesmas colunas');
+  // lote busca as anotações junto; sem elas (função ainda não criada) a planilha sai só com as passagens
+  window.__rpcRespostas.pedidos_movimentacoes_lote = () => ({ data: ps3, error: null });
+  window.__rpcRespostas.pedidos_anotacoes_lote = () => ({ data: ns3, error: null });
+  eq((await movExportLote(['ZZ3'])).linhas.length, 6, 'lote junta passagens e anotações');
+  window.__rpcRespostas.pedidos_anotacoes_lote = () => ({ data: null, error: { message: 'function does not exist' } });
+  eq((await movExportLote(['ZZ3'])).linhas.length, 2, 'sem a função das anotações: só passagens, sem erro');
+  // gaveta: cada anotação diz de quem é
+  window.__rpcRespostas.pedido_linha_do_tempo = () => ({ data: { cabecalho: null, passagens: ps3, anotacoes: ns3, pode_decidir: false }, error: null });
+  await mpAbrirPedido('ZZ3'); await espera(20);
+  const g = document.getElementById('mpFichaCorpo').textContent;
+  assert(/BIOMETRIA FEITA · por ZZ CONS/.test(g), 'gaveta: anotação com autor certo');
+  assert(/ZZ provavel · provavelmente ZZ BKO D/.test(g), 'gaveta: anotação com autor provável');
+  assert(/ZZ sem autor · autor não informado pelo NEO/.test(g), 'gaveta: anotação sem autor avisa');
+  assert(/Entrou em DEVOLVIDO \\(por ZZ BKO D\\)/.test(g), 'gaveta: mudança de etapa segue com o autor');
   fim();
 `);

@@ -91,6 +91,16 @@ def main():
         f.write(out)
 
     print(f"OK — painel_clientes_apex.html gerado ({len(out.encode('utf-8'))} bytes), sem placeholders pendentes.")
+    # §194 (08/12/2026): página do link curto da biometria — mesmas chaves públicas do painel
+    with open("abrir_template.html", encoding="utf-8") as f:
+        abrir = f.read().replace("__SUPABASE_URL__", SUPABASE_URL).replace("__SUPABASE_ANON_KEY__", SUPABASE_ANON_KEY)
+    sobra = sorted(set(re.findall(r"__[A-Z_]+__", abrir)))
+    if sobra:
+        print(f"ERRO: sobraram placeholders em abrir.html: {sobra}", file=sys.stderr)
+        sys.exit(1)
+    with open("abrir.html", "w", encoding="utf-8", newline="\n") as f:
+        f.write(abrir)
+    print("OK — abrir.html gerado.")
 
 
 if __name__ == "__main__":

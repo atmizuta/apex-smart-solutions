@@ -89,7 +89,7 @@ require('./renovacao_test_harness.js').rodar(`
   clicar(q('#mpConteudo [data-mp-pedido="ZZM1"]')); await espera(40);
   assert(q('#mpFicha').classList.contains('aberta'), 'abre a gaveta');
   const f = q('#mpFichaCorpo').textContent;
-  assert(/ZZ CLIENTE/.test(f) && /provável: ZZ BKO/.test(f) && /CONSULTA NÃO APROVADA/.test(f) && /SLA 8 h/.test(f), 'cabeçalho, nota com autor provável e SLA estourado');
+  assert(/ZZ CLIENTE/.test(f) && /provavelmente ZZ BKO/.test(f) && /CONSULTA NÃO APROVADA/.test(f) && /SLA 8 h/.test(f), 'cabeçalho, nota com autor provável e SLA estourado');
   eq(q('#mpFichaCorpo .mpBarra').querySelectorAll('i.fora').length, 1, 'barra marca a etapa fora do SLA');
   q('#mpMotivo').value = 'Restrição de Crédito'; q('#mpObs').value = 'BKO reprovou';
   clicar(q('[data-mp-salvar]')); await espera(30);

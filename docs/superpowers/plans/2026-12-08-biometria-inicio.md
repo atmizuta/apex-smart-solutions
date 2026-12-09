@@ -1,4 +1,4 @@
-# §197 Biometria na tela inicial — plano de implementação
+# §198 Biometria na tela inicial — plano de implementação
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -54,7 +54,7 @@ para o gestor. No `_template.html`, o módulo `biIni*` desenha o card. O `baRend
 - [ ] **Step 1: Escrever a migration**
 
 ```sql
--- §197 (08/12/2026): Biometria na tela inicial. Só leitura. Regra = biometria_conversao_mes (contratos cadastrados no
+-- §198 (08/12/2026): Biometria na tela inicial. Só leitura. Regra = biometria_conversao_mes (contratos cadastrados no
 -- mês que passaram de BIOMETRIA para PEDIDO ÷ contratos do mês). Consultor recebe só os números dele + a média do
 -- time (sem nomes); gestor (admin; supervisor só da operação dele) recebe a equipe. p_fora = §189 (fora do Dashboard).
 create or replace function public.biometria_inicio(p_fora bigint[] default '{}')
@@ -147,8 +147,8 @@ grant execute on function public.biometria_inicio(bigint[]) to authenticated;
 - [ ] **Step 2: Escrever o check (dados fictícios, termina com rollback)**
 
 ```sql
--- Verificação de 20261209120000_biometria_inicio.sql (§197). Rodar SÓ depois da migration.
--- Termina com o erro "RESULTADO: ok (§197)" de propósito: tudo é desfeito. DADOS FICTÍCIOS.
+-- Verificação de 20261209120000_biometria_inicio.sql (§198). Rodar SÓ depois da migration.
+-- Termina com o erro "RESULTADO: ok (§198)" de propósito: tudo é desfeito. DADOS FICTÍCIOS.
 begin;
 insert into auth.users (id, instance_id, aud, role, email) values
   ('00000000-0000-0000-0000-00000000bc01', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'zz.bicona@teste.invalid'),
@@ -204,7 +204,7 @@ begin
   r2 := (select x from jsonb_array_elements(rs->'equipe') x where (x->>'neo_usuario_id')::bigint = 990001941);
   assert r2->>'nome' = 'Zz BiConA' and (r2->>'mais_24h')::int = 1 and (r2->>'parado')::int = 1, 'equipe: A com 1 parado há mais de 24 h: ' || coalesce(r2::text, 'null');
   execute 'reset role';
-  raise exception 'RESULTADO: ok (§197)';
+  raise exception 'RESULTADO: ok (§198)';
 end $$;
 rollback;
 ```
@@ -214,7 +214,7 @@ rollback;
 - [ ] **Step 4: Rodar o check**
 
 Rodar `supabase/tests/biometria_inicio_check.sql` via `execute_sql`.
-Esperado: erro `RESULTADO: ok (§197)`. Qualquer outra mensagem é falha; corrigir a migration (com novo ok) e rodar de novo.
+Esperado: erro `RESULTADO: ok (§198)`. Qualquer outra mensagem é falha; corrigir a migration (com novo ok) e rodar de novo.
 Depois, conferir que o rollback funcionou: `select count(*) from producao_pedidos_neo where numero_pedido like 'ZZC%'` precisa dar 0.
 
 - [ ] **Step 5: Medir o tempo** com um usuário real só lendo: `explain analyze` não funciona com `auth.uid()`, então medir `select clock_timestamp()` antes e depois, no mesmo `do`, com `request.jwt.claim.sub` de um consultor real. Esperado: menos de 500 ms. Se passar disso, o gargalo provável é `ok`/`perdx` lendo o histórico inteiro; restringir a `item_id in (select item_id from producao_pedidos_neo where cadastro >= v_a)`.
@@ -240,7 +240,7 @@ Depois, conferir que o rollback funcionou: `select count(*) from producao_pedido
 - [ ] **Step 1: Escrever o teste que falha**
 
 ```js
-// Testa a §197 — card Biometria na tela inicial (Pontuação). DADOS FICTÍCIOS.
+// Testa a §198 — card Biometria na tela inicial (Pontuação). DADOS FICTÍCIOS.
 require('./renovacao_test_harness.js').rodar(`
   const q = (s) => document.querySelector(s);
   const clicar = (el) => el.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
@@ -339,7 +339,7 @@ Expected: FAIL (`biIniFaixa is not defined`).
 - [ ] **Step 3: HTML do card** (dentro de `<div data-dash-area="pontuacao">`, antes de `<!-- Pontuação do vendedor (§180)`)
 
 ```html
-      <!-- §197 (08/12/2026): Biometria na tela inicial — conversão do mês, você × média do time, previsão e parados (biIni*) -->
+      <!-- §198 (08/12/2026): Biometria na tela inicial — conversão do mês, você × média do time, previsão e parados (biIni*) -->
       <div class="dashFunil" id="biIniCard" style="display:none">
         <div class="dfHead"><h3 id="biIniTitulo">Biometria</h3></div>
         <div id="biIniCorpo"></div>
@@ -349,7 +349,7 @@ Expected: FAIL (`biIniFaixa is not defined`).
 - [ ] **Step 4: CSS** (logo depois da linha `#bioCard .bioKp{…}`)
 
 ```css
-  /* §197 card Biometria na tela inicial */
+  /* §198 card Biometria na tela inicial */
   #biIniCard .biIniTopo{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-4);}
   #biIniCard .biIniPct{font-size:var(--fs-kpi);font-weight:700;line-height:1;color:var(--c-grafite);}
   #biIniCard .biIniSelo{font-size:var(--fs-sm);font-weight:700;padding:4px 12px;border-radius:999px;}
@@ -375,7 +375,7 @@ Expected: FAIL (`biIniFaixa is not defined`).
 - [ ] **Step 5: JS do módulo** (logo depois de `function bioSeguirOperacao(op){…}`)
 
 ```js
-/* ============ §197 Biometria na tela inicial (08/12/2026) ============
+/* ============ §198 Biometria na tela inicial (08/12/2026) ============
    Topo da Pontuação: conversão do mês (regra da biometria_conversao_mes), você × média do time (sem nomes para o
    consultor), previsão (convertidos + chance de cada parado pela idade) e até 3 parados com relógio. Gestor vê o time
    e "precisam de atenção". A RPC biometria_inicio traz tudo; aqui só desenha. O alerta (§184) usa biIniFaixa/biIniChance. */
@@ -501,7 +501,7 @@ Expected: a diferença entre os dois números é a mesma da `oficial/main` (roda
 
 ```bash
 git add _template.html painel_clientes_apex.html test_biometria_inicio.js
-git commit -m "feat(§197): card Biometria na tela inicial (conversão, você × média, previsão e parados)"
+git commit -m "feat(§198): card Biometria na tela inicial (conversão, você × média, previsão e parados)"
 ```
 
 ---
@@ -521,7 +521,7 @@ git commit -m "feat(§197): card Biometria na tela inicial (conversão, você ×
 - [ ] **Step 1: Teste que falha** (acrescentar em `test_biometria_inicio.js`, antes do `fim();`)
 
 ```js
-  // §197 alerta que esquenta
+  // §198 alerta que esquenta
   currentUser = { id: 'u-c', nome: 'Zzc Consultor', role: 'consultor' };
   biIniEstado.dados = null;                      // Review Focus 5: alerta antes do card carregar
   baEstado.lista = [{ numero_pedido: 'ZZA', cliente: 'ZZ NOVO', entrou_em: iso(0.5), telefone: null },
@@ -566,7 +566,7 @@ Trocar a primeira linha:
 ```
 por:
 ```js
-  // §197: do mais antigo para o mais novo, com selo de idade (quente/morno/frio)
+  // §198: do mais antigo para o mais novo, com selo de idade (quente/morno/frio)
   const agora = Date.now(), curva = biIniEstado.dados && biIniEstado.dados.curva;
   const pend = baPendentes().slice().sort((a, b) => new Date(a.entrou_em) - new Date(b.entrou_em));
   const frio = pend.some(p => biIniFaixa(biIniIdadeH(p.entrou_em, agora)) === 'frio');
@@ -583,13 +583,13 @@ E, no cartão, trocar `<h3>${escapeHtml(p.cliente || '(sem nome)')}</h3>` por
 - [ ] **Step 5: Gerar e rodar**
 
 Run: `python build_painel.py && node test_biometria_inicio.js && node test_alerta_biometria.js`
-Expected: 0 falhas nos dois. O `test_alerta_biometria` confere a ordem dos cartões: P1 entrou há 3 min e P2 há 90 min, então a ordem nova põe o P2 primeiro. Se alguma verificação de ordem quebrar, ajustar só a expectativa de ordem nesse teste, com o comentário `// §197: o mais antigo primeiro`.
+Expected: 0 falhas nos dois. O `test_alerta_biometria` confere a ordem dos cartões: P1 entrou há 3 min e P2 há 90 min, então a ordem nova põe o P2 primeiro. Se alguma verificação de ordem quebrar, ajustar só a expectativa de ordem nesse teste, com o comentário `// §198: o mais antigo primeiro`.
 
 - [ ] **Step 6: Commit** (mostrar a mensagem e esperar o ok)
 
 ```bash
 git add _template.html painel_clientes_apex.html test_biometria_inicio.js test_alerta_biometria.js
-git commit -m "feat(§197): alerta de biometria esquenta com a idade do pedido (ordem, selo e título)"
+git commit -m "feat(§198): alerta de biometria esquenta com a idade do pedido (ordem, selo e título)"
 ```
 
 ---
@@ -597,11 +597,11 @@ git commit -m "feat(§197): alerta de biometria esquenta com a idade do pedido (
 ### Task 4: Prévia, suíte, publicação, REGRAS e push
 
 **Files:**
-- Modify: `REGRAS_NEGOCIO.md` (seção nova §197 no fim; conferir depois do fetch que ainda está livre)
+- Modify: `REGRAS_NEGOCIO.md` (seção nova §198 no fim; conferir depois do fetch que ainda está livre)
 
 - [ ] **Step 1: Prévia local** com dados fictícios para o Rafael ver o card do consultor e o do gestor. Usar a técnica de `previa_detalhe.js` no scratchpad: script que carrega o `_template.html` no navegador com as RPCs simuladas, ou captura com chrome-devtools a 1200 px e a 420 px.
 - [ ] **Step 2: Suíte inteira** `bash run_tests.sh` (em segundo plano). Falhas aceitas: só as que também falham na `oficial/main`. Conferir rodando essas mesmas numa worktree `--detach` da oficial.
 - [ ] **Step 3: Com o ok do Rafael, publicar:** `git fetch oficial`; se a oficial andou, fazer merge e rebuild. Baixar o ar e comparar com a `oficial/main`. No **mesmo comando**: MD5 do ar igual ao esperado → backup em `~/deploy_backups/…antes194` → `scp` para `.novo` → `mv`. Depois, `curl` para conferir o MD5 e `vigia/vigia_painel.ps1 -Aceitar`.
-- [ ] **Step 4: REGRAS §197:** o que é, a regra, a curva, a RPC, o card, o gestor, o alerta, os testes e o status NO AR (MD5 e horário).
+- [ ] **Step 4: REGRAS §198:** o que é, a regra, a curva, a RPC, o card, o gestor, o alerta, os testes e o status NO AR (MD5 e horário).
 - [ ] **Step 5: Commit e push** (mostrar a mensagem e esperar o ok): `git fetch oficial` → `git push oficial HEAD:main`, sem force.
-- [ ] **Step 6: Memória:** atualizar a linha do REGRAS no `MEMORY.md` (§197 no ar e próxima livre).
+- [ ] **Step 6: Memória:** atualizar a linha do REGRAS no `MEMORY.md` (§198 no ar e próxima livre).
