@@ -66,7 +66,7 @@ saber **quem abriu e quem não abriu** enquanto o link ainda vale.
 `tv_eh_gestor()` vê todas. `consultor` = `profiles.nome` de `criado_por`. **Não devolve o `link`** (não precisa e
 evita expor o link do Serasa na tela).
 
-Migration: `supabase/migrations/20261208120000_bio_links.sql`. Antes de aplicar, conferir por leitura que não existe
+Migration: `supabase/migrations/20261208150000_bio_links.sql`. Antes de aplicar, conferir por leitura que não existe
 nada `bio_*` no banco (a consulta ficou pendente na conversa).
 
 ## 3. Painel — aba Biometria (`_template.html`)

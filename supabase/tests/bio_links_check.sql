@@ -1,4 +1,4 @@
--- Verificação de 20261208120000_bio_links.sql (§194). Rodar SÓ depois da migration, no execute_sql.
+-- Verificação de 20261208150000_bio_links.sql (§194). Rodar SÓ depois da migration, no execute_sql.
 -- Termina com o erro "RESULTADO: ok (§194)" de propósito: tudo é desfeito. DADOS FICTÍCIOS.
 begin;
 insert into auth.users (id, instance_id, aud, role, email) values

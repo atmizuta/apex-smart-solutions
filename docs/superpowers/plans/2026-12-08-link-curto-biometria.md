@@ -35,7 +35,7 @@
 ### Task 1: Banco — tabela `bio_links` e funções
 
 **Files:**
-- Create: `supabase/migrations/20261208120000_bio_links.sql`
+- Create: `supabase/migrations/20261208150000_bio_links.sql`
 - Create: `supabase/tests/bio_links_check.sql`
 
 **Interfaces:**
@@ -51,7 +51,7 @@ O SQL **não roda nesta task** (banco é produção): os arquivos são escritos 
 Arquivo `supabase/tests/bio_links_check.sql`:
 
 ```sql
--- Verificação de 20261208120000_bio_links.sql (§194). Rodar SÓ depois da migration, no execute_sql.
+-- Verificação de 20261208150000_bio_links.sql (§194). Rodar SÓ depois da migration, no execute_sql.
 -- Termina com o erro "RESULTADO: ok (§194)" de propósito: tudo é desfeito. DADOS FICTÍCIOS.
 begin;
 insert into auth.users (id, instance_id, aud, role, email) values
@@ -136,7 +136,7 @@ rollback;
 
 - [ ] **Step 2: Escrever a migration**
 
-Arquivo `supabase/migrations/20261208120000_bio_links.sql`:
+Arquivo `supabase/migrations/20261208150000_bio_links.sql`:
 
 ```sql
 -- §194 (08/12/2026, Rafael): link curto da biometria. O cliente recebe apexsmart.com.br/<código> em vez do link do
@@ -258,12 +258,12 @@ commit;
 
 - [ ] **Step 3: Revisão estática**
 
-Sem banco: o regex do código é o mesmo nos 3 lugares (`check`, `bio_abrir`, conferência); `echo -n 23456789abcdefghijkmnpqrstuvwxyz | wc -c` → `32`; `grep -ci "drop" supabase/migrations/20261208120000_bio_links.sql` → `0` (o conector falha com DROP — memória supabase-mcp-sql-grande); dentro das funções `plpgsql` com `returns table`, toda coluna da tabela vem com alias (`b.`/`p.`) para não colidir com os nomes de saída.
+Sem banco: o regex do código é o mesmo nos 3 lugares (`check`, `bio_abrir`, conferência); `echo -n 23456789abcdefghijkmnpqrstuvwxyz | wc -c` → `32`; `grep -ci "drop" supabase/migrations/20261208150000_bio_links.sql` → `0` (o conector falha com DROP — memória supabase-mcp-sql-grande); dentro das funções `plpgsql` com `returns table`, toda coluna da tabela vem com alias (`b.`/`p.`) para não colidir com os nomes de saída.
 
 - [ ] **Step 4: Commit** (mensagem mostrada ao Rafael junto com as das outras tasks)
 
 ```bash
-git add supabase/migrations/20261208120000_bio_links.sql supabase/tests/bio_links_check.sql
+git add supabase/migrations/20261208150000_bio_links.sql supabase/tests/bio_links_check.sql
 git commit -m "feat(banco): bio_links e funções do link curto da biometria (§194)"
 ```
 
@@ -913,7 +913,7 @@ Expected: nenhuma linha `tabela`/`funcao`; `pgcrypto | extensions`. Se `pgcrypto
 
 - [ ] **Step 2: Aplicar a migration (ok do Rafael)**
 
-`execute_sql` com o conteúdo de `supabase/migrations/20261208120000_bio_links.sql` (tem `begin`/`commit`, sem `drop`).
+`execute_sql` com o conteúdo de `supabase/migrations/20261208150000_bio_links.sql` (tem `begin`/`commit`, sem `drop`).
 
 - [ ] **Step 3: Rodar a conferência (ok do Rafael)**
 
