@@ -85,5 +85,5 @@ try{
 window.eval(jsCode + testScript);
 
 setTimeout(() => {
-  if(window.__testResult !== 'OK') process.exitCode = 1;
+  process.exit(window.__testResult !== 'OK' ? 1 : 0); // §189 deixa setInterval no painel: sem exit o node não termina
 }, 50);

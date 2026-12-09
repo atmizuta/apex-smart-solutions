@@ -28,5 +28,5 @@ window.__res = () => ({ ok, fail });
   await new Promise(r => setTimeout(r, 50));
   const { ok, fail } = window.__res();
   console.log('RESULTADO: ' + ok + ' passaram, ' + fail + ' falharam');
-  if(fail) process.exitCode = 1;
+  process.exit(fail ? 1 : 0); // §189 deixa setInterval no painel: sem exit o node não termina
 })();

@@ -123,5 +123,5 @@ window.__rodar = async function(){
   await new Promise(r => setTimeout(r, 50));
   const { ok, fail } = await window.__rodar();
   console.log('RESULTADO: ' + ok + ' passaram, ' + fail + ' falharam');
-  if(fail) process.exitCode = 1;
+  process.exit(fail ? 1 : 0); // §189 deixa setInterval no painel: sem exit o node não termina
 })();
