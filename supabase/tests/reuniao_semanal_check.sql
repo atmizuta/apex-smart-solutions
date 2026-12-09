@@ -63,7 +63,8 @@ do $$ declare j jsonb; n int; c int; begin
   assert (select p->>'ultimo_texto' from jsonb_array_elements(j->'pedidos') p where p->>'numero' = 'ZZR4') is null, 'link e Cadastro atividade não viram último texto';
 
   -- admin marca; cor inválida recusa; histórico mantém as duas
-  select id into c from public.reuniao_cores where nome = 'Perdido';
+  assert not exists (select 1 from public.reuniao_cores), 'RLS: authenticated não lê a tabela direto, só pela RPC';
+  c := (select (x->>'id')::int from jsonb_array_elements(j->'cores') x where x->>'nome' = 'Perdido');
   perform public.reuniao_marcar('ZZR1', c, 'cliente não vai pagar');
   begin perform public.reuniao_marcar('ZZR1', -1, 'x'); raise exception 'cor inválida deveria falhar';
   exception when invalid_parameter_value then null; end;
@@ -93,8 +94,9 @@ do $$ declare j jsonb; n int; c int; begin
   perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000ee001', true);
   perform public.reuniao_cores_salvar(jsonb_build_array(jsonb_build_object('id', c, 'nome', 'Perdido de vez', 'tom', 'perdido', 'descricao', 'Não tem mais o que fazer', 'ordem', 1, 'ativo', false),
                                                        jsonb_build_object('id', null, 'nome', 'ZZ nova', 'tom', 'ganho', 'descricao', '', 'ordem', 9, 'ativo', true)));
-  assert (select nome from public.reuniao_cores where id = c) = 'Perdido de vez' and not (select ativo from public.reuniao_cores where id = c), 'renomeia e desativa';
-  assert exists (select 1 from public.reuniao_cores where nome = 'ZZ nova'), 'cria cor nova';
+  j := public.reuniao_semana('2030-01-07');
+  assert exists (select 1 from jsonb_array_elements(j->'cores') x where (x->>'id')::int = c and x->>'nome' = 'Perdido de vez' and not (x->>'ativo')::boolean), 'renomeia e desativa';
+  assert exists (select 1 from jsonb_array_elements(j->'cores') x where x->>'nome' = 'ZZ nova'), 'cria cor nova';
   begin perform public.reuniao_cores_salvar(jsonb_build_array(jsonb_build_object('id', null, 'nome', 'ZZ ruim', 'tom', 'roxo'))); raise exception 'tom fora da paleta deveria falhar';
   exception when check_violation then null; end;
 
