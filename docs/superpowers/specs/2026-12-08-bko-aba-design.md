@@ -1,4 +1,4 @@
-# §194 Aba BKO — Portabilidade, Esteira e Devolvidos — design
+# §195 Aba BKO — Portabilidade, Esteira e Devolvidos — design
 
 Pedido do Rafael (08/12/2026): criar uma aba **BKO** no painel e levar para ela a planilha **"Acompanhamento Vendas
 APEX CLARO"** (Google Sheets; o link fica com o Rafael, não vai para o repo porque a planilha tem dado de cliente).
@@ -40,15 +40,14 @@ O que já existe e foi reaproveitado em vez de duplicado:
 
 ## 2. Banco
 
-### 2.1 Equipe BKO
+### 2.1 Quem é o BKO
 
-- `profiles.equipe`: o check passa de `equipe is null or equipe = 'renovacao'` para
-  `equipe is null or equipe in ('renovacao','bko')`.
-- `bko_pode()` (`sql stable security definer`): `auth.uid()` com `role in ('admin','supervisor')` **ou**
-  `equipe = 'bko'`.
-- `portab_gestor()` passa a devolver verdadeiro também para `equipe = 'bko'`. Com isso a equipe BKO vê **todos** os
-  clientes na §169 e consegue mover os cards (`portab_pode` e `portabilidade_registrar` já usam essa função). Não muda
-  nada no resto do painel.
+- O BKO hoje são **Dayane** (`dayane`, admin), **Giovana** (`GIOVANNAA`, supervisor) e **Karine** (`karine`, admin),
+  todas da operação Apex. Como já são admin/supervisor, **não há equipe `bko`** (decisão do Rafael, 09/12): o check de
+  `profiles.equipe`, a tela de usuários e a `portab_gestor()` ficam como estão; na §169 elas já veem todos os clientes.
+- `bko_pode()` (`sql stable security definer`): `auth.uid()` com `role in ('admin','supervisor')`.
+- Se um dia um consultor comum entrar no BKO: equipe `bko` no check de `profiles.equipe`, em `bko_pode()` e em
+  `portab_gestor()` (ajuste pequeno, fora desta entrega).
 
 ### 2.2 Tabela `bko_pedido`
 
@@ -83,7 +82,8 @@ Uma anotação do BKO por pedido (Esteira e Devolvidos).
 | `bko_esteira()` | pedidos do NEO em `ENTREGA`, `PORTABILIDADE EM ANDAMENTO`, `PORTABILIDADE EM TRATATIVA` **ou** com `bko_pedido.regiao` preenchida (em qualquer etapa, inclusive `CONCLUIDO`), mais os itens manuais com região. Por pedido: numero_pedido, razão, CNPJ, linhas (`sum(quantidade)`), etapa ao vivo, campos do BKO e `regiao_sugerida` pelo DDD (`producao_neo_raw.raw->>'ddd'`: `11` = capital, outro = interior). |
 | `bko_devolvidos(p_mes date)` | pedidos hoje em `DEVOLVIDO (NEOCRM)` com cadastro no mês **ou** com `status_devolvido` preenchido e `atualizado_em` no mês, mais os itens manuais; dias desde a devolução pela `pedido_movimentacoes` (§166) quando houver. |
 | `bko_salvar(p_id bigint, p_numero_pedido text, p_campos jsonb)` | cria (sem id) ou atualiza; aceita só as colunas editáveis; os checks recusam status inválido; grava quem e quando; devolve a linha. Ao criar a partir de um pedido, copia razão e CNPJ do NEO. |
-| `bko_painel()` | % de linhas portadas por mês (JUN até o mês atual: itens `VOZ - Portabilidade` por mês de cadastro, `CONCLUIDO` ÷ total, mesmo critério da §169); totais da Esteira (região × status, soma de linhas); totais dos Devolvidos por status; Vendas = pedidos hoje em `BIOMETRIA`, `CHAMADOS`, `DEVOLVIDO`, `CREDITO` e o total. |
+| `bko_painel()` | % de linhas portadas por mês (JUN até o mês atual: itens `VOZ - Portabilidade` por mês de cadastro, `CONCLUIDO` ÷ total, mesmo critério da §169); Vendas = pedidos **cadastrados no mês atual** que estão hoje em `BIOMETRIA`, `CHAMADOS`, `DEVOLVIDO`, `CREDITO`. Os totais de Esteira e Devolvidos ficam no quadro de cada sub-aba (calculados na tela). |
+| `bko_portab_claro()` | `msisdn`, `status_ea`, `motivo_recusa`, `id_cotacao` da `pendencias_claro` (só leitura). |
 | `bko_importar(p_dados jsonb, p_aplicar boolean)` | só admin; ver §4. |
 
 Migração: `supabase/migrations/20261209120000_bko_aba.sql`. Como o conector falha com `DROP` e com
@@ -92,32 +92,42 @@ Migração: `supabase/migrations/20261209120000_bko_aba.sql`. Como o conector fa
 ## 3. Painel (`_template.html`, módulo `bk*`)
 
 - **Menu:** botão `data-tab="bko"` (`tabBtnBko`), rótulo **BKO**, `data-sub` "Portabilidade, esteira e devolvidos".
-  Visível para quem passa no `bkPodeVer()`: equipe `bko`, ou admin/supervisor com `veAbasDaApex()` (mesmo critério
-  do `rnPodeVer()`). Para a equipe BKO, o botão Portabilidade avulso some (`pbAplicarPermissao`).
-- `section#panel-bko` com `nav.kbSeg#bkAbas`: **Portabilidade | Esteira | Devolvidos | Painel**.
-- Usuários: a caixinha "Time de renovação" vira o select **Equipe: — / Renovação / BKO** (só admin altera, e só em
-  consultor, como hoje).
+  Visível para quem passa no `bkPodeVer()`: `rnGestor() && veAbasDaApex()` (admin/supervisor da Apex). O botão
+  Portabilidade avulso continua como está, para todos.
+- `section#panel-bko` com sub-abas em `.filterPills#bkAbas` (mesmo padrão das sub-abas da §166):
+  **Portabilidade | Esteira | Devolvidos | Painel**.
 
 ### 3.1 Portabilidade
 
 - Abre em **tabela no padrão da planilha**: RAZÃO SOCIAL | CNPJ | LINHA | JANELA | STATUS SMS | STATUS, com o quadro
   de totais ao lado (Portados %, Total geral de linhas, Total portado, Total andamento, Sem resposta do SMS,
-  Em rota de entrega, CNPJ diferentes, Portabilidade cancelada). Um botão alterna para o **Kanban da §169**.
-- Dado: a mesma `portabilidade_quadro(p_mes)` (cada número já vem com telefone, `data_portabilidade` e situação).
-  Uma linha por número; o STATUS SMS mostrado é a etapa do **cliente** na §169; trocar o STATUS SMS de um número
-  troca o do cliente inteiro (`portabilidade_registrar`), e a tela avisa isso no select.
+  Em rota de entrega, CNPJ diferentes, Portabilidade cancelada). O botão **Ver Kanban** abre a aba Portabilidade
+  (§169) com o mesmo mês.
+- Dado: a mesma `portabilidade_quadro(p_mes)` (cada número já vem com telefone, `data_portabilidade` e situação),
+  uma linha por número.
+- **STATUS SMS — a Claro primeiro (decisão do Rafael, 09/12):** se o número está no arquivo "Portabilidade CPC" da
+  Claro que a aba Pendências (Anderson, `pendencias_claro`) importa todo dia, o SMS vem dele, por número:
+  `motivo_recusa = N` → RESPONDIDO SMS; motivo com "DIFERENTE" (CNPJS/CPFS/TIPO CLIENTE) → SEM RESPOSTA DO SMS e
+  STATUS CNPJ DIFERENTES; "ASSINANTE NÃO ENCONTRADO OU CANCELADO" → CANCELADO e STATUS LINHA CANCELADA; outro motivo
+  → SEM RESPOSTA DO SMS. O `status_ea` aparece no `title`. Lido por `bko_portab_claro()` (só leitura; nada da
+  Pendências muda).
+- Sem Claro: vale a etapa do **cliente** na §169 (aguardando → AGUARDANDO SMS, reenviado → SMS REENVIADO,
+  sem resposta → SEM RESPOSTA DO SMS, confirmou/portado → RESPONDIDO SMS, desistiu → CANCELADO; aguardando com
+  "Rota de entrega" na observação → ROTA ENTREGA). Nesses números o STATUS SMS é um select: trocar troca o do
+  cliente inteiro (`portabilidade_registrar`, o `title` avisa); CANCELADO abre a ficha da §169 para o motivo.
+  Número com dado da Claro, portado, encerrado ou em rota de entrega não tem select.
 - STATUS: vem da situação do NEO (portada → PORTADO; aberta → ANDAMENTO; encerrada → LINHA CANCELADA) e, se a
-  observação do card tiver "CNPJ diferentes", mostra CNPJ DIFERENTES.
-- O mês é o de **cadastro do pedido** (critério da §169), com o seletor de mês da §169.
-- **Um card só:** ao abrir a sub-aba, o nó `#panel-portabilidade .card` é movido para dentro do BKO; ao abrir a aba
-  Portabilidade avulsa ele volta. As funções `pb*` acham tudo por `id`; duas cópias fariam o `getElementById` pegar
-  sempre a primeira e congelar a outra sem erro.
+  Claro ou a observação do card disserem "CNPJ diferentes", mostra CNPJ DIFERENTES.
+- O mês é o de **cadastro do pedido** (critério da §169); o seletor de mês do BKO e o da §169 usam o mesmo
+  `pbEstado.mes`.
+- O card da §169 **não sai do lugar**: os eventos e o CSS dele estão presos a `#panel-portabilidade`.
 
 ### 3.2 Esteira
 
 - Duas tabelas, **CAPITAL** e **INTERIOR**, cada uma com COTAÇÃO | RAZÃO SOCIAL | CNPJ | LINHAS | ESTEIRA | STATUS e o
   quadro ao lado (Total geral linhas, Total portado, Total andamento, Total novo). Pedidos sem região ficam numa
-  terceira tabela **Sem região** no topo, com a região sugerida pré-selecionada.
+  terceira tabela **Sem região** no topo; o select de região mostra a sugestão pelo DDD ("— (sugerido: Capital)"),
+  mas só grava quando alguém escolhe. Cada tabela tem uma última coluna **Região** (select) para mudar de tabela.
 - Região, status e cotação são editados na própria linha (select/input) e salvos na hora por `bko_salvar`.
 - Número do pedido abre a gaveta da §166 (`mpFicha`). Botão **Lançar à mão** abre uma linha nova (razão, CNPJ,
   linhas, esteira, região).
@@ -138,7 +148,7 @@ Os dois blocos do DASHBOARD PORT: **Portabilidade** (mês, linhas, % portado, de
 ### 3.5 Visual (vale para todas as sub-abas)
 
 Só classes que já existem: `.card`, `table.tbl` para as tabelas, `.kpiGrid`/`.kpiCard` para os quadros de totais,
-`nav.kbSeg` para as sub-abas, `.filterPill`, `.btn-sm`/`.btn-outline`. Cores só por variável (`var(--st-ganho)` só
+`.filterPills`/`.filterPill.active` para as sub-abas, `.filterPill`, `.btn-sm`/`.btn-outline`. Cores só por variável (`var(--st-ganho)` só
 em PORTADO). O bloco `<style>` do Sinal de Ápice, o menu lateral e o cabeçalho de página não mudam.
 
 ## 4. Importação do histórico (uma vez)
@@ -174,7 +184,8 @@ em PORTADO). O bloco `<style>` do Sinal de Ápice, o menu lateral e o cabeçalho
 - Registro que já existe em `bko_pedido` (alguém já mexeu no painel) não é sobrescrito; só preenche campos vazios.
 
 **Relatório da simulação** (o Rafael aprova antes de aplicar): casados × manuais por bloco; cards da §169 que
-mudariam × mantidos; números da planilha que caem em outro mês pelo critério de cadastro; números da planilha sem
+mudariam × mantidos (a importação é por cliente em SET–DEZ, então o mês da aba não muda o resultado); números da
+planilha sem
 pedido no NEO (só contagem e CNPJ mascarado na conversa).
 
 ## 5. Erros
@@ -188,20 +199,21 @@ pedido no NEO (só contagem e CNPJ mascarado na conversa).
 
 ## 6. Testes
 
-- `supabase/tests/bko_check.sql` (`begin … rollback`): consultor comum não chama as RPCs; equipe BKO e admin chamam;
-  supervisor passa; status inválido recusado; `bko_importar` simulação não grava; aplicar junta sem sobrescrever card
-  mexido e não duplica pedido; `portab_gestor()` verdadeiro para a equipe BKO.
+- `supabase/tests/bko_check.sql` (`begin … rollback`): consultor comum e agência não chamam as RPCs; admin e
+  supervisor chamam; só admin chama `bko_importar`; status inválido recusado; `bko_importar` simulação não grava;
+  aplicar junta sem sobrescrever card mexido e não duplica pedido.
 - `test_bko.js` (`node --test`, padrão do `test_portabilidade_kanban.js`): montagem das tabelas e quadros; mapeamento
   de STATUS da Portabilidade; mover o card entre BKO e Portabilidade mantendo um nó só; `<div>`/`</div>` balanceados.
 - Conferência com dados reais: simulação da importação + o Rafael compara o Painel com o DASHBOARD PORT.
 
 ## 7. Entrega (cada passo só com ok do Rafael na hora)
 
-1. Migração no Supabase (DDL do check, `bko_pedido`, funções).
+1. Migração no Supabase (`bko_pedido` e funções; nenhuma tabela existente muda).
 2. Importação: simulação → relatório → ok → aplicar.
 3. Publicação do painel: comparar com o que está no ar, backup, MD5 no mesmo comando do envio.
-4. Merge na `oficial/main` (fetch antes, sem force) e §194 no `REGRAS_NEGOCIO.md`.
-5. Marcar os usuários da equipe BKO (Rafael diz quem) e avisar o BKO que a planilha virou arquivo morto.
+4. Merge na `oficial/main` (fetch antes, sem force) e §195 no `REGRAS_NEGOCIO.md` (o template já usa §194 para a
+   aba Pendências; conferir de novo o número livre depois do fetch).
+5. Avisar Dayane, Giovana e Karine que a planilha virou arquivo morto (perfis já existem; nada a criar).
 
 ## 8. Fora do escopo
 
