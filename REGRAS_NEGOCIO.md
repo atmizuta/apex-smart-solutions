@@ -5828,3 +5828,16 @@ inteira e que ele tenha que minimizar o aviso ou fechar para voltar ao painel."
 - **Histórico:** as movimentações guardadas começam em 27/05/2026 (sync da §166); pedido sem passagem guardada sai em branco.
 - **Testes:** `test_movimentacoes_export.js` (novo, dados fictícios); `test_vendas_perdidas.js`, `test_fechamento.js` e `test_dashboard_detalhe_cnpj.js` esperam a exportação (agora assíncrona).
 - **Status:** NO AR 08/12/2026 09:02 SP (painel MD5 e3d81d9a; backup `~/deploy_backups/painel_clientes_apex.html.20261208_120233.antes193`). Publicado junto com o card **Clientes do NEO** (§181 parte C), que estava no ar (9015e9b7) mas ainda não na oficial — juntado, não sobrescrito. Migration renomeada para `20261207150000` (colidia com `20261207120000_cliente_neo_mailing.sql` da §181).
+
+## §194 Reunião semanal de pedidos: filas do back office, cor por pedido e resposta do supervisor (08/12/2026, pedido do Rafael)
+
+- **Pedido:** toda segunda o Rafael e o Guilherme passam um por um os pedidos cadastrados na semana anterior para ver o que dá para reverter; "o principal é ver o histórico de movimentação de cada pedido e criar filas para cada tipo de movimentação", a maior sendo inadimplência; o supervisor precisa ver esses pedidos.
+- **Aba Reunião semanal** (admin/supervisor; supervisor vê a operação dele): semana seg–sáb pela data de cadastro (padrão: semana anterior, setas ‹ ›), cartões Venda perdida / Devolvido / Em andamento / Ganho (regra da §16.2, etapa atual), pílulas de fila no Devolvido, filtros Sem cor / Marcados sem resposta / por cor, lista com último texto do BKO, cor e resposta. Clique no pedido abre a gaveta da §166.
+- **Filas:** primeira regra (tabela `reuniao_filas`, regex por ordem) que casa com todas as anotações do pedido sem links. Acrescentar palavra = `update` no banco. Medido em 08/12 na semana 30/11–05/12: 67 devolvidos, inadimplência 24, biometria 13, crédito 10, documento 8, 2 sem motivo.
+- **Cores:** legenda editável pelo admin (`reuniao_cores`; tom = variável `--st-*`, sem hex). Cor usada não se apaga, só desativa. Descrições definidas na reunião de 14/12.
+- **Marcação e resposta:** só admin marca (cor + obs até 300; cada marcação é uma linha nova = histórico); supervisor/admin respondem (até 500) sem mudar a cor. Bloco "Reunião" na gaveta (RPC própria `reuniao_pedido`; `pedido_linha_do_tempo` não foi alterada).
+- **Banco:** migration `20261208120000_reuniao_semanal.sql` (4 tabelas com RLS sem policy; RPCs `reuniao_semana`, `reuniao_pedido`, `reuniao_marcar`, `reuniao_responder`, `reuniao_cores_salvar`; `reuniao_fila_de` interna). Conferência: `supabase/tests/reuniao_semanal_check.sql` (desfeito).
+- **Excel:** todos os pedidos da semana (bloco, fila, motivo VP, último texto, cor, obs, resposta) + colunas da §193 + aba Movimentações.
+- **Fase 2 (não feita):** devolvido há mais de 24 h e supervisor sem resposta em 4 h, como lista calculada sobre `reuniao_respostas`.
+- **Testes:** `test_reuniao_semanal.js` (dados fictícios).
+- **Status:** (preencher na publicação: data/hora SP, MD5 do painel, backup, commit da oficial).
