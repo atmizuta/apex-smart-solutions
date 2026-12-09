@@ -2002,6 +2002,8 @@
       <button data-tab="discador" id="tabBtnDiscador" style="display:none" data-sub="Ritmo, consultores e mailing do discador automático"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/><path d="M15 3v6h6"/></svg><span class="sbLabel">Discador</span></button>
       <!-- §166: Movimentações dos pedidos (APIs da Xeotech) — admin/supervisor; supervisor vê só a operação dele -->
       <button data-tab="movpedidos" id="tabBtnMovPedidos" style="display:none" data-sub="Movimentações no NEO, tempo por etapa e vendas perdidas"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg><span class="sbLabel">Movimentações</span></button>
+      <!-- §194: Reunião semanal de pedidos — admin/supervisor; o banco filtra a operação do supervisor -->
+      <button data-tab="reuniao" id="tabBtnReuniao" style="display:none" data-sub="Pedidos da semana, filas do back office e decisão por cor"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18M8 14h3M8 17h6"/></svg><span class="sbLabel">Reunião semanal</span></button>
       <!-- 20/10/2026, seção 102: Base de Mailing — admin/supervisor -->
       <button data-tab="mailing" id="tabBtnMailing" style="display:none" data-sub="Filtrar e exportar mailing no layout do ProContact"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v12H4z"/><path d="M4 7l8 6 8-6"/></svg><span class="sbLabel">Mailing</span></button>
       <!-- 12/11/2026, §149: TV Vendas — ranking de conversão ao vivo para a TV da sala (admin/supervisor da Apex) -->
@@ -2226,6 +2228,20 @@
       <div id="mpConteudo"></div>
     </section>
     <aside class="kbFicha" id="mpFicha" aria-label="Linha do tempo do pedido"><div class="kbFichaCorpo" id="mpFichaCorpo"></div></aside>
+    <!-- §194 Reunião semanal (admin/supervisor). Clique no pedido abre a gaveta da §166 com o bloco Reunião. -->
+    <section class="panel" id="panel-reuniao">
+      <div class="card">
+        <div class="mpTopo">
+          <button type="button" class="btn btn-sm btn-outline" data-rs-semana="-1" style="width:auto" aria-label="Semana anterior">‹</button>
+          <h3 style="margin:0" id="rsTitulo">Semana</h3>
+          <button type="button" class="btn btn-sm btn-outline" data-rs-semana="1" style="width:auto" aria-label="Próxima semana">›</button>
+          <button type="button" class="btn btn-sm btn-outline" data-rs-legenda-editar style="width:auto;margin-left:auto;display:none">Editar legenda</button>
+          <button type="button" class="btn btn-sm btn-outline" data-rs-excel style="width:auto">Baixar Excel</button>
+        </div>
+        <div id="rsLegenda"></div>
+      </div>
+      <div id="rsConteudo"></div>
+    </section>
     <!-- §157 Consultar sócios (campo livre) -->
     <!-- 18/11 layout refeito: busca + resultado à esquerda, "Minhas consultas" fixa à direita (uma coluna no celular) -->
     <section class="panel" id="panel-socios">
@@ -3364,6 +3380,21 @@
     </div>
   </div>
 </div>
+<!-- §194: legenda das cores da Reunião semanal (só admin) -->
+<div class="overlay" id="rsLegendaOverlay">
+  <div class="modal" style="max-width:560px">
+    <div class="mHead">
+      <button class="mClose" type="button" data-rs-legenda-fechar>&times;</button>
+      <h2>Legenda das cores</h2>
+      <div class="mCnpj">Nome e descrição de cada cor usada na reunião</div>
+    </div>
+    <div class="mBody">
+      <div id="rsLegendaLinhas"></div>
+      <button type="button" class="btn btn-sm btn-outline" data-rs-legenda-nova style="width:auto">+ Nova cor</button>
+      <button type="button" class="btn" data-rs-legenda-salvar style="margin-top:12px">Salvar legenda</button>
+    </div>
+  </div>
+</div>
 <div class="overlay" id="prospecOverlay">
   <div class="modal" style="max-width:620px">
     <div class="mHead">
@@ -4201,6 +4232,7 @@ function enterApp(){
     rnAplicarPermissao();
     scAplicarPermissao(); // §157 Consultar sócios (operação Apex, fora o time da Renovação)
     mpAplicarPermissao(); // §166 Movimentações (admin/supervisor)
+    rsAplicarPermissao(); // §194 Reunião semanal (admin/supervisor)
     if(rnPodeVer()) rnCarregar().catch(err => console.error(err));
     // 06/10/2026 (seção 72): Caderno + Agenda + Objeções — botão do Caderno, rascunho, biblioteca e alertas
     cadernoAoEntrar();
@@ -4458,6 +4490,7 @@ document.getElementById('tabsNav').addEventListener('click', function(e){
   if(btn.dataset.tab === 'socios') scAbrir(); else scParar(); // §157
   if(btn.dataset.tab === 'portabilidade'){ if(pbEstado.carregado && Date.now() - pbEstado.carregadoEm < 120000) pbRender(); else pbCarregar(); }
   if(btn.dataset.tab === 'movpedidos') mpAbrir(); else mpParar(); // §166
+  if(btn.dataset.tab === 'reuniao') rsAbrir(); // §194
   if(btn.dataset.tab === 'renovacao'){ if(rnEstado.carregado && Date.now() - rnEstado.carregadoEm < 120000) rnRender(); else rnCarregar(); }
   if(btn.dataset.tab === 'proposta') rnMoverProposta(false);   // §143.2: o formulário pode estar na subaba da Renovação
   if(btn.dataset.tab === 'anotacoes') loadAnotacoes();
@@ -6764,15 +6797,187 @@ document.addEventListener('click', (ev) => {
 });
 async function mpAbrirPedido(numero){
   numero = String(numero || '').trim(); if(!numero) return;
-  mpEstado.fichaNumero = numero; mpEstado.ficha = null;
+  mpEstado.fichaNumero = numero; mpEstado.ficha = null; mpEstado.reuniao = null;
   document.getElementById('mpFicha').classList.add('aberta');
   mpPintarPedido('Carregando…');
-  const r = await ppSeguro(() => sb.rpc('pedido_linha_do_tempo', { p_numero: numero }));
+  const [r, rr] = await Promise.all([
+    ppSeguro(() => sb.rpc('pedido_linha_do_tempo', { p_numero: numero })),
+    mpPodeAba() ? ppSeguro(() => sb.rpc('reuniao_pedido', { p_numero: numero })) : null]); // §194: só admin/supervisor
   if(mpEstado.fichaNumero !== numero) return;
   if(r.error || !r.data){ mpPintarPedido(r.error && /permiss/i.test(r.error.message || '') ? 'Você não tem permissão para ver este pedido (sem permissão).' : 'Não foi possível carregar o pedido.'); return; }
+  mpEstado.reuniao = rr && !rr.error ? rr.data : null;
   mpEstado.ficha = r.data; mpPintarPedido();
 }
 function mpFecharPedido(){ mpEstado.fichaNumero = null; mpEstado.ficha = null; const f = document.getElementById('mpFicha'); if(f) f.classList.remove('aberta'); }
+/* ============ §194 REUNIÃO SEMANAL ============
+   Pedidos cadastrados na semana (seg–sáb, SP) nos 4 blocos do Dashboard (§16.2), devolvidos em filas pelo texto do BKO,
+   cor por pedido (legenda editável, só admin marca) e resposta do supervisor. Tudo pelas RPCs reuniao_* (escopo da §166). */
+const rsEstado = { inicio: null, dados: null, bloco: 'devolvido', fila: '', filtro: '', geracao: 0 };
+const RS_BLOCOS = [['perdido', 'Venda perdida'], ['devolvido', 'Devolvido'], ['andamento', 'Em andamento'], ['ganho', 'Ganho']];
+const RS_TONS = ['perdido', 'devolvido', 'andamento', 'ganho', 'neutro'];
+const RS_TOM_ROTULO = { perdido: 'Vermelho', devolvido: 'Laranja', andamento: 'Amarelo', ganho: 'Verde', neutro: 'Cinza' };
+function rsAplicarPermissao(){
+  rsEstado.geracao++; rsEstado.dados = null;
+  const b = document.getElementById('tabBtnReuniao'); if(b) b.style.display = mpPodeAba() ? 'inline-block' : 'none';
+  const ed = document.querySelector('[data-rs-legenda-editar]'); if(ed) ed.style.display = currentUser && currentUser.role === 'admin' ? 'inline-block' : 'none';
+  ['rsConteudo', 'rsLegenda'].forEach(id => { const el = document.getElementById(id); if(el) el.innerHTML = ''; });
+}
+// Segunda-feira da semana anterior à de "hoje" ('YYYY-MM-DD', horário de SP).
+function rsSegundaAnterior(hoje){
+  const dow = new Date(hoje + 'T12:00:00Z').getUTCDay(); // 0 = domingo
+  return somaDiasStr(hoje, -((dow + 6) % 7) - 7);
+}
+function rsAbrir(){
+  if(!rsEstado.inicio) rsEstado.inicio = rsSegundaAnterior(hojeSP());
+  return rsCarregar();
+}
+async function rsCarregar(){
+  const g = ++rsEstado.geracao, el = document.getElementById('rsConteudo');
+  document.getElementById('rsTitulo').textContent = 'Semana de ' + mpDia(rsEstado.inicio) + ' a ' + mpDia(somaDiasStr(rsEstado.inicio, 5));
+  el.innerHTML = '<p class="kbMeta">Carregando…</p>'; rsEstado.dados = null; // filtro/Excel não usam a semana velha enquanto carrega
+  const r = await ppSeguro(() => sb.rpc('reuniao_semana', { p_inicio: rsEstado.inicio }));
+  if(g !== rsEstado.geracao) return;
+  if(!r || r.error || !r.data){ rsEstado.dados = null; el.innerHTML = '<p class="kbMeta">Não foi possível carregar a semana.</p>'; return; }
+  rsEstado.dados = r.data; rsPintar();
+}
+function rsBloco(p){ return producaoEtapaCategoria(p.etapa); }
+function rsCor(id){ return ((rsEstado.dados && rsEstado.dados.cores) || []).find(c => c.id === id) || null; }
+function rsSelo(cor){
+  return cor ? `<span class="badge" style="background:var(--st-${cor.tom}-bg);color:var(--st-${cor.tom})">${escapeHtml(cor.nome)}</span>` : '<span class="kbMeta">Sem cor</span>';
+}
+function rsSemResposta(p){ return !!p.marcacao && !(p.resposta && new Date(p.resposta.em) > new Date(p.marcacao.em)); }
+function rsHorasParado(p){ return p.na_etapa_desde ? mpHoras(p.na_etapa_desde) : null; }
+function rsFiltrar(pedidos){
+  const f = rsEstado.filtro;
+  return (pedidos || []).filter(p => rsBloco(p) === rsEstado.bloco)
+    .filter(p => !rsEstado.fila || p.fila === rsEstado.fila)
+    .filter(p => !f || (f === 'semcor' ? !p.marcacao : f === 'semresposta' ? rsSemResposta(p) : !!p.marcacao && String(p.marcacao.cor_id) === f))
+    .sort((a, b) => (Number(!!a.marcacao) - Number(!!b.marcacao)) || ((rsHorasParado(b) || 0) - (rsHorasParado(a) || 0)));
+}
+function rsPintar(){
+  const d = rsEstado.dados; if(!d) return;
+  const e = escapeHtml, ps = d.pedidos || [];
+  document.getElementById('rsLegenda').innerHTML = (d.cores || []).filter(c => c.ativo)
+    .map(c => `<p class="kbMeta" style="margin:6px 0 0">${rsSelo(c)} ${e(c.descricao || 'sem descrição ainda')}</p>`).join('');
+  const kpis = '<div class="kpiGrid">' + RS_BLOCOS.map(([k, rot]) =>
+    `<button type="button" class="kpiCard${rsEstado.bloco === k ? ' active' : ''}" data-rs-bloco="${k}"><b class="rnN">${ps.filter(p => rsBloco(p) === k).length}</b><span>${rot}</span></button>`).join('') + '</div>';
+  let filas = '';
+  if(rsEstado.bloco === 'devolvido'){
+    const cont = {}; ps.filter(p => rsBloco(p) === 'devolvido').forEach(p => { cont[p.fila || 'Sem motivo claro'] = (cont[p.fila || 'Sem motivo claro'] || 0) + 1; });
+    filas = '<div class="filterPills">' + [['', 'Todas']].concat(Object.keys(cont).sort((a, b) => cont[b] - cont[a]).map(f => [f, f + ' · ' + cont[f]]))
+      .map(([v, rot]) => `<button type="button" class="filterPill${rsEstado.fila === v ? ' active' : ''}" data-rs-fila="${e(v)}">${e(rot)}</button>`).join('') + '</div>';
+  }
+  const opcoes = [['', 'Todos'], ['semcor', 'Sem cor'], ['semresposta', 'Marcados sem resposta do supervisor']]
+    .concat((d.cores || []).map(c => [String(c.id), 'Cor: ' + c.nome]));
+  const filtro = `<select class="rnSel" data-rs-filtro aria-label="Filtro">${opcoes.map(([v, r]) => `<option value="${e(v)}"${rsEstado.filtro === v ? ' selected' : ''}>${e(r)}</option>`).join('')}</select>`;
+  const lista = rsFiltrar(ps);
+  const linhas = lista.map(p => {
+    const h = rsHorasParado(p), cor = p.marcacao ? rsCor(p.marcacao.cor_id) : null, t = p.ultimo_texto || '';
+    return `<tr><td>${mpLinkPedido(p.numero)}</td><td>${e(p.cliente || '')}</td><td>${e(p.consultor || '')}</td>`
+      + `<td>${e(p.etapa || '')}<br><span class="kbMeta">${h == null ? '—' : 'há ' + mpDuracao(h)}</span></td>`
+      + `<td>${e(p.fila || p.vp_categoria || '')}</td>`
+      + `<td title="${e(t)}">${e(t.slice(0, 80))}${t.length > 80 ? '…' : ''}</td>`
+      + `<td>${rsSelo(cor)}${p.marcacao && p.marcacao.obs ? '<br><span class="kbMeta">' + e(p.marcacao.obs) + '</span>' : ''}</td>`
+      + `<td>${p.resposta ? e(p.resposta.texto) + '<br><span class="kbMeta">' + mpHora(p.resposta.em) + '</span>' : ''}`
+      + `${rsSemResposta(p) ? '<span class="mpAlerta">Sem resposta</span>' : ''}</td></tr>`;
+  }).join('');
+  document.getElementById('rsConteudo').innerHTML = kpis + filas + filtro + (lista.length
+    ? `<table class="tbl"><thead><tr><th>Pedido</th><th>Cliente</th><th>Consultor</th><th>Etapa</th><th>Fila / motivo VP</th><th>Último texto do BKO</th><th>Cor</th><th>Supervisor</th></tr></thead><tbody>${linhas}</tbody></table>`
+    : '<p class="rnVazio">Nenhum pedido aqui.</p>');
+}
+function rsCardReuniao(r){
+  if(!r) return '';
+  const e = escapeHtml, cores = r.cores || [], cor = id => cores.find(c => c.id === id) || null, ult = (r.marcacoes || [])[0];
+  let h = '<div class="card"><h3>Reunião</h3>' + (ult ? `<p>${rsSelo(cor(ult.cor_id))} ${e(ult.obs || '')}</p>` : '<p class="kbMeta">Ainda sem cor.</p>');
+  if(r.pode_marcar) h += `<select class="rnSel" id="rsCor" aria-label="Cor">${cores.filter(c => c.ativo).map(c => `<option value="${c.id}"${ult && ult.cor_id === c.id ? ' selected' : ''}>${e(c.nome)}</option>`).join('')}</select>`
+    + '<textarea class="rnSel" id="rsObs" rows="2" maxlength="300" placeholder="O que fazer com este pedido" style="width:100%;height:auto;margin-top:8px"></textarea>'
+    + '<button type="button" class="btn btn-sm" data-rs-marcar style="margin-top:8px">Salvar cor</button>';
+  if(r.pode_responder) h += '<textarea class="rnSel" id="rsResposta" rows="2" maxlength="500" placeholder="Resposta do supervisor: o que foi feito" style="width:100%;height:auto;margin-top:8px"></textarea>'
+    + '<button type="button" class="btn btn-sm btn-outline" data-rs-responder style="margin-top:8px">Enviar resposta</button>';
+  const hist = (r.marcacoes || []).map(m => ({ em: m.em, html: `${rsSelo(cor(m.cor_id))} ${e(m.obs || '')} <span class="kbMeta">(${e(m.por || '')})</span>` }))
+    .concat((r.respostas || []).map(s => ({ em: s.em, html: `💬 ${e(s.texto)} <span class="kbMeta">(${e(s.por || '')})</span>` })))
+    .sort((a, b) => new Date(b.em) - new Date(a.em));
+  if(hist.length) h += `<ul class="mpFeed">${hist.map(x => `<li><span class="mpHora">${mpHora(x.em)}</span><span>${x.html}</span></li>`).join('')}</ul>`;
+  return h + '</div>';
+}
+async function rsDepoisDeSalvar(numero){
+  const rr = await ppSeguro(() => sb.rpc('reuniao_pedido', { p_numero: numero }));
+  if(mpEstado.fichaNumero === numero && rr && !rr.error){ mpEstado.reuniao = rr.data; mpPintarPedido(); }
+  if(rsEstado.dados) rsCarregar();
+}
+async function rsMarcar(){
+  const n = mpEstado.fichaNumero, sel = document.getElementById('rsCor'); if(!n || !sel) return;
+  const r = await ppSeguro(() => sb.rpc('reuniao_marcar', { p_numero: n, p_cor: Number(sel.value), p_obs: document.getElementById('rsObs').value.trim() }));
+  if(!r || r.error){ mostrarAviso('Não foi possível salvar a cor.', 'erro'); return; }
+  mostrarAviso('Cor salva.', 'ok'); await rsDepoisDeSalvar(n);
+}
+async function rsResponder(){
+  const n = mpEstado.fichaNumero, campo = document.getElementById('rsResposta'); if(!n || !campo) return;
+  const texto = campo.value.trim();
+  if(!texto){ mostrarAviso('Escreva o que foi feito antes de enviar.', 'erro'); return; }
+  const r = await ppSeguro(() => sb.rpc('reuniao_responder', { p_numero: n, p_texto: texto }));
+  if(!r || r.error){ mostrarAviso('Não foi possível enviar a resposta.', 'erro'); return; }
+  mostrarAviso('Resposta enviada.', 'ok'); await rsDepoisDeSalvar(n);
+}
+function rsLegendaLinha(c){
+  const e = escapeHtml;
+  return `<div class="card" data-rs-cor="${c.id == null ? '' : c.id}">`
+    + `<div class="field"><label>Nome</label><input type="text" data-k="nome" maxlength="40" value="${e(c.nome || '')}"></div>`
+    + `<div class="field"><label>Cor</label><select data-k="tom">${RS_TONS.map(t => `<option value="${t}"${c.tom === t ? ' selected' : ''}>${RS_TOM_ROTULO[t]}</option>`).join('')}</select></div>`
+    + `<div class="field"><label>Descrição</label><textarea data-k="descricao" rows="2" maxlength="300">${e(c.descricao || '')}</textarea></div>`
+    + `<label><input type="checkbox" data-k="ativo"${c.ativo === false ? '' : ' checked'}> Ativa</label></div>`;
+}
+function rsLegendaAbrir(){
+  document.getElementById('rsLegendaLinhas').innerHTML = ((rsEstado.dados && rsEstado.dados.cores) || []).map(rsLegendaLinha).join('');
+  document.getElementById('rsLegendaOverlay').classList.add('active');
+}
+function rsLegendaColetar(){
+  return [...document.querySelectorAll('#rsLegendaLinhas [data-rs-cor]')].map((el, i) => ({
+    id: el.dataset.rsCor ? Number(el.dataset.rsCor) : null,
+    nome: el.querySelector('[data-k="nome"]').value.trim(),
+    tom: el.querySelector('[data-k="tom"]').value,
+    descricao: el.querySelector('[data-k="descricao"]').value.trim(),
+    ordem: i + 1,
+    ativo: el.querySelector('[data-k="ativo"]').checked }));
+}
+async function rsLegendaSalvar(){
+  const cores = rsLegendaColetar();
+  if(cores.some(c => !c.nome)){ mostrarAviso('Toda cor precisa de um nome.', 'erro'); return; }
+  const r = await ppSeguro(() => sb.rpc('reuniao_cores_salvar', { p_cores: cores }));
+  if(!r || r.error){ mostrarAviso('Não foi possível salvar a legenda.', 'erro'); return; }
+  fecharOverlay(document.getElementById('rsLegendaOverlay')); mostrarAviso('Legenda salva.', 'ok'); rsCarregar();
+}
+async function rsExcel(){
+  const ps = (rsEstado.dados && rsEstado.dados.pedidos) || [];
+  if(!ps.length){ mostrarAviso('Nada para exportar nesta semana.', 'info'); return; }
+  const linhas = ps.map(p => {
+    const cor = p.marcacao ? rsCor(p.marcacao.cor_id) : null;
+    return { Pedido: p.numero, Cliente: p.cliente || '', Consultor: p.consultor || '', Etapa: p.etapa || '',
+      Bloco: (RS_BLOCOS.find(b => b[0] === rsBloco(p)) || [])[1] || '', Fila: p.fila || '', 'Motivo VP': p.vp_categoria || '',
+      'Último texto do BKO': p.ultimo_texto || '', Cor: cor ? cor.nome : '', 'Observação da reunião': p.marcacao ? (p.marcacao.obs || '') : '',
+      'Resposta do supervisor': p.resposta ? p.resposta.texto : '', 'Respondido em': p.resposta ? movExportDataHora(p.resposta.em) : '' };
+  });
+  const mov = await movExportLote(linhas.map(l => l.Pedido)); // §193: null em falha, a planilha sai sem as colunas
+  mlBaixarXlsx('reuniao_semanal_' + rsEstado.inicio + '.xlsx', [{ nome: 'Pedidos', linhas: movExportJuntar(linhas, 'Pedido', mov) }].concat(movExportAba(mov)));
+}
+document.addEventListener('click', (ev) => {
+  const t = ev.target; if(!t || !t.closest) return;
+  const sem = t.closest('[data-rs-semana]');
+  if(sem){ rsEstado.inicio = somaDiasStr(rsEstado.inicio || rsSegundaAnterior(hojeSP()), 7 * Number(sem.dataset.rsSemana)); rsEstado.fila = ''; rsCarregar(); return; }
+  const bl = t.closest('[data-rs-bloco]'); if(bl){ rsEstado.bloco = bl.dataset.rsBloco; rsEstado.fila = ''; rsPintar(); return; }
+  const fi = t.closest('[data-rs-fila]'); if(fi){ rsEstado.fila = fi.dataset.rsFila; rsPintar(); return; }
+  if(t.closest('[data-rs-marcar]')){ rsMarcar(); return; }
+  if(t.closest('[data-rs-responder]')){ rsResponder(); return; }
+  if(t.closest('[data-rs-legenda-editar]')){ rsLegendaAbrir(); return; }
+  if(t.closest('[data-rs-legenda-nova]')){ document.getElementById('rsLegendaLinhas').insertAdjacentHTML('beforeend', rsLegendaLinha({ id: null, nome: '', tom: 'neutro', descricao: '', ativo: true })); return; }
+  if(t.closest('[data-rs-legenda-salvar]')){ rsLegendaSalvar(); return; }
+  if(t.closest('[data-rs-excel]')){ rsExcel(); return; }
+  if(t.closest('[data-rs-legenda-fechar]') || t.id === 'rsLegendaOverlay'){ fecharOverlay(document.getElementById('rsLegendaOverlay')); return; }
+});
+document.addEventListener('change', (ev) => {
+  const f = ev.target && ev.target.closest && ev.target.closest('[data-rs-filtro]');
+  if(f){ rsEstado.filtro = f.value; rsPintar(); }
+});
 
 /* ---- §192: movimentações nas planilhas exportadas (Dashboard, Fechamento, Mesa › Biometria) ----
    movExportLote(numeros) busca as passagens pela RPC pedidos_movimentacoes_lote (mesma regra da §166: pedido fora do
@@ -6867,7 +7072,7 @@ function mpPintarPedido(aviso){
       + `<textarea class="rnSel" id="mpObs" rows="2" placeholder="Observação (opcional)" style="width:100%;height:auto;margin-top:8px">${escapeHtml((m && m.obs) || '')}</textarea>`
       + '<button type="button" class="btn btn-sm" data-mp-salvar style="margin-top:8px">Salvar motivo real</button></div>';
   }
-  el.innerHTML = topo + cab + barra + mpCardNeo(d) + linha + motivo;
+  el.innerHTML = topo + cab + rsCardReuniao(mpEstado.reuniao) + barra + mpCardNeo(d) + linha + motivo;
 }
 // §170: card "No NEO" — última Consulta Pedido salva; admin/supervisor consultam na hora (Edge Function consulta-pedido-neo).
 function mpDia(v){ const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || '')); return m ? `${m[3]}/${m[2]}/${m[1]}` : '—'; }
