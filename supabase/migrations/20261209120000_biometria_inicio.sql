@@ -1,4 +1,4 @@
--- §194 (08/12/2026): Biometria na tela inicial. Só leitura. Regra = biometria_conversao_mes (contratos cadastrados no
+-- §197 (08/12/2026): Biometria na tela inicial. Só leitura. Regra = biometria_conversao_mes (contratos cadastrados no
 -- mês que passaram de BIOMETRIA para PEDIDO ÷ contratos do mês). Consultor recebe só os números dele + a média do
 -- time (sem nomes); gestor (admin; supervisor só da operação dele) recebe a equipe. p_fora = §189 (fora do Dashboard).
 create or replace function public.biometria_inicio(p_fora bigint[] default '{}')

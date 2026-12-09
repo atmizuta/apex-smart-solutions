@@ -1,4 +1,4 @@
-# §194 Biometria na tela inicial — conversão, previsão e "você × média" (design)
+# §197 Biometria na tela inicial — conversão, previsão e "você × média" (design)
 
 Data: 08/12/2026 · Pedido do Rafael · Branch `feat/biometria-inicio` (a partir da oficial `a734f6a`)
 
@@ -68,9 +68,9 @@ São Paulo e devolve:
 - **Gestor** (admin; supervisor só da própria operação, como em `biometria_conversao_mes`): `eu` vem nulo, `media`
   vem da operação dele (admin: todas), mais `curva` e `equipe` com todos os consultores que tiveram contrato no mês.
   `parados` vem vazio.
-- Migration `supabase/migrations/20261208120000_biometria_inicio.sql`; grant só para `authenticated`.
+- Migration `supabase/migrations/20261209120000_biometria_inicio.sql`; grant só para `authenticated`.
 - Check `supabase/tests/biometria_inicio_check.sql`: dados fictícios e rollback, terminando em
-  `RESULTADO: ok (§194)`. Confere a regra (bate com `biometria_conversao_mes`), a média sem nomes para o consultor,
+  `RESULTADO: ok (§197)`. Confere a regra (bate com `biometria_conversao_mes`), a média sem nomes para o consultor,
   o `p_fora`, a idade pela última entrada e o recorte de operação do supervisor.
 
 ## 5. Painel: card "Biometria" no topo da Pontuação
@@ -145,5 +145,5 @@ sem nova consulta. Visual Sinal de Ápice: `.dashFunil`, cores só por variável
 1. Migration (escrita em produção, só com ok).
 2. Check.
 3. Painel, pelo procedimento de sempre (ok, conferência do ar no mesmo comando, backup e vigia).
-4. Seção **§194** no `REGRAS_NEGOCIO.md`.
+4. Seção **§197** no `REGRAS_NEGOCIO.md`.
 5. Commit e push na oficial, cada um com ok.

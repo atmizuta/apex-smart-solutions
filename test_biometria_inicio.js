@@ -1,4 +1,4 @@
-// Testa a §194 — card Biometria na tela inicial (Pontuação). DADOS FICTÍCIOS.
+// Testa a §197 — card Biometria na tela inicial (Pontuação). DADOS FICTÍCIOS.
 require('./renovacao_test_harness.js').rodar(`
   const q = (s) => document.querySelector(s);
   const clicar = (el) => el.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
@@ -91,7 +91,7 @@ require('./renovacao_test_harness.js').rodar(`
     await carregar();
     eq(q('#biIniCard').style.display, 'none', 'formato inesperado esconde o card: ' + JSON.stringify(estranho));
   }
-  // §194 alerta que esquenta
+  // §197 alerta que esquenta
   currentUser = { id: 'u-c', nome: 'Zzc Consultor', role: 'consultor' };
   biIniEstado.dados = null;                      // Review Focus 5: alerta antes do card carregar
   baEstado.lista = [{ numero_pedido: 'ZZA', cliente: 'ZZ NOVO', entrou_em: iso(0.5), telefone: null },

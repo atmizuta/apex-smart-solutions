@@ -1,5 +1,5 @@
--- Verificação de 20261208120000_biometria_inicio.sql (§194). Rodar SÓ depois da migration.
--- Termina com o erro "RESULTADO: ok (§194)" de propósito: tudo é desfeito. DADOS FICTÍCIOS.
+-- Verificação de 20261209120000_biometria_inicio.sql (§197). Rodar SÓ depois da migration.
+-- Termina com o erro "RESULTADO: ok (§197)" de propósito: tudo é desfeito. DADOS FICTÍCIOS.
 begin;
 insert into auth.users (id, instance_id, aud, role, email) values
   ('00000000-0000-0000-0000-00000000bc01', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'zz.bicona@teste.invalid'),
@@ -76,6 +76,6 @@ begin
   rf := public.biometria_inicio(array[990001942]::bigint[]);
   assert (rs->'media'->>'contratos')::int - (rf->'media'->>'contratos')::int = 2, 'p_fora do gestor tira B da média';
   execute 'reset role';
-  raise exception 'RESULTADO: ok (§194)';
+  raise exception 'RESULTADO: ok (§197)';
 end $$;
 rollback;
