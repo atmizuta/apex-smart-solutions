@@ -5855,7 +5855,30 @@ inteira e que ele tenha que minimizar o aviso ou fechar para voltar ao painel."
 - **Não muda:** o card Valor total e o ticket médio da Visão Diária, o Boletim da Manhã e as demais telas (todos seguem `resumoDiaria`, que soma tudo).
 - Onde: `dadosRelatorioDia()` no template embutido do Dashboard. Teste: `test_relatorio_17h.js`.
 
-## §197 Seletor de regional: APEX, Regional São Paulo e Regional Campinas (09/12/2026, pedido do Anderson)
+## §197 De quem é cada movimentação no histórico do pedido (08/12/2026, pedido do Rafael)
+
+- **Pedido:** "eu quero que no histórico de movimentações, fale de quem é cada movimentação".
+- **Problema:** as mudanças de etapa já traziam o autor (`usuarioEntrou` da API Movimentação), mas as **anotações** (API Atualizações: o motivo da BKO, "BIOMETRIA FEITA" etc.) chegam **sem autor** — a Xeotech só manda o texto da última anotação.
+- **Regra do autor:** a anotação é escrita no momento da mudança de etapa, então o autor é **quem mudou a etapa colado nela** (`movAutorDaNota`): mudança até 1 min antes/depois = **certo** ("por Dayane"); até 10 min antes = **provável** ("provavelmente Dayane"); nenhuma mudança perto = **"autor não informado pelo NEO"** (ex.: nota escrita sem mudar de etapa). Na base de 08/12: 980 de 1.456 anotações livres e 121 de 121 de venda perdida têm autor. Na gaveta, se não houver mudança colada, vale o `autor_provavel` que o banco já calcula (§166), como provável.
+- **Gaveta "Linha do tempo do pedido":** toda linha diz de quem é — mudança de etapa "(por X)", anotação "· por X" / "· provavelmente X" / "· autor não informado pelo NEO", inclusive Status da BKO e Venda Perdida.
+- **Planilha (aba Movimentações, §193):** passa a ter as anotações junto com as mudanças de etapa, em ordem, com as colunas **Pedido, Quando, O que** (Mudança de etapa / Anotação / Status da BKO / Anotação de venda perdida), **Etapa, Quem**, Saiu em, Tempo na etapa, Saiu por, Motivo da VP, Texto / motivo. **Correção da §193:** quando a passagem só diz "Movimentado para DEVOLVIDO", o **Motivo da devolução** (e o Motivo da VP sem categoria) passa a ser o texto da anotação escrita naquela mudança.
+- **Banco:** RPC nova `pedidos_anotacoes_lote(text[])` (mesma regra de acesso da §166/§193; até 1000 pedidos; só `authenticated`). Migration `20261208200000_anotacoes_export.sql` (o número 20261208120000 já é das Pendências). Sem a função, a planilha sai só com as passagens, sem erro.
+- **Testes:** `test_movimentacoes_export.js` (casos de autor certo/provável/não informado, aba mista, motivo pela anotação, gaveta); `test_movpedidos.js` ajustado ao texto "provavelmente".
+- **Status:** NO AR 09/12/2026 ~11:08 SP (painel MD5 76a3651d; backup no servidor `painel_clientes_apex.html.antes197`). Banco aplicado em 09/12 (função conferida: admin vê os 300 pedidos testados, cada consultor só os dele). Publicado junto com a §195 (manual) e a §196 (relatório), que estavam no ar (362bb7b9) e ainda não na oficial — juntadas, não sobrescritas. Suíte: só as falhas que já existem na oficial.
+
+## §198 Biometria na tela inicial: conversão, previsão e você × média (08/12/2026, pedido do Rafael)
+
+- **Pedido:** "eu preciso que biometria fique muito claro na cabeça dos consultores... mostrasse algo como se fosse uma previsão da conversão da biometria, tipo abaixo da média, em cima da média". Pediu também a tela "agradável à vista do consultor, para não encher de coisa".
+- **Regra da conversão:** a mesma do card "Conversão da biometria" (`biometria_conversao_mes`): contratos cadastrados no mês que passaram de BIOMETRIA para PEDIDO ÷ contratos cadastrados no mês. **Média do time** = mesma operação do usuário, sem as pessoas fora do Dashboard (§189).
+- **Consultor** vê na tela inicial (Pontuação): a conversão do mês, o selo acima/na/abaixo da média (diferença < 1 p.p. = na média), a previsão do mês e até 3 biometrias paradas, a mais antiga primeiro, com o relógio (quente até 2 h, morno até 24 h, frio depois). Clicar num parado abre o alerta de biometria. Nunca vê nome nem número de colega.
+- **Previsão do mês** = (convertidos + soma da chance de cada parado pela idade) ÷ contratos. A chance vem da **curva** calculada no banco: pedidos que entraram em biometria nos últimos 90 dias (menos os 3 mais recentes), por faixa 0–2 h, 2–24 h, 24–72 h e 72 h+, contando só quem ainda estava em biometria no começo da faixa. Faixa com menos de 30 pedidos não mostra %. Em 09/12: 59,3% / 51,9% / 24,9% / 15,1%.
+- **Supervisor/admin** veem a média do time, a previsão e só quem precisa de atenção (abaixo da média ou com biometria esfriando), o mais esfriado primeiro. Clicar abre a sub-aba Conversão da biometria com o consultor selecionado.
+- **Alerta que esquenta** (§184/§191): os cartões vêm do mais antigo para o mais novo, com o selo de idade; pedido frio mostra "esfriou" e, se houver curva, "a chance caiu para N%"; com pedido frio o título vira ESFRIANDO.
+- **Segurança:** `p_fora` só vale para supervisor/admin; para o consultor o banco usa a lista fixa da §189 (senão ele poderia tirar um colega da média e descobrir os números dele).
+- **Onde:** RPC `biometria_inicio(p_fora)` (só leitura, `security definer`), migration `20261209120000_biometria_inicio.sql`, verificação `supabase/tests/biometria_inicio_check.sql`; no `_template.html`, funções `biIni*` e `baRender`. Testes: `test_biometria_inicio.js`, `test_alerta_biometria.js`.
+- **Status:** NO AR 09/12 15:08 (painel MD5 7351b380; backup `~/deploy_backups/painel_clientes_apex.html.20261209180812.antes198`), junto com o link curto da biometria e a §197, que já estavam no ar. Banco: `biometria_inicio` aplicada e conferida em 09/12.
+
+## §199 Seletor de regional: APEX, Regional São Paulo e Regional Campinas (09/12/2026, pedido do Anderson)
 
 - **Pedido:** trocar "Operação Apex / Operação Campinas / Apex + Campinas" por **APEX** (as duas juntas), **Regional São Paulo** e **Regional Campinas**, nessa ordem, e cada consultor e gestor abrir direto na sua regional.
 - **Nomes:** só mudam os rótulos. Os valores internos e do banco continuam `apex` (= **Regional São Paulo**), `campinas` e `todas` (= **APEX**). O seletor do Dashboard e do Fechamento, a Projeção de Ganho (títulos, Excel `ProjecaoGanho_SoPaulo_…`/`_APEX_…`), o Ranking, a Pendências (filtro do gestor) e o Discador usam os novos nomes.

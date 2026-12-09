@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Claro Empresas: confirmação de identidade</title>
+<!--
+  §194 (08/12/2026): página do link curto da biometria. O .htaccess manda apexsmart.com.br/<código> para cá.
+  Fonte: abrir_template.html; o build_painel.py gera abrir.html trocando https://mdgfboijyqfkggcrhptn.supabase.co/eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1kZ2Zib2lqeXFma2dnY3JocHRuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU3NzMyODEsImV4cCI6MjEwMTM0OTI4MX0.DuwpVXtzYqjE3XwGveHMK2cGS6j8jzyX2ovDZB19yBA
+  (a mesma chave pública do painel). O WhatsApp lê só as tags abaixo e não roda JavaScript: a prévia mostra a Claro e
+  a visita do robô não conta como abertura. Spec: docs/superpowers/specs/2026-12-08-link-curto-biometria-design.md.
+-->
+<meta property="og:title" content="Claro Empresas: confirmação de identidade">
+<meta property="og:description" content="Confirme sua identidade para concluir a ativação.">
+<meta property="og:image" content="https://apexsmart.com.br/biometria_preview.png?v=2">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  [hidden]{display:none!important}
+  body{margin:0;font-family:Arial,Helvetica,sans-serif;background:linear-gradient(135deg,#0d0d0d,#520b05);color:#fff;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box}
+  .card{max-width:440px;width:100%;text-align:center;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:36px 28px}
+  h1{font-size:22px;margin:0 0 12px}
+  p{color:#e6e6e6;font-size:15px;line-height:1.5;margin:0}
+  .spin{width:36px;height:36px;border:4px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;margin:0 auto 16px;animation:g 1s linear infinite}
+  @keyframes g{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion:reduce){.spin{animation:none}}
+  .btn{margin-top:22px;display:inline-block;background:#fff;color:#a80e26;font-weight:700;border:0;padding:14px 28px;border-radius:999px;font-size:16px;cursor:pointer}
+</style>
+</head>
+<body>
+  <div class="card" role="status" aria-live="polite">
+    <div class="spin" id="abSpin"></div>
+    <h1 id="abTitulo">Abrindo a validação…</h1>
+    <p id="abTexto">Claro Empresas: confirmação de identidade</p>
+    <button type="button" class="btn" id="abTentar" hidden>Tentar de novo</button>
+  </div>
+<script>
+var AB_URL = 'https://mdgfboijyqfkggcrhptn.supabase.co';
+var AB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1kZ2Zib2lqeXFma2dnY3JocHRuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU3NzMyODEsImV4cCI6MjEwMTM0OTI4MX0.DuwpVXtzYqjE3XwGveHMK2cGS6j8jzyX2ovDZB19yBA';
+
+function abMostrar(titulo, texto, carregando, tentar){
+  document.getElementById('abSpin').hidden = !carregando;
+  document.getElementById('abTitulo').textContent = titulo;
+  document.getElementById('abTexto').textContent = texto;
+  document.getElementById('abTentar').hidden = !tentar;
+}
+
+// fetchFn e ir vêm de fora para o teste trocar; na página são window.fetch e location.replace.
+function abAbrir(codigo, fetchFn, ir){
+  return Promise.resolve()
+    .then(function(){
+      return fetchFn(AB_URL + '/rest/v1/rpc/bio_abrir', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: AB_KEY, Authorization: 'Bearer ' + AB_KEY },
+        body: JSON.stringify({ p_codigo: codigo })
+      });
+    })
+    .then(function(r){ if(!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function(d){
+      if(d && d.status === 'ok' && /^https:\/\/\S+$/i.test(d.link || '')){ ir(d.link); return 'ok'; }
+      if(d && d.status === 'expirado'){
+        abMostrar('Este link expirou', 'O link de validação vale 24 horas. Peça um novo ao seu consultor.', false, false);
+        return 'expirado';
+      }
+      abMostrar('Link inválido', 'Confira com seu consultor.', false, false);
+      return 'nao_encontrado';
+    })
+    .catch(function(){
+      abMostrar('Não foi possível abrir', 'Confira sua internet e tente de novo.', false, true);
+      return 'erro';
+    });
+}
+
+function abIniciar(){
+  abMostrar('Abrindo a validação…', 'Claro Empresas: confirmação de identidade', true, false);
+  var codigo = decodeURIComponent(location.pathname.replace(/^\/+/, ''));
+  return abAbrir(codigo, function(u, o){ return window.fetch(u, o); }, function(l){ location.replace(l); });
+}
+
+document.getElementById('abTentar').addEventListener('click', abIniciar);
+abIniciar();
+</script>
+</body>
+</html>

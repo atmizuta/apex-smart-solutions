@@ -35,12 +35,12 @@ require('./renovacao_test_harness.js').rodar(`
   await baCarregar(); await espera();
   assert(!q('#baTela').hidden, 'tela cheia abre');
   eq(cartoes().length, 2, 'um cartão por pedido');
-  const c1 = cartoes()[0];
+  const c1 = cartoes()[1];   // §198: o mais antigo primeiro (ZZB2 entrou há 90 min, ZZB1 há 3 min)
   assert(/ZZ CLIENTE UM/.test(c1.textContent) && /ZZB1/.test(c1.textContent) && /há 3 min/.test(c1.textContent), 'cartão com cliente, pedido e tempo');
   eq(c1.querySelector('[data-ba-acao="ligar"]').getAttribute('href'), 'tel:+5511900000001', 'link de ligar sem o p:');
   const wa = c1.querySelector('[data-ba-acao="whatsapp"]').getAttribute('href');
   assert(wa.startsWith('https://wa.me/5511900000001?text=') && /biometria/.test(decodeURIComponent(wa)), 'WhatsApp com a mensagem de biometria (' + wa + ')');
-  const c2 = cartoes()[1];
+  const c2 = cartoes()[0];   // §198: o mais antigo primeiro
   assert(!c2.querySelector('[data-ba-acao="ligar"]') && !c2.querySelector('[data-ba-acao="whatsapp"]') && /Sem telefone/.test(c2.textContent), 'sem telefone: só Já falei e o aviso');
   assert(c2.querySelector('[data-ba-acao="ja_falei"]'), 'sem telefone ainda tem Já falei');
   assert(/^\\(2\\) BIOMETRIA/.test(document.title), 'título da aba (' + document.title + ')');
@@ -59,7 +59,7 @@ require('./renovacao_test_harness.js').rodar(`
   assert(!q('#baTela').hidden, 'selo reabre a tela');
 
   // Já falei: registra e tira o cartão
-  clicar(cartoes()[1].querySelector('[data-ba-acao="ja_falei"]')); await espera();
+  clicar(cartoes()[0].querySelector('[data-ba-acao="ja_falei"]')); await espera();   // §198: ZZB2 (o mais antigo) vem primeiro
   eq(chamadas('registrar_biometria_contato').at(-1).args, { p_numero_pedido: 'ZZB2', p_acao: 'ja_falei' }, 'registra Já falei');
   eq(cartoes().length, 1, 'o cartão sai');
   assert(/^\\(1\\) BIOMETRIA/.test(document.title), 'título acompanha');
