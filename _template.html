@@ -21027,7 +21027,8 @@ async function biIniCarregar(){
   const r = await ppSeguro(() => sb.rpc('biometria_inicio', { p_fora: [...NEO_IDS_FORA_DO_DASHBOARD] }));
   if(g !== biIniEstado.geracao) return;
   if(r && r.error) console.error('biometria_inicio:', r.error);
-  biIniEstado.dados = r && !r.error && r.data ? r.data : null;
+  const d = r && !r.error ? r.data : null;
+  biIniEstado.dados = d && typeof d === 'object' && !Array.isArray(d) && d.papel && d.mes ? d : null;   // formato inesperado: sem card
   biIniRender();
 }
 document.getElementById('biIniCard').addEventListener('click', (e) => {

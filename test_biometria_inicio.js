@@ -85,6 +85,12 @@ require('./renovacao_test_harness.js').rodar(`
   window.__rpcRespostas.biometria_inicio = () => ({ data: null, error: { message: 'x' } });
   await carregar();
   eq(q('#biIniCard').style.display, 'none', 'erro esconde o card');
+  // resposta fora do formato (mock genérico de outros testes devolve [] ou {}): card some, sem exceção
+  for(const estranho of [[], {}, { ok: true }]){
+    window.__rpcRespostas.biometria_inicio = () => ({ data: estranho, error: null });
+    await carregar();
+    eq(q('#biIniCard').style.display, 'none', 'formato inesperado esconde o card: ' + JSON.stringify(estranho));
+  }
   // §194 alerta que esquenta
   currentUser = { id: 'u-c', nome: 'Zzc Consultor', role: 'consultor' };
   biIniEstado.dados = null;                      // Review Focus 5: alerta antes do card carregar
