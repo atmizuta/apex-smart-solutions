@@ -1,4 +1,4 @@
--- §194 — rodar no execute_sql com a migration 20261208120000 colada logo depois do begin (ou depois de aplicada).
+-- §201 — rodar no execute_sql com a migration 20261208120000 colada logo depois do begin (ou depois de aplicada).
 -- SEMPRE desfeito: termina com raise exception 'RESULTADO: ...'. Usuários e pedidos fictícios (ZZ).
 -- Precisa de ok do Rafael para rodar (é escrita em produção, mesmo desfeita).
 begin;
@@ -105,5 +105,5 @@ do $$ declare j jsonb; n int; c int; begin
   insert into public.pedido_anotacoes (numero_pedido, atualizado_em_neo, texto, tipo) values ('ZZR3', '2030-01-14 10:00-03', 'Excedido limite de tentativas', 'livre');
   assert public.reuniao_fila_de('ZZR3') = 'Biometria', 'limite de tentativas = biometria';
   assert public.reuniao_fila_de('ZZR9') = 'Sem motivo claro', 'sem anotação = sem motivo claro';
-  raise exception 'RESULTADO: OK — todas as conferências da §194 passaram';
+  raise exception 'RESULTADO: OK — todas as conferências da §201 passaram';
 end $$;

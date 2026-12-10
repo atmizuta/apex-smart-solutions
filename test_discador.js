@@ -287,7 +287,7 @@ try{
   window.__rpcCalls.length = 0;
   await dcCarregar(); await espera(60);
   eq(window.__rpcCalls.filter(c => c.nome.startsWith('discador_') && c.nome !== 'discador_agentes_sem_vinculo').map(c => c.args.p_operacao), ['apex', 'apex', 'apex', 'apex', 'apex', 'apex', 'apex'], 'admin abre em Apex, nas 7 RPCs');
-  assert(document.getElementById('dcStatus').textContent.includes('Apex'), 'status com a operação');
+  assert(document.getElementById('dcStatus').textContent.includes('São Paulo'), 'status com a operação');
   assert(document.getElementById('dcAvisos').textContent.includes('ZZ-CAMPANHA-NOVA'), 'admin é avisado da campanha sem operação');
   window.__rpcCalls.length = 0;
   document.querySelector('#dcOperacoes [data-dc-operacao="campinas"]').click(); await espera(60);
@@ -297,7 +297,7 @@ try{
   document.querySelector('#dcConteudo tr[data-dc-agente="193"]').click(); await espera(40);
   eq(window.__rpcCalls.find(c => c.nome === 'discador_consultor_raiox').args.p_operacao, 'campinas', 'Raio-X na mesma operação');
   document.querySelector('#dcOperacoes [data-dc-operacao="todas"]').click(); await espera(60);
-  assert(document.getElementById('dcStatus').textContent.includes('Todas'), 'todas as operações');
+  assert(document.getElementById('dcStatus').textContent.includes('APEX'), 'todas as operações');
 
   // supervisor de Campinas: vê a aba, sem seletor, e não manda operação (o banco usa a dele)
   currentUser = { id: 'sc', nome: 'Supervisor Campinas Teste', username: 'supc', role: 'supervisor', operacao: 'campinas' };
@@ -347,7 +347,7 @@ try{
     resultado: { dias: [{ dia: '2026-10-15', atendidas: 100, vendas: 2 }], semana_atual: { atendidas: 480, vendas: 6 }, semana_anterior: { atendidas: 400, vendas: 8 } } };
   const medRX = { atPorHora: 18, pausasPorHora: 0.2, curtas: 0.4 };
   const rxh = dcRaioXHtml('Caio Teste', RX, medRX, { de: '2026-10-15', ate: '2026-10-15' });
-  assert(rxh.includes('Caio Teste') && rxh.includes('Apex') && rxh.includes('14:02–19:58'), 'cabeçalho e jornada');
+  assert(rxh.includes('Caio Teste') && rxh.includes('São Paulo') && rxh.includes('14:02–19:58'), 'cabeçalho e jornada');
   assert(rxh.includes('>20,0<') && rxh.includes('equipe 18,0'), 'atend./hora ativa 100/5 vs equipe');
   assert(rxh.includes('2 · 41 min'), 'pausas e minutos');
   assert(rxh.includes('60,0%') && rxh.includes('equipe 40,0%'), '% curtas vs equipe');

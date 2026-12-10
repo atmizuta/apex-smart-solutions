@@ -395,7 +395,7 @@ secao('Task 4', () => {
   assert(btn && btn.previousElementSibling && btn.previousElementSibling.dataset.tab === 'perdidas', 'logo depois de Vendas Perdidas');
   w.switchTab('projecao');
   assert(d.getElementById('tabProjecao').classList.contains('active') && d.body.classList.contains('tab-projecao'), 'switchTab abre a sub-aba e esconde os filtros');
-  assert(txt(d.getElementById('projTitulo').textContent) === 'Projeção de Ganho · Operação Apex', 'título com a operação');
+  assert(txt(d.getElementById('projTitulo').textContent) === 'Projeção de Ganho · Regional São Paulo', 'título com a operação');
   const opts = [...d.querySelectorAll('#projMes option')].map(o => o.value);
   assert(JSON.stringify(opts) === '["2026-10","2026-09"]' && d.getElementById('projMes').value === '2026-10', 'seletor de mês abre no mês atual');
   assert(/Antifraude 50%/.test(txt(d.getElementById('projRegra').textContent)) && /Demais etapas 0%/.test(txt(d.getElementById('projRegra').textContent))
@@ -475,7 +475,7 @@ secao('Task 4', () => {
   // Apex + Campinas
   const wt = montarDashboard({ operacao: 'todas', data: FIX_APEX.concat(FIX_CAMP) });
   const dt = wt.document;
-  assert(txt(dt.getElementById('projTitulo').textContent) === 'Projeção de Ganho · Apex + Campinas', 'título Apex + Campinas');
+  assert(txt(dt.getElementById('projTitulo').textContent) === 'Projeção de Ganho · APEX', 'título Apex + Campinas');
   assert(txt(dt.querySelector('#projCards .card .value').textContent) === 'R$ 1.200,00', 'mês das duas = 1.200');
   assert(dt.getElementById('projOperacoesBloco').style.display === '' && dt.querySelectorAll('#projOperacoes tbody tr').length === 2, 'quadro Por operação');
   const linhaCamp = txt(dt.querySelectorAll('#projOperacoes tbody tr')[1].textContent);
@@ -497,7 +497,7 @@ secao('Task 4', () => {
   const k1 = w1.document.querySelector('#projCards .card');
   assert(txt(k1.querySelector('.value').textContent) === '—' && /a projeção começa no 2º dia útil/.test(k1.textContent), '1º dia útil sem projeção');
   const w6 = montarDashboard({ operacao: 'todas', data: FIX_APEX.concat(FIX_CAMP), agora: Date.parse('2026-10-06T10:00:00-03:00') });
-  assert(/Operação Campinas ainda sem dia útil completo/.test(w6.document.getElementById('projMsg').textContent), 'aviso de Campinas sem dia completo');
+  assert(/Regional Campinas ainda sem dia útil completo/.test(w6.document.getElementById('projMsg').textContent), 'aviso de Campinas sem dia completo');
 });
 
 // ---------------- Task 5: Excel ----------------
@@ -516,10 +516,10 @@ async function testarExcel(){
   const w = montarDashboard();
   w.eval(bundle);
   const { nome, wb } = await baixar(w);
-  assert(nome === 'ProjecaoGanho_Apex_2026-10.xlsx', 'nome do arquivo: ' + nome);
+  assert(nome === 'ProjecaoGanho_SoPaulo_2026-10.xlsx', 'nome do arquivo: ' + nome);
   assert(JSON.stringify(wb.worksheets.map(s => s.name)) === JSON.stringify(['Resumo', 'Dia a dia', 'Semana a semana', 'Por consultor', 'Por tipo de venda', 'Projeção por PDU', 'Por etapa', 'Pedidos']), '8 abas (com a Projeção por PDU)');
   const r = wb.getWorksheet('Resumo');
-  assert(String(r.getCell('A1').value) === 'Projeção de Ganho — Operação Apex — Outubro/2026', 'título: ' + r.getCell('A1').value);
+  assert(String(r.getCell('A1').value) === 'Projeção de Ganho — Regional São Paulo — Outubro/2026', 'título: ' + r.getCell('A1').value);
   assert(String(r.getCell('A2').value).indexOf('Base de 19/10/2026, 14:59:02') === 0, 'linha 2 com a base');
   assert(r.getCell('A3').value === 'Indicador' && r.getCell('A3').fill.fgColor.argb === 'FF1D1F20' && r.getCell('A3').font.color.argb === 'FFFFFFFF', 'cabeçalho grafite');
   assert(r.views[0] && r.views[0].state === 'frozen' && r.views[0].ySplit === 3, 'cabeçalho congelado');
@@ -567,7 +567,7 @@ async function testarExcel(){
   const wt = montarDashboard({ operacao: 'todas', data: FIX_APEX.concat(FIX_CAMP) });
   wt.eval(bundle);
   const t = await baixar(wt);
-  assert(t.nome === 'ProjecaoGanho_ApexCampinas_2026-10.xlsx', 'arquivo das duas operações: ' + t.nome);
+  assert(t.nome === 'ProjecaoGanho_APEX_2026-10.xlsx', 'arquivo das duas operações: ' + t.nome);
   assert(t.wb.getWorksheet('Por consultor').getCell('B3').value === 'Operação', 'coluna Operação no Excel');
   let campRow = null;
   t.wb.getWorksheet('Resumo').eachRow(row => { if(row.getCell(1).value === 'Projeção do mês — Campinas') campRow = row; });
@@ -590,7 +590,7 @@ secao('Task 6', () => {
   assert(/"__OPERACAO__"/.test(fs.readFileSync('build_painel.py', 'utf8')), 'build_painel.py aceita o placeholder da operação');
   assert(/filter\(r => daOperacao\(r\.usuario, op\)\)/.test(outerHtml), 'Fechamento usa daOperacao (aceita "todas")');
   assert(/if\(operacaoAtiva\(\) !== 'apex' && frame\)/.test(outerHtml), 'Boletim volta o Dashboard para a Apex também a partir de "Apex + Campinas"');
-  assert((outerHtml.match(/data-operacao="todas">Apex \+ Campinas</g) || []).length === 2, 'botão "Apex + Campinas" nos dois seletores');
+  assert((outerHtml.match(/data-operacao="todas">APEX</g) || []).length === 2, 'botão "Apex + Campinas" nos dois seletores');
 });
 
 // ---------------- Revisão final: virada do mês com o painel aberto ----------------

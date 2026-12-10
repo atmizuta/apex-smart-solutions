@@ -83,7 +83,7 @@ assert(por['VOZ - Novo'] + por['VOZ - Portabilidade'] + por['VOZ - Renovação']
 assert(por['BANDA LARGA - Novo'] === 1 && por['BANDA LARGA - Modem'] === 1, '§160: banda larga 1 (B1) e modem 1 (B2, Internet Móvel 5G)');
 assert(por['APARELHO'] === 1 && por['SVA FIXA'] === 1 && por['SVA MÓVEL'] === 2, 'aparelho 1, telefone fixo 1, Claro Monitor 2');
 assert(dados.linhas === 7, 'Linhas do dia = soma das quantidades dos grupos VOZ - * (1+2+1+1+1+1 = 7) — achou ' + dados.linhas);
-assert(dados.valor === 50 + 60 + 70 + 80 + 90 + 40 + 120 + 130 + 3000 + 10 + 5 + 5, 'valor total soma todos os pedidos do dia até as 17h — achou ' + dados.valor);
+assert(dados.valor === 50 + 60 + 70 + 80 + 90 + 40 + 120 + 130 + 10 + 5 + 5, 'valor total soma os pedidos do dia até as 17h, SEM o aparelho de R$ 3.000 (pedido do Anderson, 08/12) — achou ' + dados.valor);
 assert(w.dadosRelatorioDia(DIA, null).rows.length === 15, 'sem corte, o dia tem 15 pedidos (confere com a Visão Diária)');
 
 // --- 2.1) §187 (04/12/2026): o relatório segue a Visão Diária — todo pedido cadastrado no dia conta, em qualquer
@@ -105,7 +105,7 @@ assert(linhas[0] === 'RELATÓRIO DE VENDAS — 30/09/2026 (quarta-feira)', 'tít
 assert(linhas[1] === 'Posição das 17h (pedidos cadastrados até as 17:00)', 'explica o corte das 17h');
 const esperado = ['Linhas do dia: 7', 'Banda larga: 1', 'Modem: 1', 'Migração (titularidade): 1', 'Portabilidade: 2', 'Linha nova: 3', 'Renovação: 1', 'Aparelho: 1', 'Telefone fixo: 1', 'Claro Monitor: 2'];
 assert(JSON.stringify(linhas.slice(3, 13)) === JSON.stringify(esperado), 'as 10 linhas pedidas (§160: + Modem), na ordem: ' + JSON.stringify(linhas.slice(3, 13)));
-assert(/^Valor total: R\$ 3\.660,00$/.test(linhas[14]), 'mostra o valor total (R$ 3.660,00) — "' + linhas[14] + '"');
+assert(/^Valor total \(sem aparelho\): R\$ 660,00$/.test(linhas[14]), 'mostra o valor total sem o aparelho (R$ 660,00) — "' + linhas[14] + '"');
 assert(!txt.includes(' '), 'o texto não tem espaço "inquebrável" (cola limpo no WhatsApp)');
 assert(!txt.includes('Obs.:'), 'gerado depois das 17h: sem aviso de parcial');
 
@@ -116,7 +116,7 @@ assert(!w.textoRelatorio(DIA, 17, { date: '2026-10-01', hora: '09:00' }).include
 
 // dia sem nenhuma venda: tudo zerado, sem quebrar
 const txtVazio = w.textoRelatorio('2026-09-20', 17, { date: '2026-09-30', hora: '18:00' });
-assert(txtVazio.includes('Linhas do dia: 0') && txtVazio.includes('Banda larga: 0') && txtVazio.includes('Valor total: R$ 0,00'), 'dia sem vendas gera o texto com zeros');
+assert(txtVazio.includes('Linhas do dia: 0') && txtVazio.includes('Banda larga: 0') && txtVazio.includes('Valor total (sem aparelho): R$ 0,00'), 'dia sem vendas gera o texto com zeros');
 
 // ---------------------------------------------------------------- 4) janela: abrir, texto pronto, copiar, WhatsApp, fechar
 btn.click();
@@ -161,7 +161,7 @@ Object.defineProperty(w.navigator, 'clipboard', { value: { writeText: async t =>
   // trocar o dia da Visão Diária muda o relatório
   d.getElementById('diariaDate').value = '2026-09-29';
   btn.click();
-  assert(d.getElementById('relatorioTexto').value.includes('29/09/2026') && d.getElementById('relatorioTexto').value.includes('Portabilidade: 1') && d.getElementById('relatorioTexto').value.includes('Valor total: R$ 999,00'),
+  assert(d.getElementById('relatorioTexto').value.includes('29/09/2026') && d.getElementById('relatorioTexto').value.includes('Portabilidade: 1') && d.getElementById('relatorioTexto').value.includes('Valor total (sem aparelho): R$ 999,00'),
     'trocando o dia na Visão Diária o relatório acompanha: 29/09 tem 1 portabilidade e R$ 999,00');
 
   // ---------------------------------------------------------------- 4.1) relatório das 21h (19/10/2026): igual ao das 17h, só muda o corte

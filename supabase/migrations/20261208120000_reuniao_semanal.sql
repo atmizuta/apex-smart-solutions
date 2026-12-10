@@ -1,4 +1,4 @@
--- 08/12/2026 — §194 Reunião semanal de pedidos: filas pelo motivo do back office, cor por pedido (legenda editável,
+-- 08/12/2026 — §201 Reunião semanal de pedidos: filas pelo motivo do back office, cor por pedido (legenda editável,
 -- só admin marca) e resposta do supervisor. Tudo por RPC security definer; tabelas com RLS e sem policy.
 -- Permissão = §166 (mp_escopo / pedido_pode_ver). Spec: docs/superpowers/specs/2026-12-08-reuniao-semanal-design.md
 create table if not exists public.reuniao_filas (

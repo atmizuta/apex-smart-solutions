@@ -1,4 +1,4 @@
-// Testa a §194 — aba Reunião semanal e bloco Reunião da gaveta. DADOS FICTÍCIOS.
+// Testa a §201 — aba Reunião semanal e bloco Reunião da gaveta. DADOS FICTÍCIOS.
 require('./renovacao_test_harness.js').rodar(`
   const clicar = (el) => el.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
   const q = (s) => document.querySelector(s);
