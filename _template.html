@@ -1359,17 +1359,22 @@
   #panel-portabilidade .rnKbCol[data-pb-coluna="desistiu"]{border-top-color:var(--c-cinza);}
   #panel-portabilidade .rnKbHead{font-size:var(--fs-sm);color:var(--c-grafite);text-transform:uppercase;letter-spacing:.02em;}
   #panel-portabilidade .rnKbHead .kbN{background:var(--c-grafite);color:var(--c-branco);border-radius:999px;padding:0 9px;font-weight:700;font-size:12px;}
-  /* §200 BKO: tabela + quadro de totais ao lado, como na planilha */
+  /* §200 BKO: totais em cartões no topo (clicáveis = filtro), tabela paginada com cabeçalho fixo */
   #panel-bko .bkFiltros{margin:var(--space-3) 0;}
-  #panel-bko .bkGrade{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:var(--space-5);align-items:start;margin-bottom:var(--space-5);}
-  #panel-bko .bkTab{overflow-x:auto;}
-  #panel-bko .bkQuadro{border:1.5px solid var(--c-grafite);padding:var(--space-4);}
-  #panel-bko .bkQuadro h4{margin:0 0 var(--space-3);font-size:var(--fs-sm);letter-spacing:.08em;}
-  #panel-bko .bkQLin{display:flex;justify-content:space-between;gap:var(--space-3);padding:4px 0;border-bottom:1px solid var(--c-linha);font-size:var(--fs-sm);}
+  #panel-bko .bkChips{display:flex;flex-wrap:wrap;gap:var(--space-2);margin:0 0 var(--space-3);}
+  #panel-bko .bkChips b{margin-left:6px;}
+  #panel-bko .bkChipInfo{display:inline-flex;align-items:center;padding:6px 12px;font-size:var(--fs-sm);color:var(--muted);border:1px dashed var(--c-linha-forte);}
+  #panel-bko .bkTab{overflow:auto;max-height:65vh;border:1px solid var(--c-linha);}
+  #panel-bko .bkTab table.tbl thead th{position:sticky;top:0;z-index:1;background:var(--c-branco);}
+  #panel-bko .bkTab table.tbl td{padding:6px 10px;vertical-align:middle;}
+  #panel-bko .bkPag{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin-top:var(--space-3);font-size:var(--fs-sm);}
+  #panel-bko .bkPag .filterPill{padding:4px 10px;}
   #panel-bko .bkPortado{color:var(--st-ganho);font-weight:600;}
-  #panel-bko h3.bkRegiao{margin:var(--space-4) 0 var(--space-2);}
-  #panel-bko textarea{width:100%;min-width:220px;}
-  @media (max-width:900px){#panel-bko .bkGrade{grid-template-columns:1fr;}}
+  #panel-bko .bkRegioes{margin:0 0 var(--space-3);}
+  #panel-bko .bkRegioes .bkPendente{border-color:var(--c-sinal);color:var(--c-sinal-600);}
+  #panel-bko .bkMotivo{display:block;max-width:360px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:none;border:0;padding:0;text-align:left;cursor:pointer;color:inherit;font:inherit;}
+  #panel-bko .bkMotivo:hover{text-decoration:underline;}
+  #panel-bko textarea{width:100%;min-width:260px;}
   #pbFMotivoL[hidden]{display:none;}
   .pbCard{cursor:pointer;background:var(--c-branco);border:1px solid var(--c-linha-forte);box-shadow:0 1px 3px rgba(29,31,32,.18);}
   .pbCard:hover{border-color:var(--c-grafite);box-shadow:0 3px 10px rgba(29,31,32,.22);}
@@ -6683,7 +6688,8 @@ const RN_ATV_PERIODOS = [['1', 'Hoje'], ['7', 'Últimos 7 dias'], ['30', 'Últim
 const RN_ATV_TIPOS = [['nota', 'Anotação'], ['etapa', 'Mudou de etapa'], ['atendimento', 'Atendimento salvo'], ['contato', 'Contato cadastrado'], ['anexo', 'Anexo enviado'], ['dono', 'Trocou o consultor']];
 function rnAtvEstado(){ if(!rnEstado.atv) rnEstado.atv = { periodo: '1', autor: '', tipo: '', busca: '', itens: null, limite: 50, erro: false }; return rnEstado.atv; }
 // ===== §200 Aba BKO: Portabilidade (tabela da planilha sobre a §169 + SMS da Claro), Esteira, Devolvidos e Painel =====
-const bkEstado = { aba: 'portabilidade', claro: [], esteira: [], devolvidos: [], painel: null, mesDev: '', busca: '', erro: { esteira: '', devolvidos: '', painel: '' }, novo: false };
+const bkEstado = { aba: 'portabilidade', claro: [], esteira: [], devolvidos: [], painel: null, mesDev: '', busca: '', erro: { esteira: '', devolvidos: '', painel: '' }, novo: false, chip: '', pag: 1, regiao: '', motivoAberto: null };
+const BK_POR_PAGINA = 25;
 const BK_SMS_ROTULO = { aguardando_sms: 'AGUARDANDO SMS', sms_reenviado: 'SMS REENVIADO', sem_resposta: 'SEM RESPOSTA DO SMS', confirmou: 'RESPONDIDO SMS', portado: 'RESPONDIDO SMS', desistiu: 'CANCELADO' };
 const BK_SMS_OPCOES = [['aguardando_sms', 'AGUARDANDO SMS'], ['sms_reenviado', 'SMS REENVIADO'], ['sem_resposta', 'SEM RESPOSTA DO SMS'], ['confirmou', 'RESPONDIDO SMS'], ['desistiu', 'CANCELADO']];
 const BK_ESTEIRA_ST = ['NOVO', 'ANDAMENTO', 'PORTADO'];
@@ -6694,7 +6700,25 @@ const BK_DIVS = { portabilidade: 'bkPortab', esteira: 'bkEsteira', devolvidos: '
 function bkPodeVer(){ return rnGestor() && veAbasDaApex(); }
 function bkAplicarPermissao(){ const b = document.getElementById('tabBtnBko'); if(b) b.style.display = bkPodeVer() ? 'inline-block' : 'none'; }
 function bkPct(a, b){ return b ? (a * 100 / b).toFixed(2).replace('.', ',') + '%' : '0,00%'; }
-function bkQuadroHtml(itens){ return `<div class="bkQuadro"><h4>DASHBOARD</h4>${itens.map(([k, v]) => `<div class="bkQLin"><span>${escapeHtml(k)}</span><b>${escapeHtml(String(v))}</b></div>`).join('')}</div>`; }
+// Totais da planilha viram cartões no topo; [rótulo, valor, filtro?] — com filtro, o cartão filtra a tabela.
+function bkChipsHtml(itens){ return `<div class="bkChips" role="group" aria-label="Totais — clique para filtrar">${itens.map(([k, v, f]) => f
+  ? `<button type="button" class="filterPill${bkEstado.chip === k ? ' active' : ''}" data-bk-chip="${escapeHtml(k)}" aria-pressed="${bkEstado.chip === k}">${escapeHtml(k)}<b>${escapeHtml(String(v))}</b></button>`
+  : `<span class="bkChipInfo">${escapeHtml(k)}<b>${escapeHtml(String(v))}</b></span>`).join('')}</div>`; }
+function bkAplicarChip(rows, itens){ const it = itens.find(x => x[0] === bkEstado.chip && x[2]); return it ? rows.filter(it[2]) : rows; }
+function bkPaginar(rows){
+  const total = rows.length, paginas = Math.max(1, Math.ceil(total / BK_POR_PAGINA));
+  bkEstado.pag = Math.min(Math.max(1, bkEstado.pag || 1), paginas);
+  const ini = (bkEstado.pag - 1) * BK_POR_PAGINA, fim = Math.min(total, ini + BK_POR_PAGINA);
+  const bt = (p, t, rot) => `<button type="button" class="filterPill${!t && p === bkEstado.pag ? ' active' : ''}" data-bk-pag="${p}" aria-label="${rot || 'Página ' + p}">${t || p}</button>`;
+  let html = `<span>${total ? `Mostrando ${ini + 1}–${fim} de ${total}` : 'Nada para mostrar'}</span>`;
+  if(paginas > 1){
+    if(bkEstado.pag > 1) html += bt(bkEstado.pag - 1, '‹', 'Página anterior');
+    let ult = 0;
+    for(let p = 1; p <= paginas; p++){ if(p !== 1 && p !== paginas && Math.abs(p - bkEstado.pag) > 2) continue; if(p - ult > 1) html += '<span>…</span>'; html += bt(p); ult = p; }
+    if(bkEstado.pag < paginas) html += bt(bkEstado.pag + 1, '›', 'Próxima página');
+  }
+  return { linhas: rows.slice(ini, fim), html: `<nav class="bkPag" aria-label="Páginas">${html}</nav>` };
+}
 function bkFiltrar(rows, campos){
   const q = String(bkEstado.busca || '').trim().toLowerCase(); if(!q) return rows; const qd = onlyDigits(q);
   return rows.filter(r => campos.some(c => { const v = String(r[c] == null ? '' : r[c]); return v.toLowerCase().includes(q) || (qd.length >= 3 && onlyDigits(v).includes(qd)); }));
@@ -6728,21 +6752,22 @@ function bkPortabLinhas(lista, claro){
   return out.sort((a, b) => a.razao.localeCompare(b.razao) || a.linha.localeCompare(b.linha));
 }
 function bkPortabTotais(rows){
-  const n = (f) => rows.filter(f).length, portado = n(r => r.status === 'PORTADO');
-  return [['PORTADOS', bkPct(portado, rows.length)], ['TOTAL GERAL LINHAS', rows.length], ['Total PORTADO', portado], ['Total ANDAMENTO', n(r => r.status === 'ANDAMENTO')],
-    ['SEM RESPOSTA DO SMS', n(r => r.sms === 'SEM RESPOSTA DO SMS')], ['EM ROTA DE ENTREGA', n(r => r.sms === 'ROTA ENTREGA')],
-    ['CNPJ DIFERENTES', n(r => r.status === 'CNPJ DIFERENTES')], ['PORTABILIDADE CANCELADA', n(r => r.status === 'LINHA CANCELADA')]];
+  const n = (f) => rows.filter(f).length, st = (v) => r => r.status === v, sm = (v) => r => r.sms === v;
+  return [['PORTADOS', bkPct(n(st('PORTADO')), rows.length)], ['TOTAL GERAL LINHAS', rows.length], ['Total PORTADO', n(st('PORTADO')), st('PORTADO')], ['Total ANDAMENTO', n(st('ANDAMENTO')), st('ANDAMENTO')],
+    ['SEM RESPOSTA DO SMS', n(sm('SEM RESPOSTA DO SMS')), sm('SEM RESPOSTA DO SMS')], ['EM ROTA DE ENTREGA', n(sm('ROTA ENTREGA')), sm('ROTA ENTREGA')],
+    ['CNPJ DIFERENTES', n(st('CNPJ DIFERENTES')), st('CNPJ DIFERENTES')], ['PORTABILIDADE CANCELADA', n(st('LINHA CANCELADA')), st('LINHA CANCELADA')]];
 }
 function bkRenderPortab(){
   const raiz = document.getElementById('bkPortab'); if(!raiz || bkEstado.aba !== 'portabilidade') return;
   if(pbEstado.erro){ raiz.innerHTML = `<p class="kbMeta" role="alert">${escapeHtml(pbEstado.erro)}</p>`; return; }
-  const rows = bkFiltrar(bkPortabLinhas(pbEstado.lista, bkEstado.claro), ['razao', 'cnpj', 'linha', 'pedido']);
+  const base = bkFiltrar(bkPortabLinhas(pbEstado.lista, bkEstado.claro), ['razao', 'cnpj', 'linha', 'pedido']);
+  const tot = bkPortabTotais(base), pg = bkPaginar(bkAplicarChip(base, tot));
   const sms = (r) => r.editavel
     ? `<select data-bk-sms="${escapeHtml(r.chave)}" aria-label="Status SMS de ${escapeHtml(r.razao)}" title="Vale para todos os números deste cliente">${BK_SMS_OPCOES.map(([v, t]) => `<option value="${v}"${v === r.etapa ? ' selected' : ''}>${t}</option>`).join('')}</select>`
     : `<span title="${escapeHtml(r.claro || (r.sms === 'ROTA ENTREGA' ? 'Rota de entrega (observação do card)' : ''))}">${escapeHtml(r.sms)}</span>`;
-  raiz.innerHTML = `<div class="bkGrade"><div class="bkTab"><table class="tbl"><thead><tr><th>Razão social</th><th>CNPJ</th><th>Linha</th><th>Janela</th><th>Status SMS</th><th>Status</th></tr></thead><tbody>${
-    rows.map(r => `<tr><td>${escapeHtml(r.razao)}</td><td>${escapeHtml(r.cnpj)}</td><td>${escapeHtml(r.linha)}</td><td>${escapeHtml(r.janela)}</td><td>${sms(r)}</td><td${r.status === 'PORTADO' ? ' class="bkPortado"' : ''}>${escapeHtml(r.status)}</td></tr>`).join('')
-    || '<tr><td colspan="6">Nenhuma linha de portabilidade neste mês.</td></tr>'}</tbody></table></div>${bkQuadroHtml(bkPortabTotais(rows))}</div>`;
+  raiz.innerHTML = bkChipsHtml(tot) + `<div class="bkTab"><table class="tbl"><thead><tr><th>Razão social</th><th>CNPJ</th><th>Linha</th><th>Janela</th><th>Status SMS</th><th>Status</th></tr></thead><tbody>${
+    pg.linhas.map(r => `<tr><td>${escapeHtml(r.razao)}</td><td>${escapeHtml(r.cnpj)}</td><td>${escapeHtml(r.linha)}</td><td>${escapeHtml(r.janela)}</td><td>${sms(r)}</td><td${r.status === 'PORTADO' ? ' class="bkPortado"' : ''}>${escapeHtml(r.status)}</td></tr>`).join('')
+    || '<tr><td colspan="6">Nenhuma linha de portabilidade neste mês.</td></tr>'}</tbody></table></div>` + pg.html;
 }
 async function bkCarregarPortab(){
   const r = await ppSeguro(() => sb.rpc('bko_portab_claro'));
@@ -6756,7 +6781,7 @@ async function bkMudarSms(chave, etapa){
   else bkRenderPortab();
 }
 function bkTrocarAba(aba){
-  bkEstado.aba = aba;
+  bkEstado.aba = aba; bkEstado.chip = ''; bkEstado.pag = 1; bkEstado.motivoAberto = null;
   document.querySelectorAll('#bkAbas [data-bk-aba]').forEach(b => b.classList.toggle('active', b.dataset.bkAba === aba));
   Object.entries(BK_DIVS).forEach(([k, id]) => { document.getElementById(id).hidden = k !== aba; });
   const mes = document.getElementById('bkMes');
@@ -6777,9 +6802,13 @@ function bkRenderAtual(){
 }
 document.getElementById('panel-bko').addEventListener('click', (e) => {
   const ab = e.target.closest('[data-bk-aba]'); if(ab){ bkTrocarAba(ab.dataset.bkAba); return; }
+  const ch = e.target.closest('[data-bk-chip]'); if(ch){ bkEstado.chip = bkEstado.chip === ch.dataset.bkChip ? '' : ch.dataset.bkChip; bkEstado.pag = 1; bkRenderAtual(); return; }
+  const pg = e.target.closest('[data-bk-pag]'); if(pg){ bkEstado.pag = Number(pg.dataset.bkPag) || 1; bkRenderAtual(); return; }
+  const rg = e.target.closest('[data-bk-regiao]'); if(rg){ bkEstado.regiao = rg.dataset.bkRegiao; bkEstado.chip = ''; bkEstado.pag = 1; bkRenderAtual(); return; }
+  const mo = e.target.closest('[data-bk-motivo]'); if(mo){ bkEstado.motivoAberto = mo.dataset.bkMotivo; bkRenderAtual(); const t = document.querySelector('#bkDevolvidos textarea[data-bk-campo="motivos"]'); if(t) t.focus(); return; }
   if(e.target.closest('#bkVerKanban')) document.getElementById('tabBtnPortabilidade').click();
 });
-document.getElementById('panel-bko').addEventListener('input', (e) => { if(e.target.id === 'bkBusca'){ bkEstado.busca = e.target.value; bkRenderAtual(); } });
+document.getElementById('panel-bko').addEventListener('input', (e) => { if(e.target.id === 'bkBusca'){ bkEstado.busca = e.target.value; bkEstado.pag = 1; bkRenderAtual(); } });
 document.getElementById('panel-bko').addEventListener('change', (e) => {
   const s = e.target.closest('[data-bk-sms]'); if(s){ bkMudarSms(s.dataset.bkSms, s.value); return; }
   if(e.target.id === 'bkMes'){
@@ -6797,6 +6826,8 @@ async function bkSalvarCampo(lista, chave, campo, valor){
   const res = await ppSeguro(() => sb.rpc('bko_salvar', { p_id: r.id == null ? null : r.id, p_numero_pedido: r.numero_pedido || null, p_campos: { [campo]: valor } }));
   if(res.error){ console.error(res.error); mostrarAviso('Não foi possível salvar. Confira o valor e tente de novo.', 'erro'); bkRenderAtual(); return; }
   const d = res.data || {}; r.id = d.id; r[campo] = d[campo] === undefined ? valor : d[campo];
+  // campo de texto (cotação, radar, motivos) salva no blur: redesenhar apagaria o que se digita na linha seguinte
+  if(['cotacao', 'radar', 'motivos', 'obs'].includes(campo)){ const tr = document.querySelector(`tr[data-bk-lista="${lista}"][data-bk-k="${CSS.escape(chave)}"]`); if(tr) tr.dataset.bkK = bkChave(r); return; }
   bkRenderAtual();
 }
 async function bkCarregarEsteira(){
@@ -6807,7 +6838,8 @@ async function bkCarregarEsteira(){
 }
 function bkEsteiraTotais(rows){
   const s = (f) => rows.filter(f).reduce((t, r) => t + (Number(r.linhas) || 0), 0);
-  return [['TOTAL GERAL LINHAS', s(() => true)], ['Total PORTADO', s(r => r.status_esteira === 'PORTADO')], ['Total ANDAMENTO', s(r => r.status_esteira === 'ANDAMENTO')], ['Total NOVO', s(r => r.status_esteira === 'NOVO')]];
+  const f = (v) => r => r.status_esteira === v;
+  return [['TOTAL GERAL LINHAS', s(() => true)], ['Total PORTADO', s(f('PORTADO')), f('PORTADO')], ['Total ANDAMENTO', s(f('ANDAMENTO')), f('ANDAMENTO')], ['Total NOVO', s(f('NOVO')), f('NOVO')]];
 }
 function bkRenderEsteira(){
   const raiz = document.getElementById('bkEsteira'); if(!raiz || bkEstado.aba !== 'esteira') return;
@@ -6820,10 +6852,15 @@ function bkRenderEsteira(){
       <td>${escapeHtml(r.cnpj || '')}</td><td>${escapeHtml(String(r.linhas == null ? '' : r.linhas))}</td><td>${escapeHtml(r.esteira || '')}</td>
       <td>${bkSelect('status_esteira', BK_ESTEIRA_ST, r.status_esteira, 'Status')}</td>
       <td>${bkSelect('regiao', [['capital', 'Capital'], ['interior', 'Interior']], r.regiao, 'Região', r.regiao ? '—' : sug(r))}</td></tr>`;
-  const bloco = (chave, titulo, lista) => `<div data-bk-tabela="${chave}"><h3 class="bkRegiao">${titulo}</h3><div class="bkGrade"><div class="bkTab"><table class="tbl"><thead><tr><th>Cotação</th><th>Razão social</th><th>CNPJ</th><th>Linhas</th><th>Esteira</th><th>Status</th><th>Região</th></tr></thead><tbody>${lista.map(linha).join('') || '<tr><td colspan="7">Nenhum pedido.</td></tr>'}</tbody></table></div>${bkQuadroHtml(bkEsteiraTotais(lista))}</div></div>`;
-  const sem = rows.filter(r => !r.regiao);
+  const grupos = { sem: rows.filter(r => !r.regiao), capital: rows.filter(r => r.regiao === 'capital'), interior: rows.filter(r => r.regiao === 'interior') };
+  let reg = bkEstado.regiao || (grupos.sem.length ? 'sem' : 'capital');
+  if(reg === 'sem' && !grupos.sem.length) reg = 'capital';
+  const abas = [['sem', 'Sem região — escolha a região'], ['capital', 'Capital'], ['interior', 'Interior']].filter(([k]) => k !== 'sem' || grupos.sem.length)
+    .map(([k, t]) => `<button type="button" class="filterPill${k === reg ? ' active' : ''}${k === 'sem' ? ' bkPendente' : ''}" data-bk-regiao="${k}">${t} (${grupos[k].length})</button>`).join('');
+  const tot = bkEsteiraTotais(grupos[reg]), pg = bkPaginar(bkAplicarChip(grupos[reg], tot));
   const novo = bkEstado.novo ? `<div class="card" id="bkNovo"><div class="kbFiltros"><input id="bkNRazao" placeholder="Razão social" aria-label="Razão social"><input id="bkNCnpj" placeholder="CNPJ" aria-label="CNPJ"><input id="bkNLinhas" placeholder="Linhas" aria-label="Linhas" size="4"><input id="bkNEsteira" placeholder="Esteira" aria-label="Esteira"><select id="bkNRegiao" aria-label="Região"><option value="">Região</option><option value="capital">Capital</option><option value="interior">Interior</option></select><button type="button" class="btn btn-sm" data-bk-novo-salvar style="width:auto">Salvar</button><button type="button" class="btn btn-sm btn-outline" data-bk-novo-cancelar style="width:auto">Cancelar</button></div></div>` : '';
-  raiz.innerHTML = novo + (sem.length ? bloco('sem', 'SEM REGIÃO', sem) : '') + bloco('capital', 'CAPITAL', rows.filter(r => r.regiao === 'capital')) + bloco('interior', 'INTERIOR', rows.filter(r => r.regiao === 'interior'));
+  raiz.innerHTML = novo + `<div class="filterPills bkRegioes" aria-label="Regiões">${abas}</div>` + bkChipsHtml(tot)
+    + `<div class="bkTab"><table class="tbl"><thead><tr><th>Cotação</th><th>Razão social</th><th>CNPJ</th><th>Linhas</th><th>Esteira</th><th>Status</th><th>Região</th></tr></thead><tbody>${pg.linhas.map(linha).join('') || '<tr><td colspan="7">Nenhum pedido.</td></tr>'}</tbody></table></div>` + pg.html;
 }
 async function bkSalvarNovo(){
   const v = (id) => String(document.getElementById(id).value || '').trim();
@@ -6850,23 +6887,27 @@ async function bkCarregarDevolvidos(){
   bkRenderDevolvidos();
 }
 function bkDevTotais(rows){
-  const n = (s) => rows.filter(r => r.status_devolvido === s).length;
-  return [['TOTAL DEVOLVIDOS GERAL', rows.length], ['Total DEVOLVIDO', n('DEVOLVIDO')], ['Total REABERTO', n('REABERTO')], ['Total CANCELADOS por falta de tratativa', n('CANCELADO')], ['Total PARCEIRO', n('PARCEIRO')]];
+  const f = (s) => r => r.status_devolvido === s, n = (s) => rows.filter(f(s)).length;
+  return [['TOTAL DEVOLVIDOS GERAL', rows.length], ['Total DEVOLVIDO', n('DEVOLVIDO'), f('DEVOLVIDO')], ['Total REABERTO', n('REABERTO'), f('REABERTO')], ['Total CANCELADOS por falta de tratativa', n('CANCELADO'), f('CANCELADO')], ['Total PARCEIRO', n('PARCEIRO'), f('PARCEIRO')]];
 }
 function bkRenderDevolvidos(){
   const raiz = document.getElementById('bkDevolvidos'); if(!raiz || bkEstado.aba !== 'devolvidos') return;
   if(bkEstado.erro.devolvidos){ raiz.innerHTML = `<p class="kbMeta" role="alert">${escapeHtml(bkEstado.erro.devolvidos)}</p>`; return; }
-  const rows = bkFiltrar(bkEstado.devolvidos, ['razao', 'cnpj', 'numero_pedido', 'radar', 'motivos', 'setor', 'status_devolvido']);   // digitar o status filtra por ele
-  raiz.innerHTML = `<div class="bkGrade"><div class="bkTab"><table class="tbl"><thead><tr><th>Radar</th><th>Razão social</th><th>CNPJ</th><th>Setor</th><th>Status</th><th>Motivos</th><th>Dias</th></tr></thead><tbody>${
-    rows.map(r => `<tr data-bk-k="${escapeHtml(bkChave(r))}" data-bk-lista="devolvidos">
+  const base = bkFiltrar(bkEstado.devolvidos, ['razao', 'cnpj', 'numero_pedido', 'radar', 'motivos', 'setor', 'status_devolvido']);   // digitar o status filtra por ele
+  const tot = bkDevTotais(base), pg = bkPaginar(bkAplicarChip(base, tot));
+  const motivo = (r) => bkEstado.motivoAberto === bkChave(r)
+    ? `<textarea data-bk-campo="motivos" rows="3" aria-label="Motivos">${escapeHtml(r.motivos || '')}</textarea>`
+    : `<button type="button" class="bkMotivo" data-bk-motivo="${escapeHtml(bkChave(r))}" title="${escapeHtml(r.motivos || 'Clique para escrever')}">${escapeHtml(r.motivos || '— clique para escrever')}</button>`;
+  raiz.innerHTML = bkChipsHtml(tot) + `<div class="bkTab"><table class="tbl"><thead><tr><th>Radar</th><th>Razão social</th><th>CNPJ</th><th>Setor</th><th>Status</th><th>Motivos</th><th>Dias</th></tr></thead><tbody>${
+    pg.linhas.map(r => `<tr data-bk-k="${escapeHtml(bkChave(r))}" data-bk-lista="devolvidos">
       <td><input data-bk-campo="radar" value="${escapeHtml(r.radar || '')}" aria-label="Radar" size="9"></td>
       <td>${escapeHtml(r.razao || '')}${r.numero_pedido ? `<br><small>${mpLinkPedido(r.numero_pedido)}</small>` : ''}</td>
       <td>${escapeHtml(r.cnpj || '')}</td>
       <td>${bkSelect('setor', BK_SETORES, r.setor, 'Setor')}</td>
       <td>${bkSelect('status_devolvido', BK_DEV_ST, r.status_devolvido, 'Status')}</td>
-      <td><textarea data-bk-campo="motivos" rows="2" aria-label="Motivos">${escapeHtml(r.motivos || '')}</textarea></td>
+      <td>${motivo(r)}</td>
       <td>${r.dias == null ? '' : escapeHtml(String(r.dias))}</td></tr>`).join('')
-    || '<tr><td colspan="7">Nenhum devolvido neste mês.</td></tr>'}</tbody></table></div>${bkQuadroHtml(bkDevTotais(rows))}</div>`;
+    || '<tr><td colspan="7">Nenhum devolvido neste mês.</td></tr>'}</tbody></table></div>` + pg.html;
 }
 // §200 Painel = DASHBOARD PORT da planilha (portabilidade por mês + vendas do mês)
 async function bkCarregarPainel(){

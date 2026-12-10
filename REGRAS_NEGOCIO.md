@@ -5887,7 +5887,7 @@ inteira e que ele tenha que minimizar o aviso ou fechar para voltar ao painel."
 
 ## §200 Aba BKO: Portabilidade, Esteira, Devolvidos e Painel (10/12/2026, pedido do Rafael)
 
-- **Status:** **NO AR** desde 10/12/2026 12:37 (painel MD5 `dafd4db9`, publicado por cima do seletor de regional §199). Banco aplicado em 09/12 (tabela `bko_pedido` + 7 funções `bko_*`). **Importação do histórico da planilha: pendente** (simulação → ok do Rafael → aplicar).
+- **Status:** **NO AR** desde 10/12/2026 12:37 (painel MD5 `dafd4db9`, publicado por cima do seletor de regional §199). Banco aplicado em 09/12 (tabela `bko_pedido` + 7 funções `bko_*`). **Importação do histórico feita em 10/12** (simulação conferida pelo Rafael antes): 58 cards novos na §169 (28 aguardando SMS, 20 sem resposta, 6 desistiu, 4 confirmou), 16 pedidos na Esteira (9 capital, 7 interior; 15 ligados ao NEO) e 62 devolvidos (todos itens manuais: os CNPJs da aba "Copy of Devolvidos" não estão no NEO; é a lista de trabalho real do BKO).
 - **Objetivo:** substituir a planilha "Acompanhamento Vendas APEX CLARO" (o link fica com o Rafael; tem dado de cliente, não vai para o repo). O BKO (Dayane, Giovana e Karine; admin/supervisor) trabalha só no painel; a planilha vira arquivo morto depois da importação.
 - **Quem vê:** admin e supervisor da Apex (`rnGestor() && veAbasDaApex()`; no banco `bko_pode()` = role admin/supervisor). Não há equipe `bko`. Menu: botão **BKO** entre Portabilidade e Pendências.
 - **Sub-abas (mesmo padrão da planilha: mesmas colunas e o quadro "DASHBOARD" de totais ao lado):**

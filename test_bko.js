@@ -36,13 +36,19 @@ require('./renovacao_test_harness.js').rodar(`
     ['Zz Tres', 'ROTA ENTREGA', 'ANDAMENTO'],
     ['Zz Um', 'SEM RESPOSTA DO SMS', 'ANDAMENTO']], 'linhas no padrão da planilha');
   eq(rows.find(r => r.razao === 'Zz Quatro').cotacao, 'Q1', 'cotação vem da Claro');
-  eq(bkPortabTotais(rows), [['PORTADOS', '20,00%'], ['TOTAL GERAL LINHAS', 5], ['Total PORTADO', 1], ['Total ANDAMENTO', 3], ['SEM RESPOSTA DO SMS', 2], ['EM ROTA DE ENTREGA', 1], ['CNPJ DIFERENTES', 1], ['PORTABILIDADE CANCELADA', 0]], 'quadro de totais');
+  eq(bkPortabTotais(rows).map(x => x.slice(0, 2)), [['PORTADOS', '20,00%'], ['TOTAL GERAL LINHAS', 5], ['Total PORTADO', 1], ['Total ANDAMENTO', 3], ['SEM RESPOSTA DO SMS', 2], ['EM ROTA DE ENTREGA', 1], ['CNPJ DIFERENTES', 1], ['PORTABILIDADE CANCELADA', 0]], 'quadro de totais');
 
   // tela
   document.getElementById('tabBtnBko').click(); await espera(60);
   assert(document.getElementById('panel-bko').classList.contains('active'), 'abre a aba');
   eq(document.querySelectorAll('#bkPortab tbody tr').length, 5, 'tabela com uma linha por número');
-  assert(document.querySelector('#bkPortab .bkQuadro').textContent.includes('20,00%'), 'quadro ao lado');
+  assert(document.querySelector('#bkPortab .bkChips').textContent.includes('20,00%'), 'totais no topo, em cartões');
+  // cartão de total filtra a tabela; clicar de novo limpa
+  document.querySelector('#bkPortab [data-bk-chip="SEM RESPOSTA DO SMS"]').click();
+  eq(document.querySelectorAll('#bkPortab tbody tr').length, 2, 'cartão SEM RESPOSTA filtra');
+  assert(document.querySelector('#bkPortab [data-bk-chip="SEM RESPOSTA DO SMS"]').classList.contains('active'), 'cartão fica marcado');
+  document.querySelector('#bkPortab [data-bk-chip="SEM RESPOSTA DO SMS"]').click();
+  eq(document.querySelectorAll('#bkPortab tbody tr').length, 5, 'clicar de novo limpa o filtro');
   eq([...document.querySelectorAll('#bkPortab [data-bk-sms]')].map(s => s.dataset.bkSms), ['00000000000200|1', '00000000000100|1'], 'select só onde não há Claro, rota ou portado');
   const sel = () => document.querySelector('#bkPortab [data-bk-sms="00000000000100|1"]');
   sel().value = 'confirmou'; sel().dispatchEvent(new window.Event('change', { bubbles: true })); await espera(40);
@@ -64,6 +70,19 @@ require('./renovacao_test_harness.js').rodar(`
   window.__rpcRespostas.bko_portab_claro = () => ({ data: null, error: { message: 'sem permissão' } });
   await bkCarregarPortab(); eq(document.querySelectorAll('#bkPortab tbody tr').length, 5, 'sem Claro, segue com a §169');
   window.__rpcRespostas.bko_portab_claro = () => ({ data: claro, error: null });
+  // páginas de 25
+  const muitas = C({ cnpj: '00000000000990', cliente: 'Zz Muitos', etapa: 'sem_resposta', linhas: Array.from({ length: 55 }, (_, k) => L({ item_id: 100 + k, telefone: '119' + String(10000000 + k) })) });
+  window.__rpcRespostas.portabilidade_quadro = () => ({ data: quadro.concat([muitas]), error: null });
+  await bkCarregarPortab();
+  eq(document.querySelectorAll('#bkPortab tbody tr').length, 25, 'mostra 25 por página');
+  assert(document.querySelector('#bkPortab .bkPag').textContent.includes('Mostrando 1–25 de 60'), 'diz o que está mostrando');
+  document.querySelector('#bkPortab [data-bk-pag="3"]').click();
+  eq(document.querySelectorAll('#bkPortab tbody tr').length, 10, 'última página com o resto');
+  bu.value = 'zz um'; bu.dispatchEvent(new window.Event('input', { bubbles: true }));
+  eq(document.querySelectorAll('#bkPortab tbody tr').length, 1, 'busca volta para a página 1');
+  bu.value = ''; bu.dispatchEvent(new window.Event('input', { bubbles: true }));
+  window.__rpcRespostas.portabilidade_quadro = () => ({ data: quadro, error: null });
+  await bkCarregarPortab();
   // Ver Kanban
   document.getElementById('bkVerKanban').click(); await espera(40);
   assert(document.getElementById('panel-portabilidade').classList.contains('active'), 'Ver Kanban abre a Portabilidade');
@@ -75,14 +94,19 @@ require('./renovacao_test_harness.js').rodar(`
     { id: 8, numero_pedido: null, razao: 'Zz Manual', cnpj: '00000000000700', linhas: 3, esteira: 'ENTREGA', regiao: 'capital', regiao_sugerida: null, cotacao: null, status_esteira: 'NOVO' } ], error: null });
   window.__rpcRespostas.bko_salvar = (a) => ({ data: Object.assign({ id: a.p_id || 99, numero_pedido: a.p_numero_pedido }, a.p_campos), error: null });
   document.getElementById('tabBtnBko').click(); document.querySelector('[data-bk-aba="esteira"]').click(); await espera(60);
-  const tab = (t) => [...document.querySelectorAll('#bkEsteira [data-bk-tabela="' + t + '"] tbody tr[data-bk-k]')].map(tr => tr.dataset.bkK);
-  eq([tab('sem'), tab('capital'), tab('interior')], [['|80000001'], ['8|'], ['7|80000002']], 'sem região, capital e interior');
-  assert(document.querySelector('#bkEsteira [data-bk-tabela="capital"] .bkQuadro').textContent.includes('Total NOVO'), 'quadro da capital');
+  const vis = () => [...document.querySelectorAll('#bkEsteira tbody tr[data-bk-k]')].map(tr => tr.dataset.bkK);
+  const tab = (t) => { document.querySelector('#bkEsteira [data-bk-regiao="' + t + '"]').click(); return vis(); };
+  eq(vis(), ['|80000001'], 'abre em Sem região quando há pendente');
+  assert(document.querySelector('#bkEsteira [data-bk-regiao="sem"]').textContent.includes('(1)'), 'aba mostra a contagem');
+  eq([tab('capital'), tab('interior'), tab('sem')], [['8|'], ['7|80000002'], ['|80000001']], 'uma tabela, regiões em abas');
+  tab('capital'); assert(document.querySelector('#bkEsteira .bkChips').textContent.includes('Total NOVO'), 'totais da região no topo'); tab('sem');
   assert(document.querySelector('#bkEsteira [data-bk-k="|80000001"] [data-bk-campo="regiao"] option[value=""]').textContent.includes('sugerido: Capital'), 'mostra a sugestão sem gravar');
   const rg = document.querySelector('#bkEsteira [data-bk-k="|80000001"] [data-bk-campo="regiao"]'); rg.value = 'capital'; rg.dispatchEvent(new window.Event('change', { bubbles: true })); await espera(40);
   const sv = window.__rpcCalls.filter(c => c.nome === 'bko_salvar').pop().args;
   eq([sv.p_id, sv.p_numero_pedido, sv.p_campos], [null, '80000001', { regiao: 'capital' }], 'salva a região pelo pedido');
-  eq([tab('sem').length, tab('capital').length], [0, 2], 'linha vai para CAPITAL');
+  assert(!document.querySelector('#bkEsteira [data-bk-regiao="sem"]'), 'sem pendentes, a aba Sem região some');
+  eq(tab('capital').length, 2, 'linha vai para CAPITAL');
+  tab('interior');
   // Review Focus 4: erro ao salvar volta o valor e avisa
   window.__rpcRespostas.bko_salvar = () => ({ data: null, error: { message: 'violates check constraint' } });
   const st = () => document.querySelector('#bkEsteira [data-bk-k="7|80000002"] [data-bk-campo="status_esteira"]');
@@ -96,7 +120,7 @@ require('./renovacao_test_harness.js').rodar(`
   document.getElementById('bkNRazao').value = 'Zz Nova'; document.getElementById('bkNRegiao').value = 'interior'; document.getElementById('bkNLinhas').value = '2';
   document.querySelector('#bkEsteira [data-bk-novo-salvar]').click(); await espera(40);
   eq(window.__rpcCalls.filter(c => c.nome === 'bko_salvar').pop().args.p_campos, { razao: 'Zz Nova', cnpj: '', linhas: '2', esteira: '', regiao: 'interior' }, 'lança item manual');
-  eq(tab('interior').length, 2, 'item manual aparece em INTERIOR');
+  eq(vis().length, 2, 'item manual aparece em INTERIOR');
 
   // ===== Devolvidos =====
   window.__rpcRespostas.bko_devolvidos = () => ({ data: [
@@ -106,8 +130,13 @@ require('./renovacao_test_harness.js').rodar(`
   document.querySelector('[data-bk-aba="devolvidos"]').click(); await espera(60);
   eq(window.__rpcCalls.filter(c => c.nome === 'bko_devolvidos').pop().args.p_mes, pbMesAtual(), 'carrega o mês atual');
   eq(document.querySelectorAll('#bkDevolvidos tbody tr[data-bk-k]').length, 2, 'uma linha por pedido');
-  const qd = document.querySelector('#bkDevolvidos .bkQuadro').textContent;
-  assert(qd.includes('TOTAL DEVOLVIDOS GERAL') && qd.includes('Total REABERTO'), 'quadro de devolvidos');
+  const qd = document.querySelector('#bkDevolvidos .bkChips').textContent;
+  assert(qd.includes('TOTAL DEVOLVIDOS GERAL') && qd.includes('Total REABERTO'), 'totais de devolvidos no topo');
+  document.querySelector('#bkDevolvidos [data-bk-chip="Total REABERTO"]').click();
+  eq(document.querySelectorAll('#bkDevolvidos tbody tr[data-bk-k]').length, 1, 'cartão filtra os reabertos');
+  document.querySelector('#bkDevolvidos [data-bk-chip="Total REABERTO"]').click();
+  assert(!document.querySelector('#bkDevolvidos textarea') && document.querySelector('#bkDevolvidos [data-bk-motivo="11|80000011"]').textContent.includes('Zz falta documento'), 'motivo em uma linha, sem caixa de texto');
+  document.querySelector('#bkDevolvidos [data-bk-motivo="|80000010"]').click();
   const mo = document.querySelector('#bkDevolvidos [data-bk-k="|80000010"] [data-bk-campo="motivos"]'); mo.value = 'Zz contrato social'; mo.dispatchEvent(new window.Event('change', { bubbles: true })); await espera(40);
   eq(window.__rpcCalls.filter(c => c.nome === 'bko_salvar').pop().args, { p_id: null, p_numero_pedido: '80000010', p_campos: { motivos: 'Zz contrato social' } }, 'salva motivos pelo pedido');
   const bd = document.getElementById('bkBusca'); bd.value = 'reaberto'; bd.dispatchEvent(new window.Event('input', { bubbles: true }));
