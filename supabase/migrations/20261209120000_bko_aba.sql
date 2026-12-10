@@ -1,4 +1,4 @@
--- §199 Aba BKO: anotações do BKO por pedido (Esteira e Devolvidos) e RPCs. Sem dado de cliente neste arquivo.
+-- §200 Aba BKO: anotações do BKO por pedido (Esteira e Devolvidos) e RPCs. Sem dado de cliente neste arquivo.
 -- O vínculo com o NEO é pelo numero_pedido, SEM FK: o sync-producao apaga item que some do NEO e a anotação fica.
 
 create table if not exists public.bko_pedido (

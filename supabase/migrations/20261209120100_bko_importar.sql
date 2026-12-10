@@ -1,4 +1,4 @@
--- §199 Importação única da planilha do BKO. Os dados chegam na chamada (p_dados), nunca em arquivo do repo.
+-- §200 Importação única da planilha do BKO. Os dados chegam na chamada (p_dados), nunca em arquivo do repo.
 -- p_aplicar = false: só devolve o relatório. Juntar, nunca sobrescrever: card da §169 já existente mantém a etapa;
 -- bko_pedido existente só recebe campos que estavam vazios.
 create or replace function public.bko_importar(p_dados jsonb, p_aplicar boolean default false)

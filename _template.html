@@ -1359,7 +1359,7 @@
   #panel-portabilidade .rnKbCol[data-pb-coluna="desistiu"]{border-top-color:var(--c-cinza);}
   #panel-portabilidade .rnKbHead{font-size:var(--fs-sm);color:var(--c-grafite);text-transform:uppercase;letter-spacing:.02em;}
   #panel-portabilidade .rnKbHead .kbN{background:var(--c-grafite);color:var(--c-branco);border-radius:999px;padding:0 9px;font-weight:700;font-size:12px;}
-  /* §199 BKO: tabela + quadro de totais ao lado, como na planilha */
+  /* §200 BKO: tabela + quadro de totais ao lado, como na planilha */
   #panel-bko .bkFiltros{margin:var(--space-3) 0;}
   #panel-bko .bkGrade{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:var(--space-5);align-items:start;margin-bottom:var(--space-5);}
   #panel-bko .bkTab{overflow-x:auto;}
@@ -2050,7 +2050,7 @@
       <button data-tab="funil" id="tabBtnFunil" data-sub="Negociações em andamento, por estágio"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg><span class="sbLabel">Funil</span></button>
       <!-- Portabilidade: controle do SMS da Anatel (cliente que vem de outra operadora precisa responder SIM). Consultor vê só os seus; admin/supervisor veem todos. -->
       <button data-tab="portabilidade" id="tabBtnPortabilidade" style="display:none" data-sub="Controle do SMS da Anatel dos clientes de portabilidade"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h11l-3-3"/><path d="M17 17H6l3 3"/></svg><span class="sbLabel">Portabilidade</span></button>
-      <!-- §199: BKO — Portabilidade (sobre a §169 + SMS da Claro), Esteira, Devolvidos e Painel. Admin/supervisor da Apex. -->
+      <!-- §200: BKO — Portabilidade (sobre a §169 + SMS da Claro), Esteira, Devolvidos e Painel. Admin/supervisor da Apex. -->
       <button data-tab="bko" id="tabBtnBko" style="display:none" data-sub="Portabilidade, esteira e devolvidos"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4z"/><path d="M4 10h16"/><path d="M10 10v9"/></svg><span class="sbLabel">BKO</span></button>
       <!-- §194: Pendências do dia (portabilidade da Claro, devolvidos e biometria do NEO) — obrigação diária do consultor -->
       <button data-tab="pendencias" id="tabBtnPendencias" style="display:none" data-sub="Portabilidades pendentes, devolvidos e biometria para tratar hoje"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span class="sbLabel">Pendências</span></button>
@@ -3286,7 +3286,7 @@
         <div id="pbCols"></div>
       </div>
     </section>
-    <!-- §199: Aba BKO (substitui a planilha "Acompanhamento Vendas APEX CLARO") -->
+    <!-- §200: Aba BKO (substitui a planilha "Acompanhamento Vendas APEX CLARO") -->
     <section class="panel" id="panel-bko">
       <div class="card">
         <div class="filterPills" id="bkAbas" aria-label="Visões do BKO">
@@ -4726,7 +4726,7 @@ document.getElementById('tabsNav').addEventListener('click', function(e){
   if(btn.dataset.tab === 'agenda') loadAgenda();
   if(btn.dataset.tab === 'socios') scAbrir(); else scParar(); // §157
   if(btn.dataset.tab === 'portabilidade'){ if(pbEstado.carregado && Date.now() - pbEstado.carregadoEm < 120000) pbRender(); else pbCarregar(); }
-  if(btn.dataset.tab === 'bko') bkTrocarAba(bkEstado.aba);   // §199
+  if(btn.dataset.tab === 'bko') bkTrocarAba(bkEstado.aba);   // §200
   if(btn.dataset.tab === 'movpedidos') mpAbrir(); else mpParar(); // §166
   if(btn.dataset.tab === 'renovacao'){ if(rnEstado.carregado && Date.now() - rnEstado.carregadoEm < 120000) rnRender(); else rnCarregar(); }
   if(btn.dataset.tab === 'proposta') rnMoverProposta(false);   // §143.2: o formulário pode estar na subaba da Renovação
@@ -4904,7 +4904,7 @@ function rnSoRenovacao(){ return !!currentUser && currentUser.role === 'consulto
 function rnAplicarPermissao(){
   if(typeof rnFutEstado !== 'undefined'){ rnFutEstado.carregado = false; rnFutEstado.itens = []; }
   pbAplicarPermissao();
-  bkAplicarPermissao();   // §199
+  bkAplicarPermissao();   // §200
   pdAplicarPermissao();
   document.getElementById('tabBtnRenovacao').style.display = rnPodeVer() ? 'inline-block' : 'none';
   const abaAtv = document.getElementById('rnAbaAtividade'); if(abaAtv) abaAtv.style.display = rnGestor() ? '' : 'none';   // §165: só admin/supervisor
@@ -6595,7 +6595,7 @@ function pbRender(){
       <div class="rnKbHead"><strong>${t}</strong><span class="kbN">${cols[k].length}</span></div>
       ${cols[k].map(pbCartaoHtml).join('') || '<p class="rnVazio">Nenhum cliente.</p>'}
     </div>`).join('') + '</div>';
-  if(typeof bkRenderPortab === 'function') bkRenderPortab();   // §199: a tabela do BKO usa os mesmos dados
+  if(typeof bkRenderPortab === 'function') bkRenderPortab();   // §200: a tabela do BKO usa os mesmos dados
 }
 async function pbRegistrar(c, args){
   const r = await ppSeguro(() => sb.rpc('portabilidade_registrar', Object.assign({ p_cnpj: c.cnpj, p_usuario: c.usuario_id }, args)));
@@ -6682,7 +6682,7 @@ document.getElementById('panel-portabilidade').addEventListener('drop', async (e
 const RN_ATV_PERIODOS = [['1', 'Hoje'], ['7', 'Últimos 7 dias'], ['30', 'Últimos 30 dias'], ['0', 'Todo o período']];
 const RN_ATV_TIPOS = [['nota', 'Anotação'], ['etapa', 'Mudou de etapa'], ['atendimento', 'Atendimento salvo'], ['contato', 'Contato cadastrado'], ['anexo', 'Anexo enviado'], ['dono', 'Trocou o consultor']];
 function rnAtvEstado(){ if(!rnEstado.atv) rnEstado.atv = { periodo: '1', autor: '', tipo: '', busca: '', itens: null, limite: 50, erro: false }; return rnEstado.atv; }
-// ===== §199 Aba BKO: Portabilidade (tabela da planilha sobre a §169 + SMS da Claro), Esteira, Devolvidos e Painel =====
+// ===== §200 Aba BKO: Portabilidade (tabela da planilha sobre a §169 + SMS da Claro), Esteira, Devolvidos e Painel =====
 const bkEstado = { aba: 'portabilidade', claro: [], esteira: [], devolvidos: [], painel: null, mesDev: '', busca: '', erro: { esteira: '', devolvidos: '', painel: '' }, novo: false };
 const BK_SMS_ROTULO = { aguardando_sms: 'AGUARDANDO SMS', sms_reenviado: 'SMS REENVIADO', sem_resposta: 'SEM RESPOSTA DO SMS', confirmou: 'RESPONDIDO SMS', portado: 'RESPONDIDO SMS', desistiu: 'CANCELADO' };
 const BK_SMS_OPCOES = [['aguardando_sms', 'AGUARDANDO SMS'], ['sms_reenviado', 'SMS REENVIADO'], ['sem_resposta', 'SEM RESPOSTA DO SMS'], ['confirmou', 'RESPONDIDO SMS'], ['desistiu', 'CANCELADO']];
@@ -6787,7 +6787,7 @@ document.getElementById('panel-bko').addEventListener('change', (e) => {
     if(bkEstado.aba === 'devolvidos'){ bkEstado.mesDev = e.target.value; if(typeof bkCarregarDevolvidos === 'function') bkCarregarDevolvidos(); }
   }
 });
-// §199 Esteira (Capital / Interior / Sem região) e gravação campo a campo
+// §200 Esteira (Capital / Interior / Sem região) e gravação campo a campo
 function bkChave(r){ return `${r.id == null ? '' : r.id}|${r.numero_pedido || ''}`; }
 function bkSelect(campo, opcoes, valor, rotulo, vazio){
   return `<select data-bk-campo="${campo}" aria-label="${escapeHtml(rotulo)}"><option value="">${escapeHtml(vazio || '')}</option>${opcoes.map(o => { const [v, t] = Array.isArray(o) ? o : [o, o]; return `<option value="${v}"${v === valor ? ' selected' : ''}>${escapeHtml(t)}</option>`; }).join('')}</select>`;
@@ -6842,7 +6842,7 @@ document.getElementById('panel-bko').addEventListener('change', (e) => {
   const campo = e.target.dataset && e.target.dataset.bkCampo, tr = e.target.closest('tr[data-bk-k]');
   if(campo && tr) bkSalvarCampo(tr.dataset.bkLista, tr.dataset.bkK, campo, e.target.value);
 });
-// §199 Devolvidos (radar, setor, status e motivos do BKO sobre os devolvidos do NEO)
+// §200 Devolvidos (radar, setor, status e motivos do BKO sobre os devolvidos do NEO)
 async function bkCarregarDevolvidos(){
   const r = await ppSeguro(() => sb.rpc('bko_devolvidos', { p_mes: bkEstado.mesDev || pbMesAtual() }));
   if(r.error){ console.error(r.error); bkEstado.erro.devolvidos = /permiss/i.test(r.error.message || '') ? 'Você não tem acesso ao BKO.' : 'Não foi possível carregar os devolvidos agora.'; }
@@ -6868,7 +6868,7 @@ function bkRenderDevolvidos(){
       <td>${r.dias == null ? '' : escapeHtml(String(r.dias))}</td></tr>`).join('')
     || '<tr><td colspan="7">Nenhum devolvido neste mês.</td></tr>'}</tbody></table></div>${bkQuadroHtml(bkDevTotais(rows))}</div>`;
 }
-// §199 Painel = DASHBOARD PORT da planilha (portabilidade por mês + vendas do mês)
+// §200 Painel = DASHBOARD PORT da planilha (portabilidade por mês + vendas do mês)
 async function bkCarregarPainel(){
   const r = await ppSeguro(() => sb.rpc('bko_painel'));
   if(r.error){ console.error(r.error); bkEstado.erro.painel = /permiss/i.test(r.error.message || '') ? 'Você não tem acesso ao BKO.' : 'Não foi possível carregar o painel agora.'; }

@@ -1,4 +1,4 @@
-// Testa a aba BKO (§199). DADOS FICTÍCIOS (repo público).
+// Testa a aba BKO (§200). DADOS FICTÍCIOS (repo público).
 const fs = require('fs');
 { // <div> balanceadas na seção nova (27/10 duas sobrando tiraram as abas do lugar)
   const t = fs.readFileSync('_template.html', 'utf8');
