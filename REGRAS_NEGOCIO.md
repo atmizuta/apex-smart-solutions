@@ -5912,4 +5912,4 @@ inteira e que ele tenha que minimizar o aviso ou fechar para voltar ao painel."
 - **Excel:** todos os pedidos da semana (bloco, fila, motivo VP, último texto, cor, obs, resposta) + colunas da §193 + aba Movimentações.
 - **Fase 2 (não feita):** devolvido há mais de 24 h e supervisor sem resposta em 4 h, como lista calculada sobre `reuniao_respostas`.
 - **Testes:** `test_reuniao_semanal.js` (dados fictícios).
-- **Status:** (preencher na publicação: data/hora SP, MD5 do painel, backup, commit da oficial).
+- **Status:** NO AR 10/12/2026 15:07 SP (painel MD5 52d64db7; backup `~/deploy_backups/painel_clientes_apex.html.20261210_180753.antes201`). Banco aplicado em 09/12 (migration `20261208120000_reuniao_semanal.sql`; conferência com dados ZZ passou e foi desfeita). Merge na oficial 547ab08. Cores com nomes provisórios (Perdido, Laranja, Amarelo, Verde, Cinza) até a reunião de 14/12.
