@@ -1,4 +1,4 @@
-# §198 Aba BKO — Portabilidade, Esteira e Devolvidos — design
+# §199 Aba BKO — Portabilidade, Esteira e Devolvidos — design
 
 Pedido do Rafael (08/12/2026): criar uma aba **BKO** no painel e levar para ela a planilha **"Acompanhamento Vendas
 APEX CLARO"** (Google Sheets; o link fica com o Rafael, não vai para o repo porque a planilha tem dado de cliente).
@@ -211,7 +211,7 @@ pedido no NEO (só contagem e CNPJ mascarado na conversa).
 1. Migração no Supabase (`bko_pedido` e funções; nenhuma tabela existente muda).
 2. Importação: simulação → relatório → ok → aplicar.
 3. Publicação do painel: comparar com o que está no ar, backup, MD5 no mesmo comando do envio.
-4. Merge na `oficial/main` (fetch antes, sem force) e §198 no `REGRAS_NEGOCIO.md` (o template já usa §194 para a
+4. Merge na `oficial/main` (fetch antes, sem force) e §199 no `REGRAS_NEGOCIO.md` (o template já usa §194 para a
    aba Pendências; conferir de novo o número livre depois do fetch).
 5. Avisar Dayane, Giovana e Karine que a planilha virou arquivo morto (perfis já existem; nada a criar).
 

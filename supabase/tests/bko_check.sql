@@ -1,4 +1,4 @@
--- §198 Conferência da aba BKO. DADOS FICTÍCIOS. Tudo é desfeito no rollback.
+-- §199 Conferência da aba BKO. DADOS FICTÍCIOS. Tudo é desfeito no rollback.
 -- Rodar com execute_sql (com ok do Rafael): begin; + migrações + este arquivo sem a linha "begin;".
 begin;
 
