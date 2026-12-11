@@ -5922,3 +5922,13 @@ inteira e que ele tenha que minimizar o aviso ou fechar para voltar ao painel."
 - **Ficha:** anexos numa linha só (tipo, arquivo, Anexar) com a dica "PDF, imagem, Word ou Excel · até 10 MB" embaixo; no celular empilha. Caixinhas "É o decisor" e "Contato principal" alinhadas ao texto.
 - **Testes:** `test_renovacao_kanban.js`, `test_renovacao_crm.js` e `test_renovacao_ficha3.js` ajustados para 8 colunas e Ganho (pedido). Suíte inteira sem falha nova (as que falham também falham na oficial limpa; nesta máquina vários testes passam tudo mas o node não fecha e estoura o tempo do `run_tests.sh`).
 - **Status:** NO AR 10/12/2026 15:30 SP (painel MD5 2d8edbcd; antes 52d64db7; backup `~/deploy_backups/painel_clientes_apex_20261210_183039_antes_renovacao_ajustes.html`).
+
+## §203 Link do cliente em apexs.com.br/claro-empresas/<CNPJ> (11/12/2026, pedido do Rafael)
+
+- **Pedido:** usar o domínio novo **apexs.com.br** (comprado pelo Anderson) nos links que vão para o cliente, no formato `apexs.com.br/claro-empresas/<CNPJ>`, **sem código**: "mesmo se alguém entrar, o link já vai ter expirado".
+- **Regra:** o "Encurtar link" da Biometria (§194) gera `https://apexs.com.br/claro-empresas/` + os 14 dígitos do CNPJ. O **CNPJ passou a ser obrigatório** ("Informe o CNPJ do cliente: ele faz parte do link."). O link abre o link do Serasa **mais recente e ainda válido** daquele CNPJ (24 h); se o mais novo venceu, abre o anterior ainda válido; todos vencidos = "Este link expirou".
+- **Risco aceito pelo Rafael:** CNPJ é público; enquanto o link vale (24 h), quem tem o CNPJ abre o link do Serasa daquele cliente.
+- **Não muda:** os links antigos `apexsmart.com.br/<código>` seguem funcionando; o painel, o site e os e-mails continuam no apexsmart.com.br.
+- **Servidor apexs.com.br** (mesma conta Hostinger): `.htaccess` manda www e http para `https://apexs.com.br`, `/claro-empresas/<14 dígitos>` abre `abrir.html` (reescrita interna) e qualquer outro endereço vai para `https://apexsmart.com.br/`. A página padrão da Hostinger virou `default.php.desligado` (backup `~/deploy_backups/apexs_default.php.20261211175005`).
+- **Onde:** `bio_abrir(p_codigo)` aceita os 14 dígitos (migration `20261211120000_bio_abrir_cnpj.sql`, índice `bio_links_cnpj_idx`; conferência `supabase/tests/bio_abrir_cnpj_check.sql`); `BIO_LINK_BASE`, `bioEncurtar()` e `bioLinksRender()` no `_template.html`; `abrir_template.html` tira o `claro-empresas/` do caminho. Testes: `test_bio_link.js`, `test_abrir_html.js`.
+- **Status:** banco aplicado e conferido em 11/12 (RESULTADO ok, sem sobra de dado de teste); servidor apexs.com.br no ar 11/12.

@@ -2345,7 +2345,7 @@
         <h3>Biometria facial</h3>
         <p class="desc">Baixe a imagem personalizada e envie pelo WhatsApp como FOTO (baixe e anexe manualmente — enviada assim, ela aparece grande na tela do cliente, sem ser reduzida pelo WhatsApp).</p>
         <div class="field" style="margin:0;max-width:320px"><label>Nome do cliente</label><input type="text" id="bioNome" placeholder="Ex: João da Silva"></div>
-        <div class="field" style="margin:14px 0 0;max-width:320px"><label>CNPJ do cliente (opcional)</label><input type="text" id="bioCnpj" placeholder="00.000.000/0000-00" inputmode="numeric" autocomplete="off"><div style="font-size:11px;color:var(--muted);margin-top:4px">O começo do CNPJ entra no link para o cliente reconhecer.</div></div>
+        <div class="field" style="margin:14px 0 0;max-width:320px"><label>CNPJ do cliente</label><input type="text" id="bioCnpj" placeholder="00.000.000/0000-00" inputmode="numeric" autocomplete="off"><div style="font-size:11px;color:var(--muted);margin-top:4px">O link do cliente fica apexs.com.br/claro-empresas/ + o CNPJ.</div></div>
         <!-- §194 (08/12/2026): o link do Serasa vira um link curto da Apex; só o link curto vai para o cliente -->
         <div class="field" style="margin:14px 0 0;max-width:560px"><label>Link da biometria (gerado no pedido da Claro)</label>
           <div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" id="bioLegendaLink" placeholder="https://..." autocomplete="off" style="flex:1;min-width:200px"><button type="button" class="btn" id="btnBioEncurtar" style="width:auto">Encurtar link</button></div>
@@ -11922,7 +11922,8 @@ function bioNormalizarLink(l){
 function bioLinkValido(l){ return !!bioNormalizarLink(l); }
 /* §194 (08/12/2026): link curto da biometria — o cliente não vê "serasa" antes de clicar.
    Spec: docs/superpowers/specs/2026-12-08-link-curto-biometria-design.md. */
-const BIO_LINK_BASE = 'https://apexsmart.com.br/';
+// §203 (11/12/2026): o cliente recebe apexs.com.br/claro-empresas/<CNPJ> (sem código: o link vence em 24 h, decisão do Rafael)
+const BIO_LINK_BASE = 'https://apexs.com.br/claro-empresas/';
 let bioLinkCurto = '';   // link curto completo (https://...) do link + CNPJ que estavam nos campos ao encurtar
 let bioCurtoOrigem = ''; // link normalizado + '|' + dígitos do CNPJ usados para gerar bioLinkCurto
 let bioErroOrigem = null; // link + CNPJ de quando apareceu o erro do Encurtar (mudou = o erro some)
@@ -11961,14 +11962,15 @@ async function bioEncurtar(){
   const link = bioNormalizarLink(document.getElementById('bioLegendaLink').value);
   const cnpjTxt = document.getElementById('bioCnpj').value;
   if(!/^https:\/\//i.test(link)) return mostrarErro('Cole o link da biometria (começando com https://).');
-  if(kbCnpjDigitos(cnpjTxt) && !kbCnpjValido(cnpjTxt)) return mostrarErro('CNPJ inválido. Confira os números ou deixe em branco.');
+  if(!kbCnpjDigitos(cnpjTxt)) return mostrarErro('Informe o CNPJ do cliente: ele faz parte do link.');
+  if(!kbCnpjValido(cnpjTxt)) return mostrarErro('CNPJ inválido. Confira os 14 números.');
   const origem = bioOrigemAtual();
   btn.disabled = true;
   try{
     const r = await sb.rpc('bio_link_criar', { p_link: link, p_cnpj: kbCnpjDigitos(cnpjTxt), p_nome: document.getElementById('bioNome').value.trim() });
     if(!r || r.error || !r.data) throw (r && r.error) || new Error('sem código');
     if(bioOrigemAtual() !== origem) return; // o consultor trocou o link/CNPJ enquanto esperava: descarta
-    bioLinkCurto = BIO_LINK_BASE + r.data;
+    bioLinkCurto = BIO_LINK_BASE + kbCnpjDigitos(document.getElementById('bioCnpj').value);   // o banco acha o link pelo CNPJ (bio_abrir)
     bioCurtoOrigem = origem;
     document.getElementById('bioCurtoTxt').textContent = bioCurtoSemProtocolo(bioLinkCurto);
     document.getElementById('bioCurtoBox').style.display = 'flex';
@@ -12035,7 +12037,7 @@ function bioLinksRender(lista, agora, mostrarConsultor){
     + linhas.map(({ l, s }) => '<tr><td>' + escapeHtml(l.nome_cliente || '—') + '</td>'
       + (mostrarConsultor ? '<td>' + escapeHtml(l.consultor || '—') + '</td>' : '')
       + '<td>' + (l.cnpj ? escapeHtml(kbCnpjMascara(l.cnpj).slice(0, 10)) : '—') + '</td>'
-      + '<td>…/' + escapeHtml(l.codigo) + '</td>'
+      + '<td>…/' + escapeHtml(l.cnpj ? 'claro-empresas/' + l.cnpj : l.codigo) + '</td>'   // shortcut: link com CNPJ de antes da §203 aparece no formato novo; some em 3 dias
       + '<td>' + escapeHtml(bioHora(l.criado_em, agora)) + '</td>'
       + '<td><span class="catBadge ' + s.cls + '">' + escapeHtml(s.txt) + '</span></td></tr>').join('')
     + '</tbody></table>';
