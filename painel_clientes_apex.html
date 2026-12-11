@@ -1325,7 +1325,16 @@
   .rnMaisBt{margin:var(--space-3) auto 0;}
   /* Funil */
   .kanbanCard.kcRenovacao{cursor:pointer;}
-  .rnKanban{display:grid;grid-template-columns:repeat(9,minmax(230px,1fr));gap:var(--space-3);overflow-x:auto;padding-bottom:var(--space-3);}
+  .rnKanban{display:grid;grid-template-columns:repeat(8,minmax(230px,1fr));gap:var(--space-3);overflow-x:auto;padding-bottom:var(--space-3);scroll-behavior:smooth;}
+  .rnKbTopoLinha{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);margin-bottom:var(--space-2);}.rnKbTopoLinha .kbMeta{margin:0;}
+  .rnKbNav{display:flex;gap:6px;flex:none;}.rnKbNav .kbBtn{min-width:40px;font-size:16px;line-height:1;}.rnKbNav .kbBtn:disabled{opacity:.35;cursor:default;}
+  .rnAnexoForm{display:grid;grid-template-columns:minmax(130px,170px) minmax(0,1fr) auto;gap:var(--space-2);align-items:end;margin-bottom:var(--space-3);}
+  .rnAnexoForm label{display:flex;flex-direction:column;gap:4px;font-size:var(--fs-xs);color:var(--ml-ink-3);font-weight:600;min-width:0;}
+  .rnAnexoForm select,.rnAnexoForm input[type=file]{border:1px solid var(--c-linha-forte);border-radius:8px;background:var(--c-papel);padding:6px 8px;font:inherit;font-size:var(--fs-sm);color:var(--ml-ink);min-width:0;width:100%;}
+  .rnAnexoForm input[type=file]::file-selector-button{border:0;border-radius:6px;background:var(--c-grafite);color:var(--c-branco);padding:4px 10px;margin-right:8px;font:inherit;font-weight:600;cursor:pointer;}
+  .rnAnexoForm .rnAnexoDica{grid-column:1/-1;color:var(--ml-ink-3);font-size:var(--fs-xs);margin-top:-2px;}
+  .rnContatoForm .rnCheck{flex-direction:row;font-weight:500;color:var(--ml-ink-2);}
+  @media (max-width:560px){.rnAnexoForm{grid-template-columns:1fr;}}
   .rnFutPromo{background:var(--ml-surface);border:1px solid var(--c-linha-forte);border-left:4px solid var(--st-ganho);border-radius:var(--radius-lg);padding:var(--space-3);margin:var(--space-3) 0;}
   .rnOutros{background:var(--ml-surface);border:1px solid var(--c-linha-forte);border-left:4px solid var(--c-sinal);border-radius:var(--radius-lg);padding:var(--space-3);margin:var(--space-3) 0;display:grid;gap:6px;}
   .rnOutros[hidden]{display:none;}
@@ -4817,7 +4826,7 @@ function ajAbrir(){ ajFiltrar(); }
 // §165 (25/11): CRM de acompanhamento — funil 0–9 (antes 1–7: 1→0, 2→1, 3→2, 4→4, 5→5, 6→6, 7→8)
 const RN_STATUS = { 0: 'Não trabalhado', 1: 'Tentativa de contato', 2: 'Contato c/ decisor', 3: 'Qualificado', 4: 'Proposta enviada', 5: 'Negociação', 6: 'Ganho (pedido)', 7: 'Ganho (ativado)', 8: 'Perdido', 9: 'Desqualificado' };
 const RN_CANAIS = ['WhatsApp', 'Ligação', 'E-mail', 'Visita'];
-const RN_MOTIVOS = ['Preço', 'Foi p/ concorrente', 'Sem interesse', 'Insatisfeito c/ Claro', 'Empresa fechada/baixada', 'Contato inválido', 'Outro'];
+const RN_MOTIVOS = ['Preço', 'Foi p/ concorrente', 'Sem interesse', 'Insatisfeito c/ Claro', 'Empresa fechada/baixada', 'Contato inválido', 'Território', 'Outro'];
 const RN_PROX_ACOES = ['Ligar', 'WhatsApp', 'E-mail', 'Visita', 'Enviar proposta', 'Cobrar retorno', 'Acompanhar pedido'];
 const RN_PRODUTOS = ['Renovação de linhas', 'Renovação + Incremento', 'Incremento', 'Incremento Portin', 'Fixa (banda larga)', 'Renovação + Fixa', 'Solução digital'];
 const RN_CONCORRENTES = ['Vivo', 'TIM', 'Oi', 'Outro'];
@@ -5570,9 +5579,10 @@ function rnContatosHtml(r){
 }
 function rnAnexosHtml(){
   const f = rnEstado.ficha || {};
-  return `<div class="rnCampos"><label>Tipo<select id="rnAnexoTipo">${rnOpcoes(RN_ANEXO_TIPOS, 'fatura')}</select></label>
-    <label>Arquivo (PDF, imagem, Word ou Excel, até 10 MB)<input type="file" id="rnAnexoArq" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.doc,.docx,.xls,.xlsx"></label>
-    <div class="rnLargo"><button type="button" class="kbBtn kbBtnP kbBtnSm" data-rn-anexo-enviar>Anexar</button></div></div>`
+  return `<div class="rnAnexoForm"><label>Tipo<select id="rnAnexoTipo">${rnOpcoes(RN_ANEXO_TIPOS, 'fatura')}</select></label>
+    <label>Arquivo<input type="file" id="rnAnexoArq" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.doc,.docx,.xls,.xlsx"></label>
+    <button type="button" class="kbBtn kbBtnP kbBtnSm" data-rn-anexo-enviar>Anexar</button>
+    <small class="rnAnexoDica">PDF, imagem, Word ou Excel · até 10 MB</small></div>`
     + (f.anexos ? (f.anexos.length ? '<ul class="rnHist rnNotas">' + f.anexos.map(a => `<li><div class="rnNotaTxt"><b>${escapeHtml((RN_ANEXO_TIPOS.find(t => t[0] === a.tipo) || [0, a.tipo])[1])}</b> · ${escapeHtml(a.nome)}</div>
       <small class="rnMuted">${escapeHtml(rnTamanho(a.tamanho || 0))} · ${escapeHtml(rnNomeConsultor(a.user_id))} · ${escapeHtml(rnQuando(a.criado_em))}</small>
       <span class="rnNotaAcoes"><button type="button" class="kbBtn kbBtnQ kbBtnSm" data-rn-anexo-abrir="${a.id}">Abrir</button>${rnPodeApagar(a.user_id) ? `<button type="button" class="kbBtn kbBtnG kbBtnSm" data-rn-anexo-apagar="${a.id}">Apagar</button>` : ''}</span></li>`).join('') + '</ul>'
@@ -5773,7 +5783,7 @@ async function rnAbrirFicha(id){
 function rnFecharFicha(){ rnSociosParar(); rnEstado.fichaId = null; rnEstado.ficha = null; rnEstado.socios = null; document.getElementById('rnFicha').classList.remove('aberta'); }
 // Etapa do funil (botões da ficha). 0 só aparece para voltar o cliente ao início.
 const RN_CONTATO = [[1, 'Tentativa de contato'], [2, 'Falei com o decisor'], [3, 'Qualificado'], [4, 'Proposta enviada'], [5, 'Negociação'],
-  [6, 'Ganho (pedido) ✓'], [7, 'Ganho (ativado) ✓'], [8, 'Perdido'], [9, 'Desqualificado'], [0, 'Não trabalhado']];
+  [6, 'Ganho (pedido) ✓'], [8, 'Perdido'], [9, 'Desqualificado'], [0, 'Não trabalhado']];
 function rnGrupoContato(s){ return rnGanho(s) ? 'renovou' : s === 8 ? 'perdido' : s === 9 ? 'desq' : 'retorno'; }
 function rnRenderFicha(){
   const el = document.getElementById('rnFichaCorpo');
@@ -5986,7 +5996,7 @@ async function rnRenderResumo(){
     + `<td>${l.propostas}</td><td>${l.renovados}</td><td>${l.perdidos}</td><td>${l.linhas}</td><td>${fmtBRL(l.valor)}</td><td>${l.bl}</td><td>${fr(l.digitais)}</td>`
     + `<td class="${l.atrasados ? 'rnLate' : ''}">${l.atrasados}</td><td class="${l.sem7 ? 'rnLate' : ''}">${l.sem7}</td><td class="${l.prioSemToque ? 'rnLate' : ''}">${l.prioSemToque}</td></tr>`;
   // Funil por etapa: quantos clientes de cada consultor estão em cada etapa (e % da carteira) — a lista inteira vem da RLS do usuário
-  const etapas = Object.keys(RN_STATUS).map(Number);
+  const etapas = Object.keys(RN_STATUS).map(Number).filter(s => s !== 7);
   const grupos = new Map();
   rnEstado.lista.filter(r => r.na_base).forEach(r => { const k = r.consultor_id || ''; if(!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(r); });
   const funilLinha = (nome, itens) => `<tr><td>${escapeHtml(nome)}</td>` + etapas.map(s => { const n = itens.filter(r => r.status === s).length;
@@ -6411,7 +6421,7 @@ async function rnPropostaGerada(carteiraId){
   if(rnEstado.fichaId === carteiraId) rnRenderFicha();
 }
 // ---- §143.2 Kanban (a partir de Contato efetivo; não contatado e tentativa ficam na lista) ----
-const RN_KANBAN = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+const RN_KANBAN = [0, 1, 2, 3, 4, 5, 6, 8];   // 10/12: etapa 7 (Ganho ativado) saiu do funil
 const RN_KB_LIMITE = 20;   // cartões por coluna antes do "mostrar mais" (a coluna 0 chega a centenas)
 function rnDiasNoStatus(r, agoraMs){ return r.status_desde ? Math.max(0, Math.floor((agoraMs - new Date(r.status_desde).getTime()) / 86400000)) : null; }
 function rnKanbanColunas(lista, filtros, hoje){
@@ -6452,7 +6462,8 @@ function rnKbBarraHtml(){
       <button type="button" class="kbBtn kbBtnQ kbBtnSm" id="rnKbKpiBt" data-rn-kb-kpis></button>
     </div>
     <div class="rnMaisFiltros" id="rnKbFiltros">${rnFiltrosSelectsHtml('rnKb')}</div>
-    <p class="kbMeta" id="rnKbSumario"></p>
+    <div class="rnKbTopoLinha"><p class="kbMeta" id="rnKbSumario"></p>
+      <span class="rnKbNav"><button type="button" class="kbBtn kbBtnQ kbBtnSm" data-rn-kb-rolar="-1" aria-label="Ver colunas da esquerda" title="Colunas da esquerda">&#9664;</button><button type="button" class="kbBtn kbBtnQ kbBtnSm" data-rn-kb-rolar="1" aria-label="Ver colunas da direita" title="Colunas da direita">&#9654;</button></span></div>
     <div id="rnKbCols"></div>`;
 }
 function rnRenderKanban(){
@@ -6489,9 +6500,22 @@ function rnRenderKanban(){
       ${col.itens.slice(0, lim).map(r => rnCartaoHtml(r, agora, gestor)).join('') || '<p class="rnVazio">Nenhum cliente.</p>'}
       ${col.itens.length > lim ? `<button type="button" class="kbBtn kbBtnQ kbBtnSm" data-rn-kb-mais="${col.status}">Mostrar mais (${col.itens.length - lim})</button>` : ''}
     </div>`; }).join('') + '</div>';
+  rnKbNavAtualizar();
 }
+// Setas do Kanban: andam uma coluna por clique e apagam na ponta (a barra de rolagem nativa fica lá embaixo, depois dos cartões).
+function rnKbNavAtualizar(){
+  const k = document.querySelector('#rnKbCols .rnKanban'); if(!k) return;
+  const [esq, dir] = document.querySelectorAll('#rnKanban [data-rn-kb-rolar]');
+  if(esq) esq.disabled = k.scrollLeft <= 2;
+  if(dir) dir.disabled = k.scrollLeft + k.clientWidth >= k.scrollWidth - 2;
+}
+document.getElementById('rnKanban').addEventListener('scroll', (e) => { if(e.target.classList && e.target.classList.contains('rnKanban')) rnKbNavAtualizar(); }, true);
+window.addEventListener('resize', rnKbNavAtualizar);
 document.getElementById('rnKanban').addEventListener('input', (e) => { if(e.target.id === 'rnKbBusca'){ rnEstado.filtros.busca = e.target.value; rnRenderKanban(); rnOutrosAgendar(e.target.value); } });
 document.getElementById('rnKanban').addEventListener('click', (e) => {
+  const rol = e.target.closest('[data-rn-kb-rolar]');
+  if(rol){ const k = document.querySelector('#rnKbCols .rnKanban'); const col = k && k.querySelector('.rnKbCol');
+    if(k && col) k.scrollBy({ left: Number(rol.dataset.rnKbRolar) * (col.offsetWidth + (parseFloat(getComputedStyle(k).columnGap) || 0)), behavior: 'smooth' }); return; }
   if(e.target.closest('[data-rn-kb-kpis]')){ rnPrefSet('rn_kb_kpis_oculto', rnPrefGet('rn_kb_kpis_oculto') === '1' ? '0' : '1'); rnRenderKanban(); return; }
   const ch = e.target.closest('[data-rn-kb-chip]');
   if(ch){ rnEstado.filtros.visao = rnEstado.filtros.visao === ch.dataset.rnKbChip ? 'todos' : ch.dataset.rnKbChip; rnRenderKanban(); return; }

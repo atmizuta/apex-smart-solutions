@@ -5913,3 +5913,12 @@ inteira e que ele tenha que minimizar o aviso ou fechar para voltar ao painel."
 - **Fase 2 (não feita):** devolvido há mais de 24 h e supervisor sem resposta em 4 h, como lista calculada sobre `reuniao_respostas`.
 - **Testes:** `test_reuniao_semanal.js` (dados fictícios).
 - **Status:** NO AR 10/12/2026 15:07 SP (painel MD5 52d64db7; backup `~/deploy_backups/painel_clientes_apex.html.20261210_180753.antes201`). Banco aplicado em 09/12 (migration `20261208120000_reuniao_semanal.sql`; conferência com dados ZZ passou e foi desfeita). Merge na oficial 547ab08. Cores com nomes provisórios (Perdido, Laranja, Amarelo, Verde, Cinza) até a reunião de 14/12.
+
+## §202 Renovação: setas no Kanban, sem "Ganho (ativado)", motivo "Território" e ficha arrumada (10/12/2026, pedido do Rafael)
+
+- **Setas no Kanban (Funil):** ◀ ▶ no topo, ao lado do resumo; cada clique anda uma coluna (rolagem suave) e a seta apaga na ponta. A barra de rolagem nativa ficava lá embaixo, depois de todos os cartões.
+- **Etapa 7 "Ganho (ativado)" saiu do funil:** some do Kanban (8 colunas: 0–6 e 8), dos botões de etapa da ficha e da tabela "Funil por etapa" do Painel. Em 10/12 nenhum cliente estava nessa etapa. O nome continua em `RN_STATUS`/`RN_ETAPA` só para mostrar histórico antigo; o banco não mudou para o status.
+- **Motivo de perda "Território":** entrou em `RN_MOTIVOS` e na trava do banco `renovacao_carteira_motivo_perda_check` (migration `20261210120000_renovacao_motivo_territorio.sql`, aplicada em produção em 10/12 com ok do Rafael; os 7 motivos antigos continuam).
+- **Ficha:** anexos numa linha só (tipo, arquivo, Anexar) com a dica "PDF, imagem, Word ou Excel · até 10 MB" embaixo; no celular empilha. Caixinhas "É o decisor" e "Contato principal" alinhadas ao texto.
+- **Testes:** `test_renovacao_kanban.js`, `test_renovacao_crm.js` e `test_renovacao_ficha3.js` ajustados para 8 colunas e Ganho (pedido). Suíte inteira sem falha nova (as que falham também falham na oficial limpa; nesta máquina vários testes passam tudo mas o node não fecha e estoura o tempo do `run_tests.sh`).
+- **Status:** NO AR 10/12/2026 15:30 SP (painel MD5 2d8edbcd; antes 52d64db7; backup `~/deploy_backups/painel_clientes_apex_20261210_183039_antes_renovacao_ajustes.html`).
