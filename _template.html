@@ -22230,23 +22230,27 @@ function ntSelecao(linhas){
   return ntSelecao(linhas);
 }
 // ---- Destaque: conversão da biometria (contratos que saíram da fila Biometria para a fila Pedido ÷ contratos cadastrados no mês) ----
-const BIO_COR = { 0: '--st-perdido', 4: '--st-devolvido', 6: '--st-andamento', 8: '--st-ganho', 10: '--st-ganho' };
+// Escala de cores da conversão: verde só ACIMA de 85%; de 0 a 85% as outras três cores dividem a faixa em partes iguais.
+// (A cor vem do percentual; os pontos da nota seguem as faixas de NT_FAIXAS.bio.)
+const BIO_VERDE = 85, BIO_PASSO = BIO_VERDE / 3;
+const BIO_ESCALA = [[0, BIO_PASSO, '--st-perdido'], [BIO_PASSO, 2 * BIO_PASSO, '--st-devolvido'], [2 * BIO_PASSO, BIO_VERDE, '--st-andamento'], [BIO_VERDE, 100, '--st-ganho']];
+function bioCorPct(pct){ const v = Number(pct) || 0; return v > BIO_VERDE ? '--st-ganho' : v > 2 * BIO_PASSO ? '--st-andamento' : v > BIO_PASSO ? '--st-devolvido' : '--st-perdido'; }
 function bioSomar(rows){
   return rows.reduce((t, l) => { ['contratos', 'ok', 'perdeu', 'parado', 'contratos_ant', 'ok_ant'].forEach(k => { t[k] += Number(l[k]) || 0; }); return t; },
     { contratos: 0, ok: 0, perdeu: 0, parado: 0, contratos_ant: 0, ok_ant: 0 });
 }
 function bioPct(ok, contratos){ return contratos > 0 ? ntRound1(ok / contratos * 100) : 0; }
 function bioMedidorHtml(pct, pts){
-  const A = (v) => -Math.PI / 2 + v / 100 * Math.PI, cor = BIO_COR[pts];
+  const A = (v) => -Math.PI / 2 + v / 100 * Math.PI, cor = bioCorPct(pct);
   let svg = '';
-  [[0, 30, '--st-perdido'], [30, 50, '--st-devolvido'], [50, 70, '--st-andamento'], [70, 100, '--st-ganho']].forEach(([a, b, c]) => {
+  BIO_ESCALA.forEach(([a, b, c]) => {
     svg += `<path d="${ntArco(150, 150, A(a) + 0.012, A(b) - 0.012, 120, 92)}" style="fill:var(${c})" fill-opacity="0.22"/>`;
     if(pct > a){ const e = Math.min(pct, b); svg += `<path d="${ntArco(150, 150, A(a) + 0.012, A(e) - (e === b ? 0.012 : 0), 120, 92)}" style="fill:var(${c})"/>`; }
   });
   const q = [150 + 132 * Math.sin(A(pct)), 150 - 132 * Math.cos(A(pct))], q2 = [150 + 84 * Math.sin(A(pct)), 150 - 84 * Math.cos(A(pct))];
   svg += `<line x1="${q2[0].toFixed(1)}" y1="${q2[1].toFixed(1)}" x2="${q[0].toFixed(1)}" y2="${q[1].toFixed(1)}" style="stroke:var(--text)" stroke-width="2.5" stroke-linecap="round"/>`;
   svg += `<text x="150" y="132" text-anchor="middle" font-size="34" font-weight="600" style="fill:var(${cor})" data-bio-pct>${String(pct).replace('.', ',')}%</text><text x="150" y="154" text-anchor="middle" font-size="12" style="fill:var(--muted)">conversão da biometria</text>`;
-  [30, 50, 70].forEach(v => { svg += `<text x="${(150 + 132 * Math.sin(A(v))).toFixed(1)}" y="${(150 - 132 * Math.cos(A(v))).toFixed(1)}" text-anchor="middle" font-size="11" style="fill:var(--muted)">${v}%</text>`; });
+  [BIO_PASSO, 2 * BIO_PASSO, BIO_VERDE].forEach(v => { svg += `<text x="${(150 + 132 * Math.sin(A(v))).toFixed(1)}" y="${(150 - 132 * Math.cos(A(v))).toFixed(1)}" text-anchor="middle" font-size="11" style="fill:var(--muted)">${Math.round(v)}%</text>`; });
   return `<svg class="bioGauge" viewBox="0 0 300 190" role="img" aria-label="Conversão da biometria: ${String(pct).replace('.', ',')}%"><title>Conversão da biometria</title>${svg}</svg>`;
 }
 function bioKpisHtml(t, pct, pts){
@@ -22256,7 +22260,7 @@ function bioKpisHtml(t, pct, pts){
   const partes = [];
   if(ant !== null) partes.push(`${antRot}: ${f(ant)}% · ${dif >= 0 ? '+' : ''}${f(dif)} p.p. ${bioEstado.de ? 'no período' : 'no mês'}`);
   if(t.parado > 0 && t.contratos > 0) partes.push(`se os ${t.parado} em biometria convertessem: até ${f(bioPct(t.ok + t.parado, t.contratos))}%`);
-  return `<div class="bioKp"><div><span>Contratos que converteram</span><b>${t.ok} de ${t.contratos}</b></div><div><span>Nota da faixa</span><b style="color:var(${BIO_COR[pts]})">${pts} pontos</b></div>`
+  return `<div class="bioKp"><div><span>Contratos que converteram</span><b>${t.ok} de ${t.contratos}</b></div><div><span>Nota da faixa</span><b style="color:var(${bioCorPct(pct)})">${pts} pontos</b></div>`
     + `<div><span>Em biometria agora</span><b>${t.parado}</b></div><div><span>Perdidos na biometria</span><b>${t.perdeu}</b></div>`
     + (partes.length ? `<div class="bioLargo">${escapeHtml(partes.join(' · '))}</div>` : '') + `</div>`;
 }
@@ -22271,7 +22275,7 @@ function bioRankingHtml(rows, gestor){
   return `<div class="bioLeg"><span><i style="background:var(--st-ganho)"></i>Convertido (Biometria → Pedido)</span><span><i style="background:var(--st-andamento)"></i>Em biometria agora</span><span><i style="background:var(--st-perdido)"></i>Perdido na biometria</span><span><i style="background:var(--c-cinza-claro)"></i>Outros</span></div>`
     + lista.map(l => { const p = pct(l), pts = ntPontos('bio', p, false);
       return `<div class="bioRow"${gestor ? ` data-bio-vend="${l.neo_usuario_id}" title="Ver só ${escapeHtml(l.nome)}"` : ''}><div>${escapeHtml(l.nome)}<small>${escapeHtml(ntNomeOp(l.operacao))} · ${l.contratos} contratos</small></div>`
-        + `<div class="bioBarCol">${bioBarraHtml(l)}<small>${l.ok} convertidos · ${l.parado} em biometria · ${l.perdeu} perdidos</small></div><div class="bioPill" style="background:var(${BIO_COR[pts]})">${String(p).replace('.', ',')}%</div></div>`; }).join('')
+        + `<div class="bioBarCol">${bioBarraHtml(l)}<small>${l.ok} convertidos · ${l.parado} em biometria · ${l.perdeu} perdidos</small></div><div class="bioPill" style="background:var(${bioCorPct(p)})">${String(p).replace('.', ',')}%</div></div>`; }).join('')
     + '<p class="ntNota">Consultores com menos de 10 contratos no mês ficam fora do ranking (entram no geral).</p>';
 }
 function bioSelecao(rows){

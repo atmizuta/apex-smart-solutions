@@ -1,0 +1,27 @@
+// Testa a escala de cores da conversão da biometria (REGRAS_NEGOCIO.md §207): verde só acima de 85%, resto em partes iguais.
+const fs = require('fs');
+const { JSDOM } = require('jsdom');
+const html = fs.readFileSync('_template.html', 'utf8');
+const noScript = html.replace(/<script>[\s\S]*?<\/script>/g, '');
+const js = html.match(/<script>([\s\S]*?)<\/script>\s*<\/body>/)[1];
+const { window } = new JSDOM(noScript, { runScripts: 'outside-only', url: 'http://localhost/' });
+window.supabase = { createClient: () => ({ auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange: () => {}, signOut: async () => ({}) }, from: () => ({ select: () => ({ then: r => r({ data: [], error: null }) }) }), rpc: () => Promise.resolve({ data: [], error: null }) }) };
+window.XLSX = require('xlsx'); window.alert = () => {}; window.Chart = function(){}; window.TextDecoder = TextDecoder; window.fetch = async () => ({ json: async () => ({}) }); window.process = process;
+const t = `(() => { let ok = 0, fail = 0; const assert = (c, m) => { if(c) ok++; else { fail++; console.log('FALHOU:', m); } };
+  const cor = p => bioCorPct(p);
+  assert(cor(0) === '--st-perdido' && cor(28) === '--st-perdido', 'até 28,3%: vermelho');
+  assert(cor(28.4) === '--st-devolvido' && cor(56.6) === '--st-devolvido', '28,3 a 56,7%: laranja');
+  assert(cor(56.7) === '--st-andamento' && cor(85) === '--st-andamento', '56,7 a 85%: amarelo (85 ainda não é verde)');
+  assert(cor(85.1) === '--st-ganho' && cor(100) === '--st-ganho', 'acima de 85%: verde');
+  [70, 80, 84.9, 85].forEach(v => assert(cor(v) !== '--st-ganho', v + '% não é verde'));
+  const larg = BIO_ESCALA.slice(0, 3).map(([a, b]) => b - a);
+  assert(Math.abs(larg[0] - larg[1]) < 1e-9 && Math.abs(larg[1] - larg[2]) < 1e-9, 'três faixas não verdes com a mesma largura');
+  assert(BIO_ESCALA[3][0] === 85 && BIO_ESCALA[3][1] === 100 && BIO_ESCALA[3][2] === '--st-ganho', 'verde de 85 a 100');
+  const svg = bioMedidorHtml(90, 10);
+  assert(svg.includes('data-bio-pct') && svg.indexOf('--st-ganho') > 0 && /fill:var\\(--st-ganho\\)" data-bio-pct>90%/.test(svg), 'medidor 90%: texto verde');
+  assert(/>28%<\\/text>/.test(svg) && />57%<\\/text>/.test(svg) && />85%<\\/text>/.test(svg) && !/>70%<\\/text>/.test(svg), 'marcas do arco em 28, 57 e 85');
+  const s75 = bioMedidorHtml(75, 8);
+  assert(/fill:var\\(--st-andamento\\)" data-bio-pct>75%/.test(s75), '75% (que dava 8 pontos) agora é amarelo, não verde');
+  assert(bioKpisHtml({ ok: 3, contratos: 4, perdeu: 0, parado: 0, contratos_ant: 0, ok_ant: 0 }, 75, 8).includes('color:var(--st-andamento)'), 'cor da nota segue o percentual');
+  console.log('--- RESULTADO:', ok, 'passaram,', fail, 'falharam ---'); process.exit(fail ? 1 : 0); })();`;
+window.eval(js + t);
