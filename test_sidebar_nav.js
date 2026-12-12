@@ -30,9 +30,9 @@ function assert(cond, msg){ if(cond){ ok++; } else { fail++; console.log('FALHOU
 const nav = document.getElementById('tabsNav');
 assert(nav !== null, 'nav (id=tabsNav) existe');
 assert(!!nav.closest('aside.sidebar'), 'nav fica dentro do menu lateral (aside.sidebar)');
-assert(document.querySelectorAll('#tabsNav .navGroupLabel').length >= 4, 'menu tem pelo menos 4 grupos (Visão geral/Vendas/Ferramentas/Administração)');
+assert(document.querySelectorAll('#tabsNav .navGroupLabel').length >= 4, 'menu tem pelo menos 4 grupos (§200: Início/Pedidos/Consultas/Gestão/Administração/Conta)');
 const rotulos = Array.from(document.querySelectorAll('#tabsNav .navGroupLabel')).map(g => g.textContent.trim());
-assert(['Visão geral', 'Vendas', 'Ferramentas', 'Administração'].every(r => rotulos.includes(r)), 'grupos com os nomes certos (' + rotulos.join(', ') + ')');
+assert(['Início', 'Pedidos', 'Consultas', 'Gestão', 'Administração', 'Conta'].every(r => rotulos.includes(r)), 'grupos com os nomes certos (' + rotulos.join(', ') + ')');
 
 // ===== 2) Troca de aba continua funcionando (data-tab / .panel.active) =====
 const btnProducao = document.querySelector('#tabsNav button[data-tab="producao"]');
@@ -40,14 +40,15 @@ const btnBusca = document.querySelector('#tabsNav button[data-tab="busca"]');
 const btnBiometria = document.querySelector('#tabsNav button[data-tab="biometria"]');
 assert(btnProducao.classList.contains('active'), 'Dashboard (producao) começa como aba ativa');
 btnBusca.click();
-assert(btnBusca.classList.contains('active'), 'clicar em Buscar Clientes marca o botão como ativo');
+const paiClientes = document.querySelector('#tabsNav .navPai[data-nav-grupo="clientes"]');
+assert(paiClientes.classList.contains('active'), '§200: clicar em Buscar clientes marca o item-pai do grupo como ativo');
 assert(!btnProducao.classList.contains('active'), 'Dashboard perde o estado ativo ao trocar de aba');
 assert(document.getElementById('panel-busca').classList.contains('active'), 'painel de busca fica visível (.active)');
 assert(!document.getElementById('panel-producao').classList.contains('active'), 'painel de produção deixa de ficar visível');
 
 // ===== 3) Clicar num rótulo de grupo não troca de aba =====
 document.querySelector('#tabsNav .navGroupLabel').click();
-assert(btnBusca.classList.contains('active') && document.getElementById('panel-busca').classList.contains('active'), 'clicar no rótulo de grupo não muda a aba');
+assert(paiClientes.classList.contains('active') && document.getElementById('panel-busca').classList.contains('active'), 'clicar no rótulo de grupo não muda a aba');
 btnBiometria.click();
 assert(btnBiometria.classList.contains('active') && document.getElementById('panel-biometria').classList.contains('active'), 'troca para Biometria funciona');
 

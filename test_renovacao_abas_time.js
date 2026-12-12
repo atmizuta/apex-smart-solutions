@@ -21,7 +21,7 @@ require('./renovacao_test_harness.js').rodar(`
   rnAplicarPermissao();
   document.querySelector('#dashFunil [data-tab="funil"]').click();
   await espera(30);
-  assert(document.querySelector('#tabsNav button[data-tab="funil"]').classList.contains('active'), 'os demais continuam indo ao Funil');
+  assert(document.getElementById('panel-funil').classList.contains('active') && document.querySelector('#tabsNav .navPai[data-nav-grupo="clientes"]').classList.contains('active'), 'os demais continuam indo ao Funil (§200: sub-aba de Buscar clientes)');
   currentUser = { id: 'u-adm', nome: 'Zzadm Teste', role: 'admin', operacao: 'apex', equipe: null };
   rnAplicarPermissao();
   document.querySelector('#dashFunil [data-tab="funil"]').click();

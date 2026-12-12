@@ -134,6 +134,11 @@
     transition:transform var(--dur) var(--ease-out),height var(--dur) var(--ease-out),opacity var(--dur-fast);}
   .sbIndicator.on{opacity:1;}
   /* grupos do menu (ideia do menu lateral do chefe, 27/09) */
+  /* §200: menu por tarefa — itens-pai, faixa de seções no topo das telas e Mesa do Supervisor como item próprio */
+  nav.tabs .navPai{display:block;}
+  .navSubBar{--ml-ink:var(--c-grafite);--ml-ink-2:var(--c-grafite);--ml-surface:var(--c-branco);--ml-surface-3:var(--c-cinza-claro);margin:0 0 var(--space-4);}
+  #kbAbas [data-kb-aba="mesa"]{display:none !important;}
+  #panel-meusleads.modoMesa #kbAbas{display:none !important;}
   nav.tabs .navGroupLabel{font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.12em;color:rgba(255,255,255,.5);font-weight:600;padding:var(--space-4) 12px var(--space-1);white-space:nowrap;}
   nav.tabs .navGroupLabel:first-of-type{padding-top:var(--space-1);}
   body.sbCollapsed nav.tabs .navGroupLabel{font-size:0;padding:var(--space-2) 0;border-top:1px solid rgba(255,255,255,.12);margin:var(--space-2) var(--space-2) 0;}
@@ -1301,6 +1306,7 @@
   .rnVisoes{display:flex;flex-wrap:wrap;gap:6px;margin:var(--space-3) 0;}
   .rnVisaoBt{border:0;border-radius:999px;padding:7px 14px;background:var(--ml-surface);font:inherit;font-weight:600;font-size:var(--fs-sm);color:var(--ml-ink-2);cursor:pointer;}
   .rnVisaoBt b{margin-left:4px;opacity:.7;font-variant-numeric:tabular-nums;}
+  .emRevBts{display:flex;gap:var(--space-2);justify-content:flex-end;flex-wrap:wrap;margin-top:var(--space-4);}
   .rnVisaoBt.on{background:var(--ml-ink);color:var(--ml-surface);}
   .rnVisaoBt.late b{color:var(--ml-late);opacity:1;}.rnVisaoBt.on.late b{color:inherit;}
   .rnMaisFiltros{display:flex;flex-wrap:wrap;gap:var(--space-3);background:var(--ml-surface);border:1px solid var(--c-linha-forte);border-radius:var(--radius-lg);padding:var(--space-3);margin-bottom:var(--space-3);}
@@ -2019,50 +2025,49 @@
     </div>
     <nav class="tabs" id="tabsNav" aria-label="Menu principal">
       <span class="sbIndicator" id="sbIndicator" aria-hidden="true"></span>
-      <div class="navGroupLabel">Visão geral</div>
+      <!-- §200: menu reorganizado por tarefa. Os botões de aba continuam existindo (dentro de .navMembros, escondido) porque todas as
+           permissões e atalhos do painel falam com eles; cada item "navPai" abre o primeiro membro visível do grupo e a faixa de
+           seções (.navSubBar) no topo de cada tela leva aos outros. Ver navSincronizar(). -->
+      <div class="navGroupLabel">Início</div>
       <button data-tab="producao" id="tabBtnProducao" class="active" data-sub="Vendas, contratos e ranking do time"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg><span class="sbLabel">Dashboard</span></button>
-      <!-- 08/10/2026, seção 76 (v2 em 09/10, seção 77): Boletim da Manhã — admin/supervisor, resumo do dia anterior. -->
-      <button data-tab="boletim" id="tabBtnBoletim" style="display:none" data-sub="Resumo do dia anterior para a supervisão"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3"/><path d="m5.6 6.6 1.4 1.4"/><path d="m18.4 6.6-1.4 1.4"/><path d="M3 14h2"/><path d="M19 14h2"/><path d="M7 14a5 5 0 0 1 10 0"/><path d="M3 18h18"/><path d="M8 21h8"/></svg><span class="sbLabel">Boletim da Manhã</span></button>
-      <!-- 15/10/2026, seção 87: Discador automático do ProContact — admin/supervisor -->
-      <button data-tab="discador" id="tabBtnDiscador" style="display:none" data-sub="Ritmo, consultores e mailing do discador automático"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/><path d="M15 3v6h6"/></svg><span class="sbLabel">Discador</span></button>
-      <!-- §166: Movimentações dos pedidos (APIs da Xeotech) — admin/supervisor; supervisor vê só a operação dele -->
-      <button data-tab="movpedidos" id="tabBtnMovPedidos" style="display:none" data-sub="Movimentações no NEO, tempo por etapa e vendas perdidas"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg><span class="sbLabel">Movimentações</span></button>
-      <!-- 20/10/2026, seção 102: Base de Mailing — admin/supervisor -->
-      <button data-tab="mailing" id="tabBtnMailing" style="display:none" data-sub="Filtrar e exportar mailing no layout do ProContact"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v12H4z"/><path d="M4 7l8 6 8-6"/></svg><span class="sbLabel">Mailing</span></button>
-      <!-- 12/11/2026, §149: TV Vendas — ranking de conversão ao vivo para a TV da sala (admin/supervisor da Apex) -->
-      <button data-tab="tvvendas" id="tabBtnTvVendas" style="display:none" data-sub="Ranking de conversão ao vivo para a TV da sala"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8M12 18v3"/></svg><span class="sbLabel">TV Vendas</span></button>
       <button data-tab="meusleads" id="tabBtnMeusLeads" style="display:none" data-sub="Pegue e classifique os leads das campanhas"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="7" rx="1"/></svg><span class="sbLabel">Meus leads</span></button>
       <button data-tab="renovacao" id="tabBtnRenovacao" style="display:none" data-sub="Carteira de renovação, retornos e resumo do time"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4h-4"/></svg><span class="sbLabel">Renovação</span></button>
-      <div class="navGroupLabel">Vendas</div>
-      <button data-tab="busca" data-sub="Base de clientes por razão social, CNPJ ou telefone"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="sbLabel">Buscar Clientes</span></button>
-      <button data-tab="proposta" id="tabBtnProposta" data-sub="Proposta avulsa e análise de fatura"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg><span class="sbLabel">Gerar Proposta</span></button>
-      <button data-tab="funil" id="tabBtnFunil" data-sub="Negociações em andamento, por estágio"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg><span class="sbLabel">Funil</span></button>
-      <!-- Portabilidade: controle do SMS da Anatel (cliente que vem de outra operadora precisa responder SIM). Consultor vê só os seus; admin/supervisor veem todos. -->
-      <button data-tab="portabilidade" id="tabBtnPortabilidade" style="display:none" data-sub="Controle do SMS da Anatel dos clientes de portabilidade"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h11l-3-3"/><path d="M17 17H6l3 3"/></svg><span class="sbLabel">Portabilidade</span></button>
-      <!-- §194: Pendências do dia (portabilidade da Claro, devolvidos e biometria do NEO) — obrigação diária do consultor -->
-      <button data-tab="pendencias" id="tabBtnPendencias" style="display:none" data-sub="Portabilidades pendentes, devolvidos e biometria para tratar hoje"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span class="sbLabel">Pendências</span></button>
-      <!-- §157/§163: Consultar sócios — operações Apex e Campinas; o time da Renovação usa a aba Sócios da ficha -->
-      <button data-tab="socios" id="tabBtnSocios" style="display:none" data-sub="CPF e telefones dos sócios de qualquer CNPJ"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span class="sbLabel">Consultar sócios</span></button>
-      <!-- 30/09/2026: aba só do consultor (vê apenas os pedidos dele). Admin/supervisor seguem com "Pedidos em Alerta" no Dashboard. Ver seção 53 do REGRAS_NEGOCIO.md. -->
-      <button data-tab="pedidosparados" id="tabBtnPedidosParados" style="display:none" data-sub="Seus pedidos parados, agenda e oportunidades"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="sbLabel">Pedidos Parados</span></button>
-      <button data-tab="agenda" id="tabBtnAgenda" data-sub="Seus retornos do mês"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/></svg><span class="sbLabel">Agenda</span></button>
-      <!-- 07/10/2026, seção 73: "Minhas anotações" — tudo o que o consultor anotou no Caderno, busca e filtros. Todos os perfis veem só as próprias. -->
-      <button data-tab="anotacoes" id="tabBtnAnotacoes" data-sub="Tudo o que você anotou no Caderno"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6"/><path d="M9 17h6"/><path d="M9 9h1"/></svg><span class="sbLabel">Anotações</span></button>
-      <div class="navGroupLabel">Ferramentas</div>
+      <button type="button" class="navPai" data-nav-grupo="agenda" data-sub="Retornos do mês e tudo o que você anotou no Caderno" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/></svg><span class="sbLabel">Agenda e anotações</span></button>
+      <div class="navGroupLabel">Pedidos</div>
+      <button type="button" class="navPai" data-nav-grupo="pedidos" data-sub="Pendências do dia, pedidos parados e portabilidade" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="sbLabel">Pedidos</span></button>
       <button data-tab="biometria" id="tabBtnBiometria" data-sub="Biometria facial do cliente"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12h.01"/><path d="M15 12h.01"/><path d="M10 15.5c.6.4 1.3.6 2 .6s1.4-.2 2-.6"/><path d="M12 3a9 9 0 0 0-9 9v6.5A2.5 2.5 0 0 0 5.5 21h0A2.5 2.5 0 0 0 8 18.5v-1a4 4 0 0 1 8 0v1a2.5 2.5 0 0 0 2.5 2.5h0a2.5 2.5 0 0 0 2.5-2.5V12a9 9 0 0 0-9-9z"/></svg><span class="sbLabel">Biometria</span></button>
-      <!-- 03/12/2026, §182: consulta de preços de aparelhos por marca, modelo e plano, com 12x e 24x -->
+      <div class="navGroupLabel">Consultas</div>
+      <button type="button" class="navPai" data-nav-grupo="clientes" data-sub="Base de clientes, sócios, proposta e funil" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="sbLabel">Buscar clientes</span></button>
       <button data-tab="aparelhos" id="tabBtnAparelhos" data-sub="Preço do aparelho por plano, em 12x e 24x"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg><span class="sbLabel">Aparelhos</span></button>
-      <!-- 28/09/2026 (pedido do usuário: "deixe a opcao de cada usuário conectar o seu email do
-           hostinger com a plataforma e faça o envio automatico") — aba pessoal de configurações,
-           por enquanto só com a conexão do e-mail (ver panel-config). -->
-      <button data-tab="config" id="tabBtnConfig" data-sub="Sua conexão de e-mail pra notificar clientes"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="sbLabel">Configurações</span></button>
-      <!-- §195: Manual do consultor (treinamento dentro do painel) -->
-      <button data-tab="ajuda" id="tabBtnAjuda" data-sub="Treinamento: passo a passo de cada tela e rotina diária"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><span class="sbLabel">Manual</span></button>
-      <div class="navGroupLabel">Administração</div>
-      <button data-tab="basedados" id="tabBtnBaseDados" style="display:none" data-sub="Base de clientes, mapas de cobertura e chaves"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></svg><span class="sbLabel">Upload Base</span></button>
-      <button data-tab="movimentacao" id="tabBtnMovimentacao" style="display:none" data-sub="Atualização do dashboard e movimentação da base"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M3 21v-5h5"/></svg><span class="sbLabel">Upload Dash</span></button>
-      <button data-tab="consultores" id="tabBtnConsultores" style="display:none" data-sub="Equipe e acessos"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span class="sbLabel">Usuários</span></button>
+      <div class="navGroupLabel">Gestão</div>
+      <button type="button" class="navPai" data-nav-especial="mesa" data-sub="Equipe, biometria e verificações do dia" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg><span class="sbLabel">Mesa do supervisor</span></button>
+      <button type="button" class="navPai" data-nav-grupo="boletim" data-sub="Resumo do dia anterior e movimentações dos pedidos" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3"/><path d="m5.6 6.6 1.4 1.4"/><path d="m18.4 6.6-1.4 1.4"/><path d="M3 14h2"/><path d="M19 14h2"/><path d="M7 14a5 5 0 0 1 10 0"/><path d="M3 18h18"/><path d="M8 21h8"/></svg><span class="sbLabel">Boletim e movimentações</span></button>
+      <button type="button" class="navPai" data-nav-grupo="aovivo" data-sub="Discador e ranking ao vivo para a TV da sala" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8M12 18v3"/></svg><span class="sbLabel">Time ao vivo</span></button>
       <button data-tab="fechamento" id="tabBtnFechamento" style="display:none" data-sub="Ativações do mês para comissionamento"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span class="sbLabel">Fechamento</span></button>
+      <div class="navGroupLabel">Administração</div>
+      <button type="button" class="navPai" data-nav-grupo="dados" data-sub="Upload da base e do dashboard, usuários e mailing" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></svg><span class="sbLabel">Base e acessos</span></button>
+      <div class="navGroupLabel">Conta</div>
+      <button data-tab="ajuda" id="tabBtnAjuda" data-sub="Treinamento: passo a passo de cada tela e rotina diária"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><span class="sbLabel">Manual</span></button>
+      <button data-tab="config" id="tabBtnConfig" data-sub="Sua conexão de e-mail pra notificar clientes"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="sbLabel">Configurações</span></button>
+      <div class="navMembros" id="navMembros" style="display:none" aria-hidden="true">
+        <button data-tab="agenda" id="tabBtnAgenda" data-sub="Seus retornos do mês"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/></svg><span class="sbLabel">Agenda</span></button>
+        <button data-tab="anotacoes" id="tabBtnAnotacoes" data-sub="Tudo o que você anotou no Caderno"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6"/><path d="M9 17h6"/><path d="M9 9h1"/></svg><span class="sbLabel">Anotações</span></button>
+        <button data-tab="pendencias" id="tabBtnPendencias" style="display:none" data-sub="Portabilidades pendentes, devolvidos e biometria para tratar hoje"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span class="sbLabel">Pendências</span></button>
+        <button data-tab="pedidosparados" id="tabBtnPedidosParados" style="display:none" data-sub="Seus pedidos parados, agenda e oportunidades"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="sbLabel">Pedidos Parados</span></button>
+        <button data-tab="portabilidade" id="tabBtnPortabilidade" style="display:none" data-sub="Controle do SMS da Anatel dos clientes de portabilidade"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h11l-3-3"/><path d="M17 17H6l3 3"/></svg><span class="sbLabel">Portabilidade</span></button>
+        <button data-tab="busca" data-sub="Base de clientes por razão social, CNPJ ou telefone"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="sbLabel">Buscar Clientes</span></button>
+        <button data-tab="socios" id="tabBtnSocios" style="display:none" data-sub="CPF e telefones dos sócios de qualquer CNPJ"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span class="sbLabel">Consultar sócios</span></button>
+        <button data-tab="proposta" id="tabBtnProposta" data-sub="Proposta avulsa e análise de fatura"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg><span class="sbLabel">Gerar Proposta</span></button>
+        <button data-tab="funil" id="tabBtnFunil" data-sub="Negociações em andamento, por estágio"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg><span class="sbLabel">Funil</span></button>
+        <button data-tab="boletim" id="tabBtnBoletim" style="display:none" data-sub="Resumo do dia anterior para a supervisão"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3"/><path d="m5.6 6.6 1.4 1.4"/><path d="m18.4 6.6-1.4 1.4"/><path d="M3 14h2"/><path d="M19 14h2"/><path d="M7 14a5 5 0 0 1 10 0"/><path d="M3 18h18"/><path d="M8 21h8"/></svg><span class="sbLabel">Boletim da Manhã</span></button>
+        <button data-tab="movpedidos" id="tabBtnMovPedidos" style="display:none" data-sub="Movimentações no NEO, tempo por etapa e vendas perdidas"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg><span class="sbLabel">Movimentações</span></button>
+        <button data-tab="discador" id="tabBtnDiscador" style="display:none" data-sub="Ritmo, consultores e mailing do discador automático"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/><path d="M15 3v6h6"/></svg><span class="sbLabel">Discador</span></button>
+        <button data-tab="tvvendas" id="tabBtnTvVendas" style="display:none" data-sub="Ranking de conversão ao vivo para a TV da sala"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8M12 18v3"/></svg><span class="sbLabel">TV Vendas</span></button>
+        <button data-tab="basedados" id="tabBtnBaseDados" style="display:none" data-sub="Base de clientes, mapas de cobertura e chaves"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></svg><span class="sbLabel">Upload Base</span></button>
+        <button data-tab="movimentacao" id="tabBtnMovimentacao" style="display:none" data-sub="Atualização do dashboard e movimentação da base"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M3 21v-5h5"/></svg><span class="sbLabel">Upload Dash</span></button>
+        <button data-tab="consultores" id="tabBtnConsultores" style="display:none" data-sub="Equipe e acessos"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span class="sbLabel">Usuários</span></button>
+        <button data-tab="mailing" id="tabBtnMailing" style="display:none" data-sub="Filtrar e exportar mailing no layout do ProContact"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v12H4z"/><path d="M4 7l8 6 8-6"/></svg><span class="sbLabel">Mailing</span></button>
+      </div>
     </nav>
     <div class="userbox">
       <div class="ubWho"><span class="name" id="ubName"></span><span class="role" id="ubRole"></span></div>
@@ -2193,6 +2198,7 @@
           <button type="button" data-rn-aba="resumo">Painel</button>
           <button type="button" data-rn-aba="futura" id="rnAbaFutura">Base futura</button>
           <button type="button" data-rn-aba="proposta">Proposta e fatura</button>
+          <button type="button" data-rn-aba="email">E-mails</button>
           <button type="button" data-rn-aba="atividade" id="rnAbaAtividade" style="display:none">Atividade do time</button>
         </nav>
         <select id="rnFConsultor" class="rnSel" aria-label="Consultor" style="display:none"></select>
@@ -2244,6 +2250,9 @@
       <div id="rnFutura" class="rnVisao" hidden></div>
       <div id="rnProposta" class="rnVisao" hidden></div>
       <div id="rnAtividade" class="rnVisao" hidden></div>
+      <div id="rnEmail" class="rnVisao" hidden></div>
+      <div class="overlay" id="emOvRev"><div class="modal" role="dialog" aria-modal="true" aria-label="Revisar e-mails"><div class="mHead"><button type="button" class="mClose" aria-label="Fechar">&times;</button><h2>Revisar e-mails</h2></div><div class="mBody"></div></div></div>
+      <div class="overlay" id="emOvCamp"><div class="modal" role="dialog" aria-modal="true" aria-label="Nova campanha de e-mail"><div class="mHead"><button type="button" class="mClose" aria-label="Fechar">&times;</button><h2>Nova campanha de e-mail</h2></div><div class="mBody"></div></div></div>
       <aside class="kbFicha" id="rnFicha" aria-label="Ficha do cliente"><div class="kbFichaCorpo" id="rnFichaCorpo"></div></aside>
     </section>
     <!-- FUNIL DE VENDAS (kanban — todos os perfis) -->
@@ -3341,7 +3350,7 @@
     <section class="panel" id="panel-ajuda">
       <div class="card">
         <h3 style="margin:0 0 4px">Manual do consultor</h3>
-        <p class="desc">Treinamento de uso do painel: o que cada tela é, quando usar e como fazer, com a rotina do dia no topo. Abas que não aparecem no seu menu não são do seu perfil.</p>
+        <p class="desc">Treinamento de uso do painel: o que cada tela é, quando usar e como fazer, com a rotina do dia no topo. Abas que não aparecem no seu menu não são do seu perfil. O menu é organizado por tarefa: <strong>Pedidos</strong> reúne Pendências do dia, Parados e Portabilidade; <strong>Buscar clientes</strong> reúne Base, Sócios e Proposta; <strong>Agenda e anotações</strong> reúne os retornos e o Caderno. Dentro de cada item, a faixa de seções no topo da tela troca de uma para outra.</p>
         <input type="search" id="ajBusca" placeholder="Buscar no manual (ex.: biometria, devolvido, agenda, ranking)" autocomplete="off">
         <div class="filterPills" id="ajPills" style="margin-top:10px">
           <button type="button" class="filterPill active" data-aj-pill="">Tudo</button>
@@ -4457,6 +4466,7 @@ function enterApp(){
     // mesmo clique que o consultor daria manualmente na aba, então já ativa a aba certa e carrega os
     // dados (ver listener de #tabsNav abaixo).
     // §165: consultor do time de Renovação abre direto na aba Renovação (o resto do pessoal continua no Dashboard de Produção)
+    navSincronizar();
     document.querySelector(`#tabsNav button[data-tab="${rnSoRenovacao() ? 'renovacao' : 'producao'}"]`).click();
     // seção 76: quem está em config.boletim.abre_sozinho vai direto para o boletim no 1º acesso do dia (a partir das 10h)
     bmAoEntrar().catch(err => console.error(err));
@@ -4655,6 +4665,121 @@ if(window.Chart && window.Chart.defaults && window.Chart.defaults.font){
   Chart.defaults.animation = ApexMotion.enabled ? { duration: 900, easing: 'easeOutQuart' } : false;
 }
 
+/* ============ MENU POR TAREFA — §200 ============
+   Cada grupo reúne abas que já existiam. Os botões de aba reais ficam em #navMembros (escondido) e continuam
+   recebendo todas as permissões (style.display) e os atalhos do painel; o item "navPai" do menu abre um deles
+   e uma faixa de seções (.navSubBar) no topo de cada tela leva aos outros. */
+const NAV_GRUPOS = {
+  agenda:   { membros: [['agenda', 'Agenda'], ['anotacoes', 'Anotações']] },
+  pedidos:  { membros: [['pendencias', 'Pendências do dia'], ['pedidosparados', 'Parados'], ['portabilidade', 'Portabilidade']] },
+  clientes: { membros: [['busca', 'Base'], ['socios', 'Sócios'], ['proposta', 'Proposta'], ['funil', 'Funil']] },
+  boletim:  { membros: [['boletim', 'Boletim da manhã'], ['movpedidos', 'Movimentações']] },
+  aovivo:   { membros: [['discador', 'Discador'], ['tvvendas', 'TV Vendas']] },
+  dados:    { membros: [['basedados', 'Upload base'], ['movimentacao', 'Upload dash'], ['consultores', 'Usuários'], ['mailing', 'Mailing']] },
+};
+const navEstado = { abrindoMesa: false, ultimo: {}, agendado: false };
+function navBtn(tab){ return document.querySelector('#tabsNav button[data-tab="' + tab + '"]'); }
+function navMembroVisivel(tab){ const b = navBtn(tab); return !!b && b.style.display !== 'none'; }
+function navGrupoDe(tab){ return Object.keys(NAV_GRUPOS).find(g => NAV_GRUPOS[g].membros.some(m => m[0] === tab)) || null; }
+function navPaiBtn(gid){ return document.querySelector('#tabsNav .navPai[data-nav-grupo="' + gid + '"]'); }
+function navMesaBtn(){ return document.querySelector('#tabsNav .navPai[data-nav-especial="mesa"]'); }
+function navMontarFaixas(){
+  Object.keys(NAV_GRUPOS).forEach(gid => NAV_GRUPOS[gid].membros.forEach(([tab]) => {
+    const painel = document.getElementById('panel-' + tab);
+    if(!painel || painel.querySelector(':scope > .navSubBar')) return;
+    const nav = document.createElement('nav');
+    nav.className = 'kbSeg navSubBar'; nav.dataset.navGrupo = gid; nav.setAttribute('aria-label', 'Seções'); nav.style.display = 'none';
+    painel.insertBefore(nav, painel.firstChild);
+  }));
+}
+function navAtualizarFaixas(){
+  Object.keys(NAV_GRUPOS).forEach(gid => {
+    const vis = NAV_GRUPOS[gid].membros.filter(m => navMembroVisivel(m[0]));
+    document.querySelectorAll('.navSubBar[data-nav-grupo="' + gid + '"]').forEach(nav => {
+      const painel = nav.parentElement;
+      const atual = painel && painel.id ? painel.id.replace('panel-', '') : '';
+      const html = vis.map(([tab, rot]) => '<button type="button" data-nav-membro="' + tab + '" class="' + (tab === atual ? 'active' : '') + '">' + rot + '</button>').join('');
+      if(nav.dataset.html !== html){ nav.innerHTML = html; nav.dataset.html = html; }
+      nav.style.display = vis.length > 1 ? '' : 'none';
+    });
+  });
+}
+function navSincronizar(){
+  navEstado.agendado = false;
+  const nav = document.getElementById('tabsNav'); if(!nav) return;
+  const agencia = !!currentUser && currentUser.role === 'agencia';
+  Object.keys(NAV_GRUPOS).forEach(gid => {
+    const pai = navPaiBtn(gid); if(!pai) return;
+    const vis = NAV_GRUPOS[gid].membros.filter(m => navMembroVisivel(m[0]));
+    const mostrar = !agencia && vis.length > 0 ? '' : 'none';
+    if(pai.style.display !== mostrar) pai.style.display = mostrar;
+    // selo: soma os números dos membros (ex.: pendências abertas)
+    const soma = NAV_GRUPOS[gid].membros.reduce((s, m) => { const b = navBtn(m[0]); const k = b && b.querySelector('.kbBadge'); return s + (k ? (parseInt(k.textContent, 10) || 0) : 0); }, 0);
+    let sel = pai.querySelector('.kbBadge');
+    if(!sel){ sel = document.createElement('span'); sel.className = 'kbBadge'; pai.appendChild(sel); }
+    const txt = soma ? String(soma) : '';
+    if(sel.textContent !== txt) sel.textContent = txt;
+  });
+  const mesa = navMesaBtn();
+  if(mesa){ const m = !agencia && typeof canSeeMesa === 'function' && canSeeMesa() ? '' : 'none'; if(mesa.style.display !== m) mesa.style.display = m; }
+  // rótulos de grupo: só aparecem se houver algum item visível até o próximo rótulo
+  let rotulo = null, algum = false;
+  const fecha = () => { if(rotulo){ const m = agencia ? 'none' : (algum ? '' : 'none'); if(rotulo.style.display !== m) rotulo.style.display = m; } };
+  [...nav.children].forEach(el => {
+    if(el.classList.contains('navGroupLabel')){ fecha(); rotulo = el; algum = false; }
+    else if(el.tagName === 'BUTTON' && el.style.display !== 'none') algum = true;
+  });
+  fecha();
+  navAtualizarFaixas();
+}
+function navAgendar(){ if(navEstado.agendado) return; navEstado.agendado = true; setTimeout(navSincronizar, 0); }
+function navAbrirGrupo(gid){
+  const vis = NAV_GRUPOS[gid].membros.filter(m => navMembroVisivel(m[0]));
+  if(!vis.length) return;
+  const lembrado = navEstado.ultimo[gid];
+  const alvo = vis.find(m => m[0] === lembrado) || vis[0];
+  navBtn(alvo[0]).click();
+}
+function navAbrirMesa(){
+  const ml = navBtn('meusleads'); if(!ml) return;
+  navEstado.abrindoMesa = true; kbEstado.aba = 'mesa';
+  try{ ml.click(); kbTrocarAba('mesa'); } finally { navEstado.abrindoMesa = false; }
+  navMarcarAtivo('meusleads', true);
+}
+function navMarcarAtivo(tab, mesa){
+  const nav = document.getElementById('tabsNav');
+  const painelLeads = document.getElementById('panel-meusleads');
+  if(painelLeads) painelLeads.classList.toggle('modoMesa', !!mesa && tab === 'meusleads');
+  const gid = navGrupoDe(tab);
+  let alvo = null;
+  if(mesa && tab === 'meusleads') alvo = navMesaBtn();
+  else if(gid){ alvo = navPaiBtn(gid); navEstado.ultimo[gid] = tab; }
+  if(alvo){
+    nav.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+    alvo.classList.add('active');
+    moverIndicadorMenu(alvo);
+    const ind = document.getElementById('sbIndicator'); if(ind) ind.dataset.tab = (mesa && tab === 'meusleads') ? 'mesa' : tab;
+    if(mesa) atualizarCabecalhoPagina(alvo);
+  }
+  document.querySelectorAll('.navSubBar button[data-nav-membro]').forEach(b => b.classList.toggle('active', b.dataset.navMembro === tab));
+}
+navMontarFaixas();
+document.getElementById('tabsNav').addEventListener('click', function(e){
+  const pai = e.target.closest('.navPai');
+  if(pai){
+    if(pai.dataset.navEspecial === 'mesa') navAbrirMesa();
+    else if(pai.dataset.navGrupo) navAbrirGrupo(pai.dataset.navGrupo);
+    return;
+  }
+});
+document.getElementById('appMain').addEventListener('click', function(e){
+  const b = e.target.closest('.navSubBar button[data-nav-membro]');
+  if(b){ const m = navBtn(b.dataset.navMembro); if(m) m.click(); }
+});
+if(typeof MutationObserver === 'function'){
+  new MutationObserver(() => navAgendar()).observe(document.getElementById('tabsNav'), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['style'] });
+}
+
 /* ============ TABS ============ */
 document.getElementById('tabsNav').addEventListener('click', function(e){
   const btn = e.target.closest('button[data-tab]');
@@ -4680,7 +4805,7 @@ document.getElementById('tabsNav').addEventListener('click', function(e){
   if(btn.dataset.tab === 'producao'){ dashAbas.escolhida = false; loadProducaoDashboard(); ntAbrir(); }
     if(btn.dataset.tab === 'meusleads'){
       if(cvSoConversao()) kbTrocarAba('conversao');
-      else { kbCarregar(); kbAgendar(); if(kbEstado.aba === 'conversao') cvCarregar(); if(kbEstado.aba === 'mesa') loadMesa(true); }
+      else { if(kbEstado.aba === 'mesa' && !navEstado.abrindoMesa) kbTrocarAba(kbAbaInicial()); kbCarregar(); kbAgendar(); if(kbEstado.aba === 'conversao') cvCarregar(); if(kbEstado.aba === 'mesa') loadMesa(true); }
     }
   if(btn.dataset.tab === 'fechamento') loadFechamento();
   if(btn.dataset.tab === 'config') carregarEmailConfigStatus();
@@ -4700,6 +4825,11 @@ document.getElementById('tabsNav').addEventListener('click', function(e){
   if(btn.dataset.tab === 'pendencias') pdCarregar();
   if(btn.dataset.tab === 'ajuda') ajAbrir();
   pdAtualizarBanner();
+});
+// §200: depois do tratamento acima, o item-pai do grupo (ou a Mesa) é que fica marcado no menu
+document.getElementById('tabsNav').addEventListener('click', function(e){
+  const btn = e.target.closest('button[data-tab]');
+  if(btn) navMarcarAtivo(btn.dataset.tab, false);
 });
 
 // 28/09/2026: o menu lateral do chefe (27/09, com gaveta/hambúrguer no celular) foi substituído pelo
@@ -4959,7 +5089,7 @@ async function rnCarregar(){
   rnAtualizarBadge();
   rnRender();
 }
-const RN_VISAO_ID = { hoje: 'rnHoje', carteira: 'rnCarteira', kanban: 'rnKanban', resumo: 'rnResumo', proposta: 'rnProposta', atividade: 'rnAtividade', futura: 'rnFutura' };
+const RN_VISAO_ID = { hoje: 'rnHoje', carteira: 'rnCarteira', kanban: 'rnKanban', resumo: 'rnResumo', proposta: 'rnProposta', atividade: 'rnAtividade', futura: 'rnFutura', email: 'rnEmail' };
 function rnMostrarAba(aba){
   document.querySelectorAll('#rnAbas [data-rn-aba]').forEach(b => b.classList.toggle('active', b.dataset.rnAba === aba));
   Object.entries(RN_VISAO_ID).forEach(([k, id]) => { const el = document.getElementById(id); if(el) el.hidden = k !== aba; });
@@ -4991,7 +5121,327 @@ function rnRender(){
   if(rnEstado.aba === 'proposta') rnMoverProposta(true);
   if(rnEstado.aba === 'atividade' && typeof rnRenderAtividade === 'function') rnRenderAtividade();
   if(rnEstado.aba === 'futura' && typeof rnFuturaAbrir === 'function') rnFuturaAbrir();
+  if(rnEstado.aba === 'email') emRender();
 }
+
+/* ============ E-MAILS EM FILA — §201 ============
+   Aba "E-mails" da Renovação: o consultor revisa os e-mails da própria carteira (libera ou bloqueia cada um),
+   escolhe um modelo (renovação, banda larga, incremento) e coloca na fila. O envio é feito no servidor, aos poucos,
+   pelo Hostinger do próprio consultor (Edge Function processar-fila-email): seg-sex 8h-18h, 20/h, 100/dia. */
+const EM_LIMITE_DIA = 100;
+const EM_MODELOS = {
+  renovacao: {
+    rotulo: 'Renovação contratual',
+    assunto: 'Claro Empresas - Renovação Contratual',
+    corpo: 'Olá, {{cliente}}, tudo bem?\n\nSou {{consultor}}, consultor(a) Claro Empresas, e passei a cuidar da carteira da sua empresa. Estou entrando em contato porque o contrato está no período de renovação.\n\nA renovação é a melhor hora para revisar o que a empresa usa e aproveitar as condições vigentes. Posso preparar uma proposta sem compromisso.\n\nSe preferir, responda este e-mail ou me chame no {{telefone}}.\n\n' + 'Um abraço,\n{{consultor}}\nClaro Empresas | Apex Smart Solutions'
+  },
+  banda_larga: {
+    rotulo: 'Banda larga (internet fixa)',
+    assunto: 'Claro Empresas - Oportunidade Internet Fixa',
+    corpo: 'Olá, {{cliente}}, tudo bem?\n\nSou {{consultor}}, consultor(a) Claro Empresas responsável pela conta da sua empresa. Vi que vocês já contam com nossas soluções móveis e que há possibilidade de levar também a internet fixa da Claro até o seu endereço, com velocidade e estabilidade para o dia a dia da empresa.\n\nTer linhas e internet com a mesma operadora simplifica o atendimento e a fatura. Posso confirmar a disponibilidade no endereço de vocês e enviar uma proposta?\n\nÉ só responder este e-mail ou falar comigo no {{telefone}}.\n\n' + 'Um abraço,\n{{consultor}}\nClaro Empresas | Apex Smart Solutions'
+  },
+  incremento: {
+    rotulo: 'Incremento de linhas e soluções',
+    assunto: 'Claro Empresas - Turbine o seu contrato',
+    corpo: 'Olá, {{cliente}}, tudo bem?\n\nSou {{consultor}}, consultor(a) Claro Empresas responsável pela sua carteira. Se a equipe cresceu ou a empresa precisa de mais estrutura, consigo turbinar o seu contrato:\n\n• Mais linhas móveis, com condições especiais para o seu plano atual\n• Conecta, para manter a empresa e a equipe sempre conectadas\n• Link dedicado, internet exclusiva e estável para operações que não podem parar\n• PABX em nuvem, com ramais, filas e atendimento profissional sem equipamento no escritório\n• Soluções digitais: Microsoft 365, Google Workspace, Site Pronto e Claro Monitor\n\nPosso levantar o que faz sentido para o seu negócio e montar uma proposta, sem compromisso.\n\nResponda este e-mail ou me chame no {{telefone}}.\n\n' + 'Um abraço,\n{{consultor}}\nClaro Empresas | Apex Smart Solutions'
+  }
+};
+const EM_ROTULO = { revisar: 'A revisar', liberado: 'Liberado', bloqueado: 'Bloqueado', recebido: 'Enviado há menos de 30 dias', na_fila: 'Na fila', descadastrado: 'Descadastrado', sem_email: 'Sem e-mail', invalido: 'E-mail inválido' };
+const EM_BADGE = { liberado: 'apto', bloqueado: 'naoapto', invalido: 'naoapto', descadastrado: 'naoapto', revisar: 'neutro', recebido: 'neutro', na_fila: 'neutro', sem_email: 'neutro' };
+const EM_ALERTA = { setor: 'Parece e-mail de setor (contabilidade, financeiro, fiscal…)', dominio: 'Domínio com possível erro de digitação', repetido: 'Mesmo e-mail em mais de um cliente' };
+const EM_FILTROS = [['revisar', 'A revisar'], ['liberados', 'Liberados'], ['bloqueados', 'Bloqueados'], ['alerta', 'Com alerta'], ['sem', 'Sem e-mail válido'], ['todos', 'Todos']];
+const emEstado = { fx: { linhas: '', apto: '', bl: '', cidade: '' }, consultor: null, lista: null, resumo: [], filtro: 'revisar', busca: '', sel: new Set(), carregando: false, erro: '', limite: 100, rev: null, camp: { tipo: 'renovacao', assunto: '', corpo: '', fds: false } };
+
+function emSituacao(r){
+  if(!r.email) return 'sem_email';
+  if(r.alerta === 'formato') return 'invalido';
+  if(r.optout) return 'descadastrado';
+  if(r.liberacao === 'bloqueado') return 'bloqueado';
+  if(r.liberacao === 'liberado') return r.recebido_30d ? 'recebido' : (r.na_fila ? 'na_fila' : 'liberado');
+  return 'revisar';
+}
+function emTexto(t, r){
+  const nome = (r && (r.razao_social || r.nome_adm)) || 'sua empresa';
+  const cfg = (typeof emailConfigAtual !== 'undefined' && emailConfigAtual) || {};
+  return String(t || '').replace(/\{\{\s*cliente\s*\}\}/g, nome)
+    .replace(/\{\{\s*consultor\s*\}\}/g, cfg.nome_exibicao || (typeof currentUser !== 'undefined' && currentUser && currentUser.nome) || 'seu consultor')
+    .replace(/\{\{\s*telefone\s*\}\}/g, cfg.telefone || '');
+}
+function emHtmlCorpo(t){
+  return '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2933;max-width:600px">'
+    + escapeHtml(t).split(/\n{2,}/).map(p => '<p style="margin:0 0 14px">' + p.replace(/\n/g, '<br>') + '</p>').join('') + '</div>';
+}
+function emSomenteLeitura(){ return rnGestor() && !!emEstado.consultor && emEstado.consultor !== currentUser.id; }
+async function emPaginar(nome, args){
+  const out = [];
+  for(let i = 0; i < 20000; i += 1000){
+    const { data, error } = await sb.rpc(nome, args).range(i, i + 999);
+    if(error) throw error;
+    out.push(...(data || []));
+    if(!data || data.length < 1000) break;
+  }
+  return out;
+}
+async function emCarregar(){
+  if(emEstado.carregando) return;
+  emEstado.carregando = true;
+  try{
+    if(rnGestor() && emEstado.consultor === null && rnEstado.perfis.length) emEstado.consultor = rnEstado.perfis[0].id;
+    const args = emEstado.consultor ? { p_consultor: emEstado.consultor } : {};
+    const [lista, resumo] = await Promise.all([emPaginar('email_carteira_lista', args), sb.rpc('email_resumo', args)]);
+    if(resumo.error) throw resumo.error;
+    emEstado.lista = lista; emEstado.resumo = resumo.data || []; emEstado.erro = '';
+    emEstado.sel.forEach(id => { const r = lista.find(x => x.carteira_id === id); if(!r || emSituacao(r) !== 'liberado') emEstado.sel.delete(id); });
+  }catch(e){ emEstado.lista = []; emEstado.erro = (e && e.message) || String(e); }
+  emEstado.carregando = false;
+  if(typeof emailConfigCarregada !== 'undefined' && !emailConfigCarregada && typeof carregarEmailConfigStatus === 'function'){ try{ await carregarEmailConfigStatus(); }catch(_e){} }
+  if(rnEstado.aba === 'email') emRender();
+}
+const EM_FX_LINHAS = [['', 'Linhas: todas'], ['1-5', '1 a 5 linhas'], ['6-10', '6 a 10 linhas'], ['11+', '11 ou mais'], ['sem', 'Sem informação']];
+const EM_FX_APTO = [['', 'Apto: todos'], ['APTO', 'Apto'], ['1 MÊS PARA APTO', '1 mês para apto'], ['2 MESES PARA APTO', '2 meses para apto'], ['NÃO APTO', 'Não apto'], ['INATIVO', 'Inativo']];
+const EM_FX_BL = [['', 'Banda larga: todos'], ['viavel_sem', 'Viável e sem fixa'], ['viavel', 'Viável'], ['tem', 'Já tem fixa'], ['inviavel', 'Sem viabilidade']];
+function emFxAtivos(){ return Object.values(emEstado.fx).filter(Boolean).length; }
+function emAtributos(r){
+  const x = emEstado.fx, n = r.linhas_voz;
+  if(x.linhas === '1-5' && !(n >= 1 && n <= 5)) return false;
+  if(x.linhas === '6-10' && !(n >= 6 && n <= 10)) return false;
+  if(x.linhas === '11+' && !(n >= 11)) return false;
+  if(x.linhas === 'sem' && n != null) return false;
+  if(x.apto && r.apto !== x.apto) return false;
+  if(x.bl === 'viavel_sem' && !(r.fixa_viavel && !r.tem_fixa)) return false;
+  if(x.bl === 'viavel' && !r.fixa_viavel) return false;
+  if(x.bl === 'tem' && !r.tem_fixa) return false;
+  if(x.bl === 'inviavel' && r.fixa_viavel) return false;
+  if(x.cidade && r.cidade !== x.cidade) return false;
+  return true;
+}
+function emFiltrada(comStatus = true){
+  const q = rnNorm(emEstado.busca || '');
+  return emEstado.lista.filter(r => {
+    if(!emAtributos(r)) return false;
+    if(!comStatus){ return !q || rnNorm([r.razao_social, r.nome_adm, r.email, r.cnpj_digits].join(' ')).includes(q); }
+    const s = emSituacao(r);
+    const f = emEstado.filtro;
+    if(f === 'revisar' && s !== 'revisar') return false;
+    if(f === 'liberados' && !['liberado', 'recebido', 'na_fila'].includes(s)) return false;
+    if(f === 'bloqueados' && !['bloqueado', 'descadastrado'].includes(s)) return false;
+    if(f === 'alerta' && !(r.alerta && !['sem_email', 'formato'].includes(r.alerta))) return false;
+    if(f === 'sem' && !['sem_email', 'invalido'].includes(s)) return false;
+    if(q && !rnNorm([r.razao_social, r.nome_adm, r.email, r.cnpj_digits].join(' ')).includes(q)) return false;
+    return true;
+  });
+}
+function emRender(){
+  const box = document.getElementById('rnEmail');
+  if(!box) return;
+  if(emEstado.lista === null){ box.innerHTML = '<p class="rnVazio">Carregando…</p>'; emCarregar(); return; }
+  const L = emEstado.lista, cont = {};
+  L.forEach(r => { const s = emSituacao(r); cont[s] = (cont[s] || 0) + 1; });
+  const liberados = (cont.liberado || 0) + (cont.recebido || 0) + (cont.na_fila || 0);
+  const validos = L.length - (cont.sem_email || 0) - (cont.invalido || 0);
+  const hoje = emEstado.resumo.length ? Number(emEstado.resumo[0].enviados_hoje || 0) : 0;
+  const cfg = typeof emailConfigAtual !== 'undefined' ? emailConfigAtual : null;
+  const semCfg = typeof emailConfigCarregada !== 'undefined' && emailConfigCarregada && (!cfg || cfg.ativo === false);
+  const vis = emFiltrada(), mostra = vis.slice(0, emEstado.limite);
+  const elegiveis = vis.filter(r => emSituacao(r) === 'liberado');
+  const marcados = elegiveis.filter(r => emEstado.sel.has(r.carteira_id)).length;
+  const leitura = emSomenteLeitura();
+  const cidades = [...new Set(L.map(r => r.cidade).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const sl = (id, ops, atual) => `<select id="${id}" class="rnSel" data-em-fx="${id}">${ops.map(([v, t]) => `<option value="${escapeHtml(v)}"${atual === v ? ' selected' : ''}>${escapeHtml(t)}</option>`).join('')}</select>`;
+  const filtros = `<div class="rnCartBarra">${sl('emFxLinhas', EM_FX_LINHAS, emEstado.fx.linhas)}${sl('emFxApto', EM_FX_APTO, emEstado.fx.apto)}${sl('emFxBl', EM_FX_BL, emEstado.fx.bl)}${sl('emFxCidade', [['', 'Cidade: todas']].concat(cidades.map(c => [c, c])), emEstado.fx.cidade)}${emFxAtivos() ? '<button type="button" class="kbBtn kbBtnG kbBtnSm" data-em-limpar>Limpar filtros</button>' : ''}</div>`;
+  const kpi = (n, t, sub) => `<div class="rnKpi"><span class="rnN">${n}</span><small>${t}</small>${sub ? `<span class="rnKpiSub">${sub}</span>` : ''}</div>`;
+  const seletor = rnGestor() ? `<div class="rnCartBarra"><select id="emConsultor" class="rnSel" aria-label="Consultor">${rnEstado.perfis.map(p => `<option value="${escapeHtml(p.id)}"${p.id === emEstado.consultor ? ' selected' : ''}>${escapeHtml(p.nome)}</option>`).join('')}</select><span class="kbMeta">Visão do gestor: só consulta. Quem libera e envia é o próprio consultor.</span></div>` : '';
+  box.innerHTML = seletor + (emEstado.erro ? `<p class="rnVazio">Não foi possível carregar: ${escapeHtml(emEstado.erro)}</p>` : '')
+    + (semCfg && !leitura ? '<p class="kbMeta">Conecte o seu e-mail Hostinger em <b>Configurações</b> para poder enviar. Enquanto isso, você já pode revisar a lista.</p>' : '')
+    + `<div class="rnKpis">${kpi(validos, 'Clientes com e-mail válido', 'de ' + L.length + ' na sua carteira')}${kpi(liberados, 'Liberados por você')}${kpi(cont.revisar || 0, 'A revisar')}${kpi(hoje + '/' + EM_LIMITE_DIA, 'Enviados hoje', 'seg-sex, 8h às 18h')}</div>`
+    + `<div class="rnCartBarra"><input type="search" id="emBusca" class="kbBusca" placeholder="Buscar empresa, e-mail ou CNPJ" autocomplete="off" value="${escapeHtml(emEstado.busca)}" aria-label="Buscar">`
+    + `<button type="button" class="kbBtn kbBtnP" data-em-revisar${cont.revisar && !leitura ? '' : ' disabled'}${leitura ? ' hidden' : ''}>Revisar e-mails (${cont.revisar || 0})</button>`
+    + `<button type="button" class="kbBtn kbBtnQ" data-em-campanha${liberados && !leitura ? '' : ' disabled'}${leitura ? ' hidden' : ''}>Nova campanha</button></div>`
+    + filtros + `<div class="rnVisoes">${EM_FILTROS.map(([k, t]) => `<button type="button" class="rnVisaoBt${emEstado.filtro === k ? ' on' : ''}" data-em-filtro="${k}">${t}</button>`).join('')}</div>`
+    + `<p class="kbMeta">${vis.length} cliente(s) nos filtros atuais.</p>`
+    + (vis.length
+      ? `<div class="rnTabelaCasa"><table class="rnTabela"><thead><tr><th>${leitura ? '' : `<input type="checkbox" data-em-todos aria-label="Marcar todos os liberados"${elegiveis.length && marcados === elegiveis.length ? ' checked' : ''}${elegiveis.length ? '' : ' disabled'}>`}</th><th>Cliente</th><th>E-mail</th><th>Situação</th><th></th></tr></thead><tbody>`
+        + mostra.map(r => {
+          const s = emSituacao(r), alerta = EM_ALERTA[r.alerta] || '';
+          const podeLib = ['revisar', 'bloqueado'].includes(s), podeBloq = ['revisar', 'liberado', 'recebido', 'na_fila'].includes(s);
+          return `<tr><td>${s === 'liberado' && !leitura ? `<input type="checkbox" data-em-sel="${r.carteira_id}"${emEstado.sel.has(r.carteira_id) ? ' checked' : ''} aria-label="Selecionar">` : ''}</td>`
+            + `<td>${escapeHtml(r.razao_social || r.nome_adm || '—')}<br><small class="kbMeta">${escapeHtml(r.cidade || '')}</small></td>`
+            + `<td>${escapeHtml(r.email || '—')}${alerta ? `<br><small class="kbMeta">⚠ ${escapeHtml(alerta)}</small>` : ''}</td>`
+            + `<td><span class="badge ${EM_BADGE[s]}">${EM_ROTULO[s]}</span></td>`
+            + `<td style="white-space:nowrap">${leitura ? '' : `${podeLib ? `<button type="button" class="kbBtn kbBtnQ kbBtnSm" data-em-lib="${escapeHtml(r.email)}">Liberar</button> ` : ''}${podeBloq ? `<button type="button" class="kbBtn kbBtnG kbBtnSm" data-em-bloq="${escapeHtml(r.email)}">Bloquear</button>` : ''}`}</td></tr>`;
+        }).join('')
+        + `</tbody></table></div>`
+        + (vis.length > mostra.length ? `<p class="kbMeta"><button type="button" class="kbBtn kbBtnQ kbBtnSm" data-em-mais>Mostrar mais (${vis.length - mostra.length})</button></p>` : '')
+      : '<p class="rnVazio">Nenhum cliente neste filtro.</p>')
+    + (marcados ? `<p class="kbMeta"><b>${emEstado.sel.size}</b> selecionado(s) para a campanha.</p>` : '')
+    + emCampanhasHtml();
+}
+function emCampanhasHtml(){
+  if(!emEstado.resumo.length) return '';
+  const st = { ativa: 'Enviando', pausada: 'Pausada', cancelada: 'Cancelada', concluida: 'Concluída' };
+  return '<h3 class="rnSubTitulo">Campanhas</h3><div class="rnTabelaCasa"><table class="rnTabela"><thead><tr><th>Criada</th><th>Modelo</th><th>Situação</th><th>Enviados</th><th>Na fila</th><th>Erros</th><th></th></tr></thead><tbody>'
+    + emEstado.resumo.map(c => `<tr><td>${escapeHtml(new Date(c.criado_em).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }))}</td>`
+      + `<td>${escapeHtml((EM_MODELOS[c.tipo] || {}).rotulo || c.tipo)}${c.fim_de_semana ? '<br><small class="kbMeta">inclui fim de semana</small>' : ''}</td>`
+      + `<td>${escapeHtml(st[c.status] || c.status)}${c.motivo_pausa ? `<br><small class="kbMeta">${escapeHtml(c.motivo_pausa)}</small>` : ''}</td>`
+      + `<td>${c.enviado} de ${c.total}</td><td>${c.pendente}</td><td>${c.erro}</td>`
+      + `<td style="white-space:nowrap">${emSomenteLeitura() ? '' : `${c.status === 'ativa' ? `<button type="button" class="kbBtn kbBtnQ kbBtnSm" data-em-acao="pausar" data-em-id="${c.campanha_id}">Pausar</button> ` : ''}${c.status === 'pausada' ? `<button type="button" class="kbBtn kbBtnQ kbBtnSm" data-em-acao="retomar" data-em-id="${c.campanha_id}">Retomar</button> ` : ''}${['ativa', 'pausada'].includes(c.status) ? `<button type="button" class="kbBtn kbBtnG kbBtnSm" data-em-acao="cancelar" data-em-id="${c.campanha_id}">Cancelar</button>` : ''}`}</td></tr>`).join('')
+    + '</tbody></table></div>';
+}
+async function emDecidir(emails, status){
+  const set = new Set(emails.map(e => String(e).toLowerCase()));
+  const antes = [];
+  emEstado.lista.forEach(r => { if(set.has(r.email)){ antes.push([r, r.liberacao]); r.liberacao = status; } });
+  if(status === 'bloqueado') antes.forEach(([r]) => emEstado.sel.delete(r.carteira_id));
+  const { error } = await sb.rpc('email_liberar', { p_emails: [...set], p_status: status });
+  if(error){ antes.forEach(([r, v]) => { r.liberacao = v; }); mostrarAviso('Não foi possível salvar: ' + error.message, 'erro'); return false; }
+  return true;
+}
+/* ---- modo revisão: um cliente por vez, → libera, ← bloqueia, ↓ pula ---- */
+function emAbrirRevisao(){
+  const vistos = new Map();
+  emEstado.lista.forEach(r => { if(emSituacao(r) === 'revisar'){ const v = vistos.get(r.email); if(v) v.n++; else vistos.set(r.email, { r, n: 1 }); } });
+  const itens = [...vistos.values()];
+  if(!itens.length){ mostrarAviso('Não há e-mails para revisar.', 'info'); return; }
+  emEstado.rev = { itens, i: 0, liberados: 0, bloqueados: 0 };
+  document.getElementById('emOvRev').classList.add('active');
+  emRevRender();
+}
+function emRevFechar(){
+  emEstado.rev = null;
+  fecharOverlay(document.getElementById('emOvRev'));
+  emRender();
+}
+function emRevRender(){
+  const ov = document.getElementById('emOvRev'), v = emEstado.rev;
+  if(!ov || !v) return;
+  const corpo = ov.querySelector('.mBody');
+  if(v.i >= v.itens.length){
+    corpo.innerHTML = `<p class="rnVazio">Revisão concluída: ${v.liberados} liberado(s) e ${v.bloqueados} bloqueado(s).</p><p style="text-align:center"><button type="button" class="kbBtn kbBtnP" data-em-rev-fechar>Fechar</button></p>`;
+    return;
+  }
+  const { r, n } = v.itens[v.i], alerta = EM_ALERTA[r.alerta];
+  corpo.innerHTML = `<p class="kbMeta">${v.i + 1} de ${v.itens.length}</p>`
+    + `<h3>${escapeHtml(r.razao_social || r.nome_adm || '—')}</h3>`
+    + `<p class="kbMeta">${escapeHtml([r.nome_adm, r.cidade].filter(Boolean).join(' · '))}${n > 1 ? ` · este e-mail aparece em ${n} clientes` : ''}</p>`
+    + `<p style="font-size:var(--fs-lg);word-break:break-all"><b>${escapeHtml(r.email)}</b></p>`
+    + (alerta ? `<p><span class="badge naoapto">⚠ ${escapeHtml(alerta)}</span></p>` : '')
+    + `<div class="emRevBts"><button type="button" class="kbBtn kbBtnG" data-em-rev="bloqueado">← Bloquear</button><button type="button" class="kbBtn kbBtnQ" data-em-rev="pular">↓ Pular</button><button type="button" class="kbBtn kbBtnP" data-em-rev="liberado">Liberar →</button></div>`;
+}
+async function emRevDecidir(acao){
+  const v = emEstado.rev;
+  if(!v || v.i >= v.itens.length) return;
+  if(acao !== 'pular'){
+    const ok = await emDecidir([v.itens[v.i].r.email], acao);
+    if(!ok) return;
+    if(acao === 'liberado') v.liberados++; else v.bloqueados++;
+  }
+  v.i++;
+  emRevRender();
+}
+/* ---- nova campanha ---- */
+function emAbrirCampanha(){
+  const sel = emEstado.lista.filter(r => emEstado.sel.has(r.carteira_id) && emSituacao(r) === 'liberado');
+  const todos = emFiltrada(false).filter(r => emSituacao(r) === 'liberado');
+  const base = sel.length ? sel : todos;
+  const c = emEstado.camp;
+  if(!c.assunto){ c.assunto = EM_MODELOS[c.tipo].assunto; c.corpo = EM_MODELOS[c.tipo].corpo; }
+  c.ids = base.map(r => r.carteira_id);
+  c.origem = sel.length ? 'selecionados' : (emFxAtivos() || emEstado.busca ? 'liberados dentro dos filtros atuais' : 'todos os liberados');
+  c.fds = false;
+  document.getElementById('emOvCamp').classList.add('active');
+  emCampRender();
+}
+function emCampRender(){
+  const ov = document.getElementById('emOvCamp'), c = emEstado.camp;
+  const exemplo = emEstado.lista.find(r => r.carteira_id === c.ids[0]) || {};
+  ov.querySelector('.mBody').innerHTML = `<p class="kbMeta">Destinatários: <b>${c.ids.length}</b> (${escapeHtml(c.origem)}). Entram na fila só os liberados, sem descadastro e sem e-mail nosso nos últimos 30 dias.</p>`
+    + `<div class="field"><label for="emCTipo">Modelo</label><select id="emCTipo">${Object.entries(EM_MODELOS).map(([k, m]) => `<option value="${k}"${c.tipo === k ? ' selected' : ''}>${escapeHtml(m.rotulo)}</option>`).join('')}</select></div>`
+    + `<div class="field"><label for="emCAssunto">Assunto</label><input id="emCAssunto" type="text" value="${escapeHtml(c.assunto)}"></div>`
+    + `<div class="field"><label for="emCCorpo">Mensagem <small>(use {{cliente}}, {{consultor}} e {{telefone}})</small></label><textarea id="emCCorpo" rows="12">${escapeHtml(c.corpo)}</textarea></div>`
+    + `<h4>Prévia</h4><div class="rnBloco" id="emCPrev" style="white-space:pre-wrap">${escapeHtml(emTexto(c.assunto, exemplo))}\n\n${escapeHtml(emTexto(c.corpo, exemplo))}</div>`
+    + `<label class="kbMeta" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="emCFds"${c.fds ? ' checked' : ''}> Enviar também aos sábados e domingos (das 8h às 18h)</label>`
+    + `<p class="kbMeta">Rodapé de descadastro automático. Envio ${c.fds ? 'todos os dias' : 'de segunda a sexta'}, das 8h às 18h, até 20 por hora e ${EM_LIMITE_DIA} por dia.</p>`
+    + `<div class="emRevBts"><button type="button" class="kbBtn kbBtnQ" data-em-teste>Enviar teste para mim</button><button type="button" class="kbBtn kbBtnP" data-em-enfileirar${c.ids.length ? '' : ' disabled'}>Colocar na fila</button></div>`;
+}
+function emCampPrev(){
+  const c = emEstado.camp, exemplo = emEstado.lista.find(r => r.carteira_id === c.ids[0]) || {};
+  const el = document.getElementById('emCPrev');
+  if(el) el.textContent = emTexto(c.assunto, exemplo) + '\n\n' + emTexto(c.corpo, exemplo);
+}
+async function emEnviarTeste(){
+  const c = emEstado.camp, cfg = emailConfigAtual;
+  if(!cfg || cfg.ativo === false){ mostrarAviso('Conecte o seu e-mail em Configurações antes de enviar.', 'erro'); return; }
+  const exemplo = emEstado.lista.find(r => r.carteira_id === c.ids[0]) || {};
+  const { data, error } = await sb.functions.invoke('send-email-lote', { body: { destinatarios: [{ email: cfg.email, nome: exemplo.razao_social || 'Cliente Teste' }], assunto: '[TESTE] ' + emTexto(c.assunto, exemplo), corpoHtml: emHtmlCorpo(emTexto(c.corpo, exemplo)), nomeConsultor: cfg.nome_exibicao || '' } });
+  const res = data && data.resultados && data.resultados[0];
+  if(error || !res || !res.ok) mostrarAviso('Falha no teste: ' + ((res && res.erro) || (error && error.message) || (data && data.error) || 'erro desconhecido'), 'erro');
+  else mostrarAviso('Teste enviado para ' + cfg.email + '. Confira a caixa de entrada.', 'ok');
+}
+async function emEnfileirar(){
+  const c = emEstado.camp;
+  if(!c.ids.length) return;
+  if(!confirm(`Colocar ${c.ids.length} cliente(s) na fila de envio? Os e-mails saem aos poucos, de segunda a sexta, das 8h às 18h.`)) return;
+  const { data, error } = await sb.rpc('email_criar_campanha', { p_tipo: c.tipo, p_assunto: c.assunto, p_corpo: c.corpo, p_carteira_ids: c.ids, p_fim_de_semana: !!c.fds });
+  if(error){ mostrarAviso('Não foi possível criar a campanha: ' + error.message, 'erro'); return; }
+  fecharOverlay(document.getElementById('emOvCamp'));
+  emEstado.sel.clear();
+  mostrarAviso(data && data.enfileirados ? `${data.enfileirados} e-mail(s) na fila. O envio começa no próximo horário útil.` : 'Nenhum cliente elegível: todos já receberam e-mail nos últimos 30 dias ou estão em outra fila.', data && data.enfileirados ? 'ok' : 'info');
+  emEstado.lista = null; emEstado.camp.assunto = '';
+  emRender();
+}
+async function emAcaoCampanha(id, acao){
+  if(acao === 'cancelar' && !confirm('Cancelar esta campanha? O que ainda não foi enviado será descartado.')) return;
+  const { error } = await sb.rpc('email_campanha_acao', { p_id: Number(id), p_acao: acao });
+  if(error){ mostrarAviso(error.message, 'erro'); return; }
+  const r = await sb.rpc('email_resumo');
+  if(!r.error) emEstado.resumo = r.data || [];
+  emRender();
+}
+document.getElementById('rnEmail').addEventListener('click', async e => {
+  const t = e.target;
+  const f = t.closest('[data-em-filtro]'); if(f){ emEstado.filtro = f.dataset.emFiltro; emEstado.limite = 100; emRender(); return; }
+  if(t.closest('[data-em-limpar]')){ emEstado.fx = { linhas: '', apto: '', bl: '', cidade: '' }; emEstado.limite = 100; emRender(); return; }
+  if(t.closest('[data-em-mais]')){ emEstado.limite += 200; emRender(); return; }
+  if(t.closest('[data-em-revisar]')){ emAbrirRevisao(); return; }
+  if(t.closest('[data-em-campanha]')){ emAbrirCampanha(); return; }
+  const lib = t.closest('[data-em-lib]'); if(lib){ if(await emDecidir([lib.dataset.emLib], 'liberado')) emRender(); return; }
+  const bq = t.closest('[data-em-bloq]'); if(bq){ if(await emDecidir([bq.dataset.emBloq], 'bloqueado')) emRender(); return; }
+  const ac = t.closest('[data-em-acao]'); if(ac){ emAcaoCampanha(ac.dataset.emId, ac.dataset.emAcao); return; }
+  const s = t.closest('[data-em-sel]'); if(s){ const id = Number(s.dataset.emSel); if(s.checked) emEstado.sel.add(id); else emEstado.sel.delete(id); emRender(); return; }
+  if(t.closest('[data-em-todos]')){ const marcar = t.checked; emFiltrada().filter(r => emSituacao(r) === 'liberado').forEach(r => { if(marcar) emEstado.sel.add(r.carteira_id); else emEstado.sel.delete(r.carteira_id); }); emRender(); }
+});
+document.getElementById('rnEmail').addEventListener('change', e => {
+  if(e.target.dataset && e.target.dataset.emFx){ const k = { emFxLinhas: 'linhas', emFxApto: 'apto', emFxBl: 'bl', emFxCidade: 'cidade' }[e.target.id]; emEstado.fx[k] = e.target.value; emEstado.limite = 100; emRender(); return; }
+  if(e.target.id === 'emConsultor'){ emEstado.consultor = e.target.value; emEstado.sel.clear(); emEstado.lista = null; emEstado.resumo = []; emEstado.limite = 100; emRender(); }
+});
+document.getElementById('rnEmail').addEventListener('input', e => {
+  if(e.target.id === 'emBusca'){ emEstado.busca = e.target.value; emEstado.limite = 100; const pos = e.target.selectionStart; emRender(); const n = document.getElementById('emBusca'); if(n){ n.focus(); n.setSelectionRange(pos, pos); } }
+});
+document.getElementById('emOvRev').addEventListener('click', e => {
+  if(e.target.closest('[data-em-rev-fechar]') || e.target.closest('.mClose')){ emRevFechar(); return; }
+  const b = e.target.closest('[data-em-rev]'); if(b) emRevDecidir(b.dataset.emRev);
+});
+document.getElementById('emOvCamp').addEventListener('click', e => {
+  if(e.target.closest('.mClose')){ fecharOverlay(document.getElementById('emOvCamp')); return; }
+  if(e.target.closest('[data-em-teste]')){ emEnviarTeste(); return; }
+  if(e.target.closest('[data-em-enfileirar]')) emEnfileirar();
+});
+document.getElementById('emOvCamp').addEventListener('input', e => {
+  const c = emEstado.camp;
+  if(e.target.id === 'emCAssunto'){ c.assunto = e.target.value; emCampPrev(); }
+  if(e.target.id === 'emCCorpo'){ c.corpo = e.target.value; emCampPrev(); }
+});
+document.getElementById('emOvCamp').addEventListener('change', e => {
+  if(e.target.id === 'emCFds'){ emEstado.camp.fds = e.target.checked; emCampRender(); return; }
+  if(e.target.id === 'emCTipo'){ const c = emEstado.camp; c.tipo = e.target.value; c.assunto = EM_MODELOS[c.tipo].assunto; c.corpo = EM_MODELOS[c.tipo].corpo; emCampRender(); }
+});
+document.addEventListener('keydown', e => {
+  if(!emEstado.rev || !document.getElementById('emOvRev').classList.contains('active')) return;
+  const mapa = { ArrowRight: 'liberado', ArrowLeft: 'bloqueado', ArrowDown: 'pular' };
+  if(mapa[e.key]){ e.preventDefault(); emRevDecidir(mapa[e.key]); }
+  if(e.key === 'Escape') emRevFechar();
+});
+
 // ---- Carteira ----
 function rnNorm(s){ return String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim(); }
 function rnStatusRotulo(s){ return s + '-' + (RN_STATUS[s] || '?'); }
@@ -6773,7 +7223,7 @@ function rnMoverProposta(paraRenovacao){
   const de = document.getElementById(paraRenovacao ? 'panel-proposta' : 'rnProposta');
   const para = document.getElementById(paraRenovacao ? 'rnProposta' : 'panel-proposta');
   if(!de || !para) return;
-  while(de.firstChild) para.appendChild(de.firstChild);
+  [...de.childNodes].filter(n => !(n.classList && n.classList.contains('navSubBar'))).forEach(n => para.appendChild(n));   // §200: a faixa de seções fica na tela de origem
 }
 // ---- §143.2 Atalho do funil antigo: abre a aba Renovação na ficha do cliente ----
 async function rnAbrirNaRenovacao(carteiraId){

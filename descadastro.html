@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Descadastro de e-mails</title>
+<style>
+  body{font-family:Arial,Helvetica,sans-serif;background:#f4f5f7;margin:0;padding:48px 16px;color:#1f2933}
+  .box{max-width:480px;margin:0 auto;background:#fff;border-radius:10px;padding:28px 26px;border:1px solid #e3e6ea}
+  h1{font-size:20px;margin:0 0 12px}
+  p{margin:0;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="box">
+  <h1 id="t">Descadastro</h1>
+  <p id="p"></p>
+</div>
+<script>
+  var r = new URLSearchParams(location.search).get('r');
+  var m = {
+    ok: ['Pronto, você foi descadastrado', 'Você não receberá mais e-mails nossos enviados por esta ferramenta.'],
+    invalido: ['Link inválido', 'Este link de descadastro não é válido. Se quiser sair da lista, responda o e-mail recebido pedindo o descadastro.'],
+    erro: ['Não foi possível concluir', 'Tente novamente em instantes ou responda o e-mail pedindo o descadastro.']
+  };
+  var x = m[r] || m.invalido;
+  document.getElementById('t').textContent = x[0];
+  document.getElementById('p').textContent = x[1];
+</script>
+</body>
+</html>

@@ -7,10 +7,10 @@ require('./renovacao_test_harness.js').rodar(`
   const dentro = (id) => document.getElementById('avTipo').closest('#' + id);
   assert(!!dentro('panel-proposta'), 'começa na aba Proposta');
   assert(!!document.querySelector('#rnAbas [data-rn-aba="proposta"]'), 'botão da subaba');
-  eq([...document.querySelectorAll('#rnAbas [data-rn-aba]')].map(b => b.dataset.rnAba), ['kanban', 'carteira', 'hoje', 'resumo', 'futura', 'proposta', 'atividade'], 'ordem das subabas');
+  eq([...document.querySelectorAll('#rnAbas [data-rn-aba]')].map(b => b.dataset.rnAba), ['kanban', 'carteira', 'hoje', 'resumo', 'futura', 'proposta', 'email', 'atividade'], 'ordem das subabas');
   rnTrocarAba('proposta');
   assert(!!dentro('rnProposta') && !document.getElementById('rnProposta').hidden, 'formulário vai para a subaba');
-  eq(document.getElementById('panel-proposta').children.length, 0, 'nada duplicado');
+  eq([...document.getElementById('panel-proposta').children].filter(x => !x.classList.contains('navSubBar')).length, 0, 'nada duplicado');
   document.querySelector('#tabsNav button[data-tab="proposta"]').click();
   await espera(20);
   assert(!!dentro('panel-proposta'), 'aba Proposta normal pega o formulário de volta');
