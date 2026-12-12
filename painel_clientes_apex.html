@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="apex-build" content="73bdb6bb1e32">
 <title>Painel de Clientes — APEX</title>
 <!-- 24/09/2026: favicon = triângulo do logo original da Apex (recortado de "Identidade Visual Apex Claro/assets/apex.png",
      192px, fundo transparente). Arquivo separado (public_html/favicon.png) em vez de embutido: o Chrome não mostrava
@@ -1306,6 +1307,8 @@
   .rnVisoes{display:flex;flex-wrap:wrap;gap:6px;margin:var(--space-3) 0;}
   .rnVisaoBt{border:0;border-radius:999px;padding:7px 14px;background:var(--ml-surface);font:inherit;font-weight:600;font-size:var(--fs-sm);color:var(--ml-ink-2);cursor:pointer;}
   .rnVisaoBt b{margin-left:4px;opacity:.7;font-variant-numeric:tabular-nums;}
+  .auBanner{position:fixed;right:var(--space-4);bottom:var(--space-4);z-index:9999;display:flex;gap:var(--space-3);align-items:center;max-width:440px;padding:var(--space-3) var(--space-4);border-radius:var(--radius-lg);background:var(--ml-ink);color:var(--ml-surface);box-shadow:var(--shadow-sm);font-size:var(--fs-sm);}
+  .auBanner[hidden]{display:none;}
   .emRevBts{display:flex;gap:var(--space-2);justify-content:flex-end;flex-wrap:wrap;margin-top:var(--space-4);}
   .rnVisaoBt.on{background:var(--ml-ink);color:var(--ml-surface);}
   .rnVisaoBt.late b{color:var(--ml-late);opacity:1;}.rnVisaoBt.on.late b{color:inherit;}
@@ -4737,6 +4740,82 @@ function fecharOverlay(el){
   el.classList.add('apxClosing');
   setTimeout(() => { el.classList.remove('active', 'apxClosing'); }, 150);
 }
+
+/* ============ ATUALIZAÇÃO AUTOMÁTICA DO PAINEL — §206 ============
+   Muita gente deixa o painel aberto o dia todo e não recebe as funções novas. O build grava um identificador
+   (<meta name="apex-build">) no próprio HTML. A cada 5 min (e ao voltar para a aba) a página lê só o começo do arquivo no
+   servidor; se o identificador mudou, mostra um aviso e recarrega sozinha quando for seguro: antes do login,
+   ou depois de 10 min sem uso, sem janela aberta e sem texto digitado. O login continua (a sessão fica no navegador). */
+const AU = { build: ((document.querySelector('meta[name="apex-build"]') || {}).content || ''), novo: null, ultimaChecagem: 0, atividade: Date.now(), oculta: 0 };
+AU.ativo = /^[0-9a-f]{12}$/.test(AU.build);   // só no arquivo gerado pelo build (no template cru o valor é um marcador)
+const AU_CHECA_MS = 5 * 60 * 1000, AU_OCIOSO_MS = 10 * 60 * 1000;
+async function auVersaoNoServidor(){
+  const r = await fetch(location.pathname + '?_v=' + Date.now(), { cache: 'no-store', headers: { Range: 'bytes=0-16383' } });
+  if(!r || (!r.ok && r.status !== 206)) return null;
+  let txt = '';
+  if(r.body && r.body.getReader){
+    const rd = r.body.getReader(), dec = new TextDecoder();
+    for(let i = 0; i < 40; i++){
+      const { value, done } = await rd.read();
+      if(done) break;
+      txt += dec.decode(value, { stream: true });
+      if(/<meta name="apex-build" content="[0-9a-f]{12}">/.test(txt) || txt.length > 40000) break;
+    }
+    try{ rd.cancel(); }catch(_e){}
+  } else txt = String(await r.text()).slice(0, 40000);
+  const m = txt.match(/<meta name="apex-build" content="([0-9a-f]{12})">/);
+  return m ? m[1] : null;
+}
+function auSeguro(){
+  if(document.querySelector('.overlay.active')) return false;
+  const a = document.activeElement;
+  if(a && a !== document.body && (a.isContentEditable || a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !['button', 'checkbox', 'radio', 'submit', 'search'].includes(a.type))) && String(a.value || a.textContent || '').trim() !== '') return false;
+  return ![...document.querySelectorAll('textarea')].some(x => x.offsetParent !== null && x.value.trim() !== '');
+}
+function auRecarregar(){
+  let tent = null; try{ tent = JSON.parse(sessionStorage.getItem('apexAuTent') || 'null'); }catch(_e){}
+  const jaTentou = tent && tent.id === AU.novo && Date.now() - tent.ts < 10 * 60 * 1000;
+  try{ sessionStorage.setItem('apexAuTent', JSON.stringify({ id: AU.novo, ts: Date.now() })); }catch(_e){}
+  if(jaTentou) location.replace(location.pathname + '?v=' + AU.novo);   // o navegador devolveu a versão antiga do cache: força uma URL nova
+  else location.reload();
+}
+function auBanner(){
+  let b = document.getElementById('auBanner');
+  if(!b){
+    b = document.createElement('div'); b.id = 'auBanner'; b.className = 'auBanner'; b.setAttribute('role', 'status');
+    b.innerHTML = '<span>Há uma versão nova do painel. Ela entra sozinha quando você ficar uns minutos sem usar.</span><button type="button" class="kbBtn kbBtnP kbBtnSm" id="auAgora">Atualizar agora</button>';
+    document.body.appendChild(b);
+    b.querySelector('#auAgora').addEventListener('click', () => auRecarregar());
+  }
+  b.hidden = false;
+}
+// Decide se recarrega agora. Aceita o "agora" por parâmetro para o teste.
+function auDecidir(agora = Date.now()){
+  if(!AU.ativo || !AU.novo) return 'nada';
+  if(typeof currentUser !== 'undefined' && !currentUser) return 'recarregar';   // ainda na tela de login: não há o que perder
+  const parado = agora - AU.atividade >= AU_OCIOSO_MS || (document.hidden && AU.oculta && agora - AU.oculta >= AU_OCIOSO_MS);
+  return parado && auSeguro() ? 'recarregar' : 'aviso';
+}
+async function auChecar(intervaloMin){
+  if(!AU.ativo || AU.novo) return;
+  if(Date.now() - AU.ultimaChecagem < intervaloMin) return;
+  AU.ultimaChecagem = Date.now();
+  let v = null; try{ v = await auVersaoNoServidor(); }catch(_e){ return; }
+  if(v && v !== AU.build){ AU.novo = v; auAvaliar(); }
+}
+function auAvaliar(){
+  const d = auDecidir();
+  if(d === 'recarregar') auRecarregar();
+  else if(d === 'aviso') auBanner();
+}
+['click', 'keydown', 'input', 'touchstart', 'mousemove'].forEach(ev => document.addEventListener(ev, () => { AU.atividade = Date.now(); }, { passive: true, capture: true }));
+document.addEventListener('visibilitychange', () => {
+  if(document.hidden){ AU.oculta = Date.now(); return; }
+  auChecar(60 * 1000).then(() => { if(AU.novo) auAvaliar(); });
+  AU.oculta = 0;
+});
+window.addEventListener('focus', () => { auChecar(60 * 1000); });
+setInterval(() => { if(AU.novo) auAvaliar(); else auChecar(AU_CHECA_MS - 5000); }, AU.ativo ? 60 * 1000 : 24 * 3600 * 1000);
 
 // Chart.js: fonte Barlow, cores da marca e gráficos crescendo a partir da base
 if(window.Chart && window.Chart.defaults && window.Chart.defaults.font){

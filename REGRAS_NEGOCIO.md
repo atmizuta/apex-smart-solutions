@@ -5963,3 +5963,14 @@ Pedido do usuário: disparar e-mails pelo Hostinger de cada consultor, direto do
 - **Controle:** quadro Campanhas (enviados/na fila/erros), Pausar, Retomar e Cancelar.
 - **Segurança:** nenhuma senha ou token no repositório; as tabelas têm RLS (dono ou admin/supervisor leem; escrita só por RPC security definer ou service_role). `email_optout` não tem policy (só service_role/RPC).
 - Arquivos: `supabase/migrations/20261212100000_email_fila.sql`, `edge_function_processar_fila_email.ts`, `edge_function_descadastrar_email.ts`, `descadastro.html`, `test_email_fila.js` (40). Testes de subabas da Renovação ajustados para incluir "E-mails".
+
+## 206. Atualização automática do painel aberto (12/12/2026)
+
+Pedido do usuário: quem deixa a página aberta o dia todo não recebe as funções novas.
+
+- **Identificador da versão:** o `build_painel.py` grava `<meta name="apex-build" content="…">` no topo do HTML com os 12 primeiros caracteres do SHA-1 do conteúdo (sem o próprio identificador). Mesmo conteúdo gera o mesmo identificador; só muda quando o painel muda de verdade. No `_template.html` cru o valor é o marcador `__APEX_BUILD__` e a atualização fica desligada.
+- **Checagem:** a cada 5 min, ao voltar para a aba e ao focar a janela, o painel lê só o começo do próprio arquivo no servidor (sem cache, pedindo apenas os primeiros 16 KB e cancelando a leitura) e compara o identificador. Não precisa subir nenhum arquivo extra: basta subir o `painel_clientes_apex.html` novo.
+- **O que acontece quando há versão nova:** aparece um aviso no canto da tela com o botão **Atualizar agora** e a página recarrega sozinha quando for seguro: na tela de login (nada a perder) ou depois de **10 minutos sem uso** (ou aba oculta por 10 min), sem janela aberta e sem texto digitado num campo. Usuário trabalhando continua vendo só o aviso. O login se mantém (a sessão fica no navegador).
+- **Proteção contra laço:** se o navegador devolver o HTML antigo do cache depois de recarregar, a segunda tentativa (em 10 min) abre a mesma página com `?v=<identificador>`.
+- **Primeira vez:** páginas abertas antes deste painel ainda não têm esse código; precisam de um Ctrl+F5 uma única vez. Depois disso se atualizam sozinhas.
+- Arquivos: `_template.html` (módulo `AU`, `auChecar`, `auDecidir`), `build_painel.py`, `test_atualizacao_auto.js` (19).

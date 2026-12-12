@@ -15,6 +15,7 @@ Requer, na mesma pasta ou em /tmp:
   - logo da Apex e da Claro em base64 (recupera automaticamente do
     painel_clientes_apex.html atual, se /tmp/*.txt não existir)
 """
+import hashlib
 import os
 import re
 import sys
@@ -72,6 +73,11 @@ def main():
     out = out.replace("__SUPABASE_ANON_KEY__", SUPABASE_ANON_KEY)
     out = out.replace("__APEX_LOGO_B64__", apex_b64)
     out = out.replace("__CLARO_LOGO_B64__", claro_b64)
+
+    # §206: identificador desta versão (hash do conteúdo, sem ele mesmo). O painel aberto compara com o do servidor
+    # e se atualiza sozinho quando mudar. Mesmo conteúdo = mesmo identificador (rebuild sem mudança não força recarga).
+    build_id = hashlib.sha1(out.replace("__APEX_BUILD__", "").encode("utf-8")).hexdigest()[:12]
+    out = out.replace("__APEX_BUILD__", build_id)
 
     # trava de segurança: falha alto e claro se sobrar QUALQUER placeholder __X__ — EXCETO os do
     # Dashboard de Produção, que são de propósito preenchidos em tempo real no navegador (ver
