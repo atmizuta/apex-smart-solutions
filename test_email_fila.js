@@ -183,6 +183,29 @@ try{
   emEstado.lista = lista; emEstado.fx = { linhas: '', apto: '', bl: '', cidade: '' }; emRender();
   box.querySelector('[data-em-limpar]') && assert(false, 'sem filtro não mostra limpar');
 
+  // enviar agora (urgente) e alertas de volume
+  emEstado.lista = lista; emEstado.consultor = null; emEstado.sel.clear(); emEstado.filtro = 'liberados'; emEstado.fx = { linhas: '', apto: '', bl: '', cidade: '' }; emRender();
+  const btAgora = box.querySelector('[data-em-agora]');
+  assert(!!btAgora, 'linha liberada tem botão Enviar agora');
+  btAgora.click();
+  const ovu = document.getElementById('emOvCamp');
+  assert(emEstado.camp.urgente === true && emEstado.camp.ids.length === 1 && ovu.querySelector('#emCUrg').checked, 'Enviar agora abre a campanha urgente com 1 cliente');
+  assert(ovu.textContent.includes('dentro do ritmo seguro') && ovu.textContent.includes('Envio imediato, a qualquer hora') && !ovu.querySelector('#emCFds'), 'urgente com 1: ritmo seguro, sem opção de fim de semana');
+  assert(emAlertasVolume(30, true).some(a => a[0] === 'medio'), '30 e-mails no modo urgente: aviso (acima de 20/h)');
+  assert(emAlertasVolume(60, true).some(a => a[0] === 'forte' && a[1].includes('Prefira a fila normal')), '60 no urgente: atenção forte');
+  assert(emAlertasVolume(10, true).every(a => a[0] === 'ok'), '10 no urgente: ok');
+  assert(emAlertasVolume(10, false).length === 0, 'fila normal com volume pequeno: sem alerta');
+  assert(emAlertasVolume(5, true).length === 1, 'sem estourar o limite diário: 1 mensagem');
+  emEstado.resumo[0].enviados_hoje = 98; assert(emAlertasVolume(5, true).some(a => a[0] === 'forte' && a[1].includes('limite diário')), 'passa de 100 no dia: atenção');
+  emEstado.resumo[0].enviados_hoje = 4;
+  window.__rpcCalls.length = 0; window.__invokes.length = 0;
+  ovu.querySelector('[data-em-enfileirar]').click(); await espera(30);
+  c = window.__rpcCalls.filter(x => x.nome === 'email_criar_campanha').pop();
+  assert(c.args.p_urgente === true && c.args.p_fim_de_semana === false && c.args.p_carteira_ids.length === 1, 'RPC recebe p_urgente');
+  assert(window.__invokes.some(i => i[0] === 'processar-fila-email'), 'urgente dispara o processador na hora');
+  assert(window.__alertas.some(a => a.includes('saindo agora')), 'aviso: saindo agora');
+  emEstado.camp.urgente = false;
+
   // gestor (admin/supervisor): visão só de consulta, com seletor de consultor
   currentUser = { id: 'g1', role: 'admin', operacao: 'apex', equipe: null, nome: 'Gestor' };
   rnEstado.perfis = [{ id: 'c1', nome: 'Fabiana' }, { id: 'c2', nome: 'Luria' }];

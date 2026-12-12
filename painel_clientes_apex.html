@@ -2406,7 +2406,7 @@
         <h3>Meu e-mail (Hostinger)</h3>
         <p class="desc">Conecte seu e-mail Hostinger pra notificar clientes por e-mail direto do painel, sem precisar sair daqui. Suas credenciais ficam visíveis só pra você — nem administradores conseguem ver.</p>
         <div class="field"><label>E-mail</label><input type="email" id="cfgEmailEndereco" placeholder="seunome@suaempresa.com.br"></div>
-        <div class="field"><label>Senha (recomendado: uma senha de aplicativo, não a principal)</label><input type="password" id="cfgEmailSenha" placeholder="••••••••"></div>
+        <div class="field"><label>Senha (recomendado: uma senha de aplicativo, não a principal)</label><div style="display:flex;gap:var(--space-2);align-items:center"><input type="password" id="cfgEmailSenha" placeholder="••••••••" autocomplete="new-password" style="flex:1;min-width:0"><button type="button" class="btn btn-outline btn-sm" id="cfgEmailSenhaVer" aria-pressed="false" style="width:auto">Mostrar</button></div></div>
         <div class="field"><label>Nome de exibição (opcional)</label><input type="text" id="cfgEmailNomeExibicao" placeholder="Ex: Fernanda Souza — Apex Smart Solutions"></div>
         <div class="field"><label>Telefone/WhatsApp de contato (opcional, aparece na assinatura)</label><input type="text" id="cfgEmailTelefone" placeholder="Ex: (11) 98765-4321"></div>
         <button class="btn" id="btnSalvarEmailConfig" style="width:auto">Salvar</button>
@@ -5233,7 +5233,7 @@ const EM_ROTULO = { revisar: 'A revisar', liberado: 'Liberado', bloqueado: 'Bloq
 const EM_BADGE = { liberado: 'apto', bloqueado: 'naoapto', invalido: 'naoapto', descadastrado: 'naoapto', revisar: 'neutro', recebido: 'neutro', na_fila: 'neutro', sem_email: 'neutro' };
 const EM_ALERTA = { setor: 'Parece e-mail de setor (contabilidade, financeiro, fiscal…)', dominio: 'Domínio com possível erro de digitação', repetido: 'Mesmo e-mail em mais de um cliente' };
 const EM_FILTROS = [['revisar', 'A revisar'], ['liberados', 'Liberados'], ['bloqueados', 'Bloqueados'], ['alerta', 'Com alerta'], ['sem', 'Sem e-mail válido'], ['todos', 'Todos']];
-const emEstado = { fx: { linhas: '', apto: '', bl: '', cidade: '' }, consultor: null, lista: null, resumo: [], filtro: 'revisar', busca: '', sel: new Set(), carregando: false, erro: '', limite: 100, rev: null, camp: { tipo: 'renovacao', assunto: '', corpo: '', fds: false } };
+const emEstado = { fx: { linhas: '', apto: '', bl: '', cidade: '' }, consultor: null, lista: null, resumo: [], filtro: 'revisar', busca: '', sel: new Set(), carregando: false, erro: '', limite: 100, rev: null, camp: { tipo: 'renovacao', assunto: '', corpo: '', fds: false, urgente: false } };
 
 function emSituacao(r){
   if(!r.email) return 'sem_email';
@@ -5351,7 +5351,7 @@ function emRender(){
             + `<td>${escapeHtml(r.razao_social || r.nome_adm || '—')}<br><small class="kbMeta">${escapeHtml(r.cidade || '')}</small></td>`
             + `<td>${escapeHtml(r.email || '—')}${alerta ? `<br><small class="kbMeta">⚠ ${escapeHtml(alerta)}</small>` : ''}</td>`
             + `<td><span class="badge ${EM_BADGE[s]}">${EM_ROTULO[s]}</span></td>`
-            + `<td style="white-space:nowrap">${leitura ? '' : `${podeLib ? `<button type="button" class="kbBtn kbBtnQ kbBtnSm" data-em-lib="${escapeHtml(r.email)}">Liberar</button> ` : ''}${podeBloq ? `<button type="button" class="kbBtn kbBtnG kbBtnSm" data-em-bloq="${escapeHtml(r.email)}">Bloquear</button>` : ''}`}</td></tr>`;
+            + `<td style="white-space:nowrap">${leitura ? '' : `${s === 'liberado' ? `<button type="button" class="kbBtn kbBtnQ kbBtnSm" data-em-agora="${r.carteira_id}" title="Enviar agora, fora do horário">Enviar agora</button> ` : ''}${podeLib ? `<button type="button" class="kbBtn kbBtnQ kbBtnSm" data-em-lib="${escapeHtml(r.email)}">Liberar</button> ` : ''}${podeBloq ? `<button type="button" class="kbBtn kbBtnG kbBtnSm" data-em-bloq="${escapeHtml(r.email)}">Bloquear</button>` : ''}`}</td></tr>`;
         }).join('')
         + `</tbody></table></div>`
         + (vis.length > mostra.length ? `<p class="kbMeta"><button type="button" class="kbBtn kbBtnQ kbBtnSm" data-em-mais>Mostrar mais (${vis.length - mostra.length})</button></p>` : '')
@@ -5364,7 +5364,7 @@ function emCampanhasHtml(){
   const st = { ativa: 'Enviando', pausada: 'Pausada', cancelada: 'Cancelada', concluida: 'Concluída' };
   return '<h3 class="rnSubTitulo">Campanhas</h3><div class="rnTabelaCasa"><table class="rnTabela"><thead><tr><th>Criada</th><th>Modelo</th><th>Situação</th><th>Enviados</th><th>Na fila</th><th>Erros</th><th></th></tr></thead><tbody>'
     + emEstado.resumo.map(c => `<tr><td>${escapeHtml(new Date(c.criado_em).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }))}</td>`
-      + `<td>${escapeHtml((EM_MODELOS[c.tipo] || {}).rotulo || c.tipo)}${c.fim_de_semana ? '<br><small class="kbMeta">inclui fim de semana</small>' : ''}</td>`
+      + `<td>${escapeHtml((EM_MODELOS[c.tipo] || {}).rotulo || c.tipo)}${c.urgente ? '<br><small class="kbMeta">envio imediato</small>' : (c.fim_de_semana ? '<br><small class="kbMeta">inclui fim de semana</small>' : '')}</td>`
       + `<td>${escapeHtml(st[c.status] || c.status)}${c.motivo_pausa ? `<br><small class="kbMeta">${escapeHtml(c.motivo_pausa)}</small>` : ''}</td>`
       + `<td>${c.enviado} de ${c.total}</td><td>${c.pendente}</td><td>${c.erro}</td>`
       + `<td style="white-space:nowrap">${emSomenteLeitura() ? '' : `${c.status === 'ativa' ? `<button type="button" class="kbBtn kbBtnQ kbBtnSm" data-em-acao="pausar" data-em-id="${c.campanha_id}">Pausar</button> ` : ''}${c.status === 'pausada' ? `<button type="button" class="kbBtn kbBtnQ kbBtnSm" data-em-acao="retomar" data-em-id="${c.campanha_id}">Retomar</button> ` : ''}${['ativa', 'pausada'].includes(c.status) ? `<button type="button" class="kbBtn kbBtnG kbBtnSm" data-em-acao="cancelar" data-em-id="${c.campanha_id}">Cancelar</button>` : ''}`}</td></tr>`).join('')
@@ -5422,7 +5422,8 @@ async function emRevDecidir(acao){
   emRevRender();
 }
 /* ---- nova campanha ---- */
-function emAbrirCampanha(){
+function emAbrirCampanha(opc = {}){
+  if(opc.agora){ emEstado.sel = new Set([opc.agora]); }
   const sel = emEstado.lista.filter(r => emEstado.sel.has(r.carteira_id) && emSituacao(r) === 'liberado');
   const todos = emFiltrada(false).filter(r => emSituacao(r) === 'liberado');
   const base = sel.length ? sel : todos;
@@ -5430,9 +5431,25 @@ function emAbrirCampanha(){
   if(!c.assunto){ c.assunto = EM_MODELOS[c.tipo].assunto; c.corpo = EM_MODELOS[c.tipo].corpo; }
   c.ids = base.map(r => r.carteira_id);
   c.origem = sel.length ? 'selecionados' : (emFxAtivos() || emEstado.busca ? 'liberados dentro dos filtros atuais' : 'todos os liberados');
-  c.fds = false;
+  c.fds = false; c.urgente = !!opc.agora;
   document.getElementById('emOvCamp').classList.add('active');
   emCampRender();
+}
+// Alertas de volume do "Enviar agora": o ritmo recomendado da caixa é 20 por hora e 100 por dia.
+const EM_RITMO_HORA = 20, EM_URGENTE_HORA = 40;
+function emAlertasVolume(n, urgente){
+  const hoje = emEstado.resumo.length ? Number(emEstado.resumo[0].enviados_hoje || 0) : 0, out = [];
+  const restante = Math.max(0, EM_LIMITE_DIA - hoje);
+  if(urgente){
+    if(n > 50) out.push(['forte', `Volume alto para envio imediato (${n} e-mails). Disparar muito de uma vez aumenta o risco de a caixa cair no spam ou ser bloqueada pelo Hostinger. Prefira a fila normal para este volume.`]);
+    else if(n > EM_RITMO_HORA) out.push(['medio', `${n} e-mails acima do ritmo recomendado (${EM_RITMO_HORA} por hora). Sai rápido, mas pode afetar a reputação da caixa.`]);
+    else out.push(['ok', 'Envio imediato dentro do ritmo seguro.']);
+    if(n > EM_URGENTE_HORA) out.push(['info', `No modo imediato saem até ${EM_URGENTE_HORA} por hora; o restante segue nas rodadas seguintes.`]);
+  } else if(n > restante){
+    out.push(['info', `Hoje já saíram ${hoje} de ${EM_LIMITE_DIA}. Cabem mais ${restante}; o resto segue nos próximos dias úteis.`]);
+  }
+  if(hoje + n > EM_LIMITE_DIA) out.push([urgente ? 'forte' : 'info', `Passa do limite diário de ${EM_LIMITE_DIA} (hoje já saíram ${hoje}). O que passar fica para o dia seguinte.`]);
+  return out;
 }
 function emCampRender(){
   const ov = document.getElementById('emOvCamp'), c = emEstado.camp;
@@ -5442,9 +5459,11 @@ function emCampRender(){
     + `<div class="field"><label for="emCAssunto">Assunto</label><input id="emCAssunto" type="text" value="${escapeHtml(c.assunto)}"></div>`
     + `<div class="field"><label for="emCCorpo">Mensagem <small>(use {{cliente}}, {{consultor}} e {{telefone}})</small></label><textarea id="emCCorpo" rows="12">${escapeHtml(c.corpo)}</textarea></div>`
     + `<h4>Prévia</h4><div class="rnBloco" id="emCPrev" style="white-space:pre-wrap">${escapeHtml(emTexto(c.assunto, exemplo))}\n\n${escapeHtml(emTexto(c.corpo, exemplo))}</div>`
-    + `<label class="kbMeta" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="emCFds"${c.fds ? ' checked' : ''}> Enviar também aos sábados e domingos (das 8h às 18h)</label>`
-    + `<p class="kbMeta">Rodapé de descadastro automático. Envio ${c.fds ? 'todos os dias' : 'de segunda a sexta'}, das 8h às 18h, até 20 por hora e ${EM_LIMITE_DIA} por dia.</p>`
-    + `<div class="emRevBts"><button type="button" class="kbBtn kbBtnQ" data-em-teste>Enviar teste para mim</button><button type="button" class="kbBtn kbBtnP" data-em-enfileirar${c.ids.length ? '' : ' disabled'}>Colocar na fila</button></div>`;
+    + `<label class="kbMeta" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="emCUrg"${c.urgente ? ' checked' : ''}> <b>Enviar agora</b>, fora do horário (urgência)</label>`
+    + (c.urgente ? '' : `<label class="kbMeta" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="emCFds"${c.fds ? ' checked' : ''}> Enviar também aos sábados e domingos (das 8h às 18h)</label>`)
+    + emAlertasVolume(c.ids.length, c.urgente).map(([nivel, msg]) => `<p class="kbMeta">${nivel === 'ok' ? '✔' : '⚠'} <span class="badge ${nivel === 'forte' ? 'naoapto' : (nivel === 'ok' ? 'apto' : 'neutro')}">${nivel === 'forte' ? 'Atenção' : (nivel === 'ok' ? 'Ok' : 'Aviso')}</span> ${escapeHtml(msg)}</p>`).join('')
+    + `<p class="kbMeta">Rodapé de descadastro automático. ${c.urgente ? `Envio imediato, a qualquer hora, até ${EM_URGENTE_HORA} por hora e ${EM_LIMITE_DIA} por dia.` : `Envio ${c.fds ? 'todos os dias' : 'de segunda a sexta'}, das 8h às 18h, até ${EM_RITMO_HORA} por hora e ${EM_LIMITE_DIA} por dia.`}</p>`
+    + `<div class="emRevBts"><button type="button" class="kbBtn kbBtnQ" data-em-teste>Enviar teste para mim</button><button type="button" class="kbBtn kbBtnP" data-em-enfileirar${c.ids.length ? '' : ' disabled'}>${c.urgente ? 'Enviar agora' : 'Colocar na fila'}</button></div>`;
 }
 function emCampPrev(){
   const c = emEstado.camp, exemplo = emEstado.lista.find(r => r.carteira_id === c.ids[0]) || {};
@@ -5463,12 +5482,16 @@ async function emEnviarTeste(){
 async function emEnfileirar(){
   const c = emEstado.camp;
   if(!c.ids.length) return;
-  if(!confirm(`Colocar ${c.ids.length} cliente(s) na fila de envio? Os e-mails saem aos poucos, de segunda a sexta, das 8h às 18h.`)) return;
-  const { data, error } = await sb.rpc('email_criar_campanha', { p_tipo: c.tipo, p_assunto: c.assunto, p_corpo: c.corpo, p_carteira_ids: c.ids, p_fim_de_semana: !!c.fds });
+  const fortes = emAlertasVolume(c.ids.length, c.urgente).filter(a => a[0] === 'forte');
+  if(c.urgente){
+    if(!confirm(`Enviar agora para ${c.ids.length} cliente(s), fora do horário?${fortes.length ? '\n\n' + fortes.map(a => a[1]).join('\n') + '\n\nDeseja continuar mesmo assim?' : ''}`)) return;
+  } else if(!confirm(`Colocar ${c.ids.length} cliente(s) na fila de envio? Os e-mails saem aos poucos, ${c.fds ? 'todos os dias' : 'de segunda a sexta'}, das 8h às 18h.`)) return;
+  const { data, error } = await sb.rpc('email_criar_campanha', { p_tipo: c.tipo, p_assunto: c.assunto, p_corpo: c.corpo, p_carteira_ids: c.ids, p_fim_de_semana: !!c.fds, p_urgente: !!c.urgente });
   if(error){ mostrarAviso('Não foi possível criar a campanha: ' + error.message, 'erro'); return; }
   fecharOverlay(document.getElementById('emOvCamp'));
   emEstado.sel.clear();
-  mostrarAviso(data && data.enfileirados ? `${data.enfileirados} e-mail(s) na fila. O envio começa no próximo horário útil.` : 'Nenhum cliente elegível: todos já receberam e-mail nos últimos 30 dias ou estão em outra fila.', data && data.enfileirados ? 'ok' : 'info');
+  if(c.urgente && data && data.enfileirados){ try{ sb.functions.invoke('processar-fila-email', { body: {} }); }catch(_e){} }   // começa já, sem esperar a próxima rodada de 5 min
+  mostrarAviso(data && data.enfileirados ? (c.urgente ? `${data.enfileirados} e-mail(s) saindo agora.` : `${data.enfileirados} e-mail(s) na fila. O envio começa no próximo horário útil.`) : 'Nenhum cliente elegível: todos já receberam e-mail nos últimos 30 dias ou estão em outra fila.', data && data.enfileirados ? 'ok' : 'info');
   emEstado.lista = null; emEstado.camp.assunto = '';
   emRender();
 }
@@ -5487,6 +5510,7 @@ document.getElementById('rnEmail').addEventListener('click', async e => {
   if(t.closest('[data-em-mais]')){ emEstado.limite += 200; emRender(); return; }
   if(t.closest('[data-em-revisar]')){ emAbrirRevisao(); return; }
   if(t.closest('[data-em-campanha]')){ emAbrirCampanha(); return; }
+  const ag = t.closest('[data-em-agora]'); if(ag){ emAbrirCampanha({ agora: Number(ag.dataset.emAgora) }); return; }
   const lib = t.closest('[data-em-lib]'); if(lib){ if(await emDecidir([lib.dataset.emLib], 'liberado')) emRender(); return; }
   const bq = t.closest('[data-em-bloq]'); if(bq){ if(await emDecidir([bq.dataset.emBloq], 'bloqueado')) emRender(); return; }
   const ac = t.closest('[data-em-acao]'); if(ac){ emAcaoCampanha(ac.dataset.emId, ac.dataset.emAcao); return; }
@@ -5515,6 +5539,7 @@ document.getElementById('emOvCamp').addEventListener('input', e => {
   if(e.target.id === 'emCCorpo'){ c.corpo = e.target.value; emCampPrev(); }
 });
 document.getElementById('emOvCamp').addEventListener('change', e => {
+  if(e.target.id === 'emCUrg'){ emEstado.camp.urgente = e.target.checked; if(e.target.checked) emEstado.camp.fds = false; emCampRender(); return; }
   if(e.target.id === 'emCFds'){ emEstado.camp.fds = e.target.checked; emCampRender(); return; }
   if(e.target.id === 'emCTipo'){ const c = emEstado.camp; c.tipo = e.target.value; c.assunto = EM_MODELOS[c.tipo].assunto; c.corpo = EM_MODELOS[c.tipo].corpo; emCampRender(); }
 });
@@ -13144,6 +13169,19 @@ if(whatsLoteRowsWrapEl){
 let emailConfigAtual = null; // cache da linha de user_email_config do usuário logado (null = não conectou ainda)
 let emailConfigCarregada = false;
 
+// Olho da senha do e-mail: só mostra o que foi digitado agora (a senha salva nunca volta do banco).
+function cfgEmailSenhaOcultar(){
+  const i = document.getElementById('cfgEmailSenha'), b = document.getElementById('cfgEmailSenhaVer');
+  if(i) i.type = 'password';
+  if(b){ b.textContent = 'Mostrar'; b.setAttribute('aria-pressed', 'false'); }
+}
+document.getElementById('cfgEmailSenhaVer').addEventListener('click', () => {
+  const i = document.getElementById('cfgEmailSenha'), b = document.getElementById('cfgEmailSenhaVer');
+  const ver = i.type === 'password';
+  i.type = ver ? 'text' : 'password';
+  b.textContent = ver ? 'Ocultar' : 'Mostrar';
+  b.setAttribute('aria-pressed', ver ? 'true' : 'false');
+});
 async function carregarEmailConfigStatus(){
   const statusEl = document.getElementById('cfgEmailStatus');
   if(statusEl) statusEl.textContent = 'Carregando...';
@@ -13206,6 +13244,7 @@ if(btnSalvarEmailConfigEl) btnSalvarEmailConfigEl.addEventListener('click', asyn
     const { error } = await query;
     if(error) throw error;
     document.getElementById('cfgEmailSenha').value = '';
+    cfgEmailSenhaOcultar();
     okEl.style.display = 'block';
     await carregarEmailConfigStatus();
   }catch(e){
