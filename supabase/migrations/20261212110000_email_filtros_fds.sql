@@ -1,4 +1,4 @@
--- §201 (complemento) — filtros da carteira na aba E-mails e envio em fim de semana por pedido do consultor.
+-- §205 (complemento) — filtros da carteira na aba E-mails e envio em fim de semana por pedido do consultor.
 -- Sem dado de cliente neste arquivo.
 
 alter table public.email_campanha add column if not exists fim_de_semana boolean not null default false;

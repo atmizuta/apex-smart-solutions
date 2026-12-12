@@ -30,7 +30,7 @@ function assert(cond, msg){ if(cond){ ok++; } else { fail++; console.log('FALHOU
 const nav = document.getElementById('tabsNav');
 assert(nav !== null, 'nav (id=tabsNav) existe');
 assert(!!nav.closest('aside.sidebar'), 'nav fica dentro do menu lateral (aside.sidebar)');
-assert(document.querySelectorAll('#tabsNav .navGroupLabel').length >= 4, 'menu tem pelo menos 4 grupos (§200: Início/Pedidos/Consultas/Gestão/Administração/Conta)');
+assert(document.querySelectorAll('#tabsNav .navGroupLabel').length >= 4, 'menu tem pelo menos 4 grupos (§204: Início/Pedidos/Consultas/Gestão/Administração/Conta)');
 const rotulos = Array.from(document.querySelectorAll('#tabsNav .navGroupLabel')).map(g => g.textContent.trim());
 assert(['Início', 'Pedidos', 'Consultas', 'Gestão', 'Administração', 'Conta'].every(r => rotulos.includes(r)), 'grupos com os nomes certos (' + rotulos.join(', ') + ')');
 
@@ -41,7 +41,7 @@ const btnBiometria = document.querySelector('#tabsNav button[data-tab="biometria
 assert(btnProducao.classList.contains('active'), 'Dashboard (producao) começa como aba ativa');
 btnBusca.click();
 const paiClientes = document.querySelector('#tabsNav .navPai[data-nav-grupo="clientes"]');
-assert(paiClientes.classList.contains('active'), '§200: clicar em Buscar clientes marca o item-pai do grupo como ativo');
+assert(paiClientes.classList.contains('active'), '§204: clicar em Buscar clientes marca o item-pai do grupo como ativo');
 assert(!btnProducao.classList.contains('active'), 'Dashboard perde o estado ativo ao trocar de aba');
 assert(document.getElementById('panel-busca').classList.contains('active'), 'painel de busca fica visível (.active)');
 assert(!document.getElementById('panel-producao').classList.contains('active'), 'painel de produção deixa de ficar visível');

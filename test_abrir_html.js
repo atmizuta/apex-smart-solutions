@@ -10,8 +10,8 @@ assert(!/serasa/i.test(html), 'página sem Serasa');
 assert(/name="robots" content="noindex"/.test(html), 'noindex');
 const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const resp = (status, corpo) => Promise.resolve({ ok: status >= 200 && status < 300, status, json: () => Promise.resolve(corpo) });
-function montar(){
-  const dom = new JSDOM(html.replace(/<script>[\s\S]*?<\/script>/, ''), { runScripts: 'outside-only', url: 'https://apexsmart.com.br/11222333-k7p2xq9' });
+function montar(url){
+  const dom = new JSDOM(html.replace(/<script>[\s\S]*?<\/script>/, ''), { runScripts: 'outside-only', url: url || 'https://apexsmart.com.br/11222333-k7p2xq9' });
   const chamadas = [];
   dom.window.fetch = (url, opts) => { chamadas.push({ url, opts }); return new Promise(() => {}); };
   dom.window.eval(script);
@@ -23,6 +23,11 @@ function montar(){
   await new Promise(r => setTimeout(r, 0));
   const corpo = chamadas[0] && JSON.parse(chamadas[0].opts.body);
   assert(chamadas.length === 1 && /\/rest\/v1\/rpc\/bio_abrir$/.test(chamadas[0].url) && corpo.p_codigo === '11222333-k7p2xq9' && chamadas[0].opts.headers.apikey && /^Bearer /.test(chamadas[0].opts.headers.Authorization), 'ao abrir chama bio_abrir com o código do endereço');
+  // §203: link novo apexs.com.br/claro-empresas/<CNPJ> (com ou sem barra no fim) manda só os 14 dígitos
+  for(const u of ['https://apexs.com.br/claro-empresas/11222333000181', 'https://apexs.com.br/claro-empresas/11222333000181/']){
+    const n = montar(u); await new Promise(r => setTimeout(r, 0));
+    assert(n.chamadas[0] && JSON.parse(n.chamadas[0].opts.body).p_codigo === '11222333000181', 'claro-empresas manda o CNPJ: ' + u);
+  }
   assert(/^Abrindo/.test($('abTitulo').textContent) && !$('abSpin').hidden && $('abTentar').hidden, 'mostra Abrindo enquanto espera');
 
   let destino = null;

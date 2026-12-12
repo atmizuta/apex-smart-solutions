@@ -1,4 +1,4 @@
--- §201 — Disparo de e-mail em fila (Renovação / Banda larga / Incremento), pelo Hostinger de cada consultor.
+-- §205 — Disparo de e-mail em fila (Renovação / Banda larga / Incremento), pelo Hostinger de cada consultor.
 -- Sem dado de cliente neste arquivo. Escrita só por RPC (security definer) ou pelo worker (service_role).
 
 create table if not exists public.email_optout (

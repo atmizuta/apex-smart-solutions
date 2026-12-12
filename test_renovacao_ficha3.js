@@ -14,7 +14,7 @@ require('./renovacao_test_harness.js').rodar(`
   const form = () => document.getElementById('rnFichaForm');
   const bt = (s) => document.querySelector('#rnFichaForm [data-rn-contato="' + s + '"]');
   eq([...document.querySelectorAll('#rnFichaForm [data-rn-contato]')].map(b => b.textContent.trim()),
-     ['Tentativa de contato', 'Falei com o decisor', 'Qualificado', 'Proposta enviada', 'Negociação', 'Ganho (pedido) ✓', 'Ganho (ativado) ✓', 'Perdido', 'Desqualificado', 'Não trabalhado'], 'botões do contato');
+     ['Tentativa de contato', 'Falei com o decisor', 'Qualificado', 'Proposta enviada', 'Negociação', 'Ganho (pedido) ✓', 'Perdido', 'Desqualificado', 'Não trabalhado'], 'botões do contato');
   assert(bt(3).classList.contains('on') && form().elements.status.value === '3', 'status atual marcado');
 
   // Não atendeu sugere amanhã na mesma hora; trocar de botão não perde o texto nem grava

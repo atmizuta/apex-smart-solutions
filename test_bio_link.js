@@ -51,29 +51,31 @@ window.__rodar = async function(){
   $('btnBioEncurtar').click(); await tick(); await tick();
   const c = window.__chamadas.find(x => x.nome === 'bio_link_criar');
   assert(c && c.args.p_link === 'https://biometria.exemplo.test/v/abc123' && c.args.p_cnpj === '11222333000181' && c.args.p_nome === 'ADRIANO APARECIDO', 'chama bio_link_criar com link, CNPJ só dígitos e nome');
-  assert($('bioCurtoErr').style.display === 'none' && $('bioCurtoBox').style.display === 'flex' && $('bioCurtoTxt').textContent === 'apexsmart.com.br/11222333-k7p2xq9', 'mostra o link curto sem https');
+  assert($('bioCurtoErr').style.display === 'none' && $('bioCurtoBox').style.display === 'flex' && $('bioCurtoTxt').textContent === 'apexs.com.br/claro-empresas/11222333000181', 'mostra o link curto sem https');
   let leg = $('bioLegenda').value;
-  assert(leg.indexOf('https://apexsmart.com.br/11222333-k7p2xq9') >= 0 && leg.indexOf('biometria.exemplo.test') < 0 && !/serasa/i.test(leg) && leg.indexOf('Olá, Adriano!') === 0, 'legenda com link curto, sem o link original e sem Serasa');
+  assert(leg.indexOf('https://apexs.com.br/claro-empresas/11222333000181') >= 0 && leg.indexOf('biometria.exemplo.test') < 0 && !/serasa/i.test(leg) && leg.indexOf('Olá, Adriano!') === 0, 'legenda com link curto, sem o link original e sem Serasa');
   assert(/ambiente seguro de validação da Claro/.test(leg), 'frase nova da legenda');
   assert($('bioLegendaErr').style.display === 'none', 'encurtar apaga o aviso "clique em Encurtar link"');
 
   $('btnCopiarLegendaBio').click(); await tick();
-  assert($('bioLegendaErr').style.display === 'none' && (window.__copiado() || '').indexOf('https://apexsmart.com.br/11222333-k7p2xq9') >= 0, 'copia a legenda com o link curto');
+  assert($('bioLegendaErr').style.display === 'none' && (window.__copiado() || '').indexOf('https://apexs.com.br/claro-empresas/11222333000181') >= 0, 'copia a legenda com o link curto');
   $('btnBioCopiarCurto').click(); await tick();
-  assert(window.__copiado() === 'https://apexsmart.com.br/11222333-k7p2xq9', 'Copiar link copia o link curto');
+  assert(window.__copiado() === 'https://apexs.com.br/claro-empresas/11222333000181', 'Copiar link copia o link curto');
 
   disparar($('bioLegendaLink'), 'keyup');
   $('bioNome').value = 'Maria'; disparar($('bioNome'));
-  assert($('bioCurtoBox').style.display === 'flex' && $('bioLegenda').value.indexOf('https://apexsmart.com.br/11222333-k7p2xq9') >= 0, 'tecla sem mudança ou só o nome não apagam o link curto');
+  assert($('bioCurtoBox').style.display === 'flex' && $('bioLegenda').value.indexOf('https://apexs.com.br/claro-empresas/11222333000181') >= 0, 'tecla sem mudança ou só o nome não apagam o link curto');
   $('bioCnpj').value = '11222333000181'; disparar($('bioCnpj'));
   assert($('bioCurtoBox').style.display === 'flex', 'mesmos dígitos do CNPJ (só formatação) não apagam');
 
   $('bioCnpj').value = ''; disparar($('bioCnpj'));
-  assert($('bioCurtoBox').style.display === 'none' && $('bioLegenda').value.indexOf('apexsmart.com.br/11222333') < 0, 'mudar o CNPJ apaga o link curto');
+  assert($('bioCurtoBox').style.display === 'none' && $('bioLegenda').value.indexOf('claro-empresas/11222333') < 0, 'mudar o CNPJ apaga o link curto');
 
-  window.__setCriar({ data: 'x7k2m9p', error: null });
+  // §203: o link do cliente é apexs.com.br/claro-empresas/<CNPJ>, então sem CNPJ não há link
+  const antes = criou();
   $('btnBioEncurtar').click(); await tick(); await tick();
-  assert($('bioCurtoTxt').textContent === 'apexsmart.com.br/x7k2m9p' && window.__chamadas.filter(x => x.nome === 'bio_link_criar').pop().args.p_cnpj === '', 'sem CNPJ: manda vazio e mostra o código');
+  assert(/Informe o CNPJ/.test($('bioCurtoErr').textContent) && $('bioCurtoErr').style.display === 'block' && criou() === antes, 'sem CNPJ: pede o CNPJ e não chama o banco');
+  $('bioCnpj').value = '11222333000181'; disparar($('bioCnpj'));
   $('bioLegendaLink').value = 'https://biometria.exemplo.test/v/outro'; disparar($('bioLegendaLink'));
   assert($('bioCurtoBox').style.display === 'none', 'mudar o link apaga o link curto');
 
@@ -105,7 +107,7 @@ window.__rodar = async function(){
   assert(/Padaria/.test(linhas[0]) && /Maria/.test(linhas[1]), 'não abertos primeiro, o mais antigo no topo');
   assert(/João/.test(linhas[2]) && /Pedro/.test(linhas[3]) && /Ana/.test(linhas[4]), 'depois abertos (mais novo primeiro), depois vencidos');
   assert(/não abriu · vence em 19 h/.test(linhas[0]) && /abriu .*\\(2×\\)/.test(linhas[2]) && !/×/.test(linhas[3]) && /venceu sem abrir/.test(linhas[4]), 'textos de status');
-  assert(/11\\.222\\.333/.test(linhas[2]) && !/0001/.test(linhas[2]) && linhas[2].indexOf('…/11222333-k7p2xq9') >= 0, 'CNPJ só a raiz e link curto');
+  assert(/11\\.222\\.333/.test(linhas[2]) && linhas[2].indexOf('…/claro-empresas/11222333000181') >= 0 && linhas[0].indexOf('…/x7k2m9p') >= 0, 'CNPJ só a raiz; link novo com CNPJ, link antigo sem CNPJ pelo código');
   assert(div.innerHTML.indexOf('<b>') < 0 && /Maria <b>/.test(linhas[1]), 'nome escapado');
   assert(![...div.querySelectorAll('th')].some(th => th.textContent === 'Consultor'), 'consultor não vê coluna Consultor');
   const div2 = document.createElement('div'); div2.innerHTML = bioLinksRender(lista, agora, true);

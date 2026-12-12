@@ -74,7 +74,8 @@ function abAbrir(codigo, fetchFn, ir){
 
 function abIniciar(){
   abMostrar('Abrindo a validação…', 'Claro Empresas: confirmação de identidade', true, false);
-  var codigo = decodeURIComponent(location.pathname.replace(/^\/+/, ''));
+  // §203: apexs.com.br/claro-empresas/<CNPJ> manda o CNPJ; apexsmart.com.br/<código> segue igual
+  var codigo = decodeURIComponent(location.pathname.replace(/^\/+/, '').replace(/^claro-empresas\//, '').replace(/\/+$/, ''));
   return abAbrir(codigo, function(u, o){ return window.fetch(u, o); }, function(l){ location.replace(l); });
 }
 

@@ -5885,7 +5885,55 @@ inteira e que ele tenha que minimizar o aviso ou fechar para voltar ao painel."
 - **Quem abre onde:** consultor e supervisor (gestor) **não têm seletor** e já abrem travados na regional do perfil (`profiles.operacao`), como antes. O **admin**, que não tem regional, passa a abrir em **APEX** (era Operação Apex) e troca com os botões. O Boletim da Manhã continua só da Regional São Paulo: ao abrir, volta o Dashboard para ela.
 - Testes ajustados: `test_operacao_campinas.js`, `test_dashboard_ranking.js`, `test_projecao_ganho.js`, `test_discador.js`.
 
-## §200 Menu lateral por tarefa e Mesa do Supervisor como item próprio (10/12/2026, pedido do Anderson)
+## §200 Aba BKO: Portabilidade, Esteira, Devolvidos e Painel (10/12/2026, pedido do Rafael)
+
+- **Status:** **NO AR** desde 10/12/2026 12:37 (painel MD5 `dafd4db9`, publicado por cima do seletor de regional §199). Banco aplicado em 09/12 (tabela `bko_pedido` + 7 funções `bko_*`). **Importação do histórico feita em 10/12** (simulação conferida pelo Rafael antes): 58 cards novos na §169 (28 aguardando SMS, 20 sem resposta, 6 desistiu, 4 confirmou), 16 pedidos na Esteira (9 capital, 7 interior; 15 ligados ao NEO) e 62 devolvidos (todos itens manuais: os CNPJs da aba "Copy of Devolvidos" não estão no NEO; é a lista de trabalho real do BKO).
+- **Objetivo:** substituir a planilha "Acompanhamento Vendas APEX CLARO" (o link fica com o Rafael; tem dado de cliente, não vai para o repo). O BKO (Dayane, Giovana e Karine; admin/supervisor) trabalha só no painel; a planilha vira arquivo morto depois da importação.
+- **Quem vê:** admin e supervisor da Apex (`rnGestor() && veAbasDaApex()`; no banco `bko_pode()` = role admin/supervisor). Não há equipe `bko`. Menu: botão **BKO** entre Portabilidade e Pendências.
+- **Sub-abas (mesmo padrão da planilha: mesmas colunas e o quadro "DASHBOARD" de totais ao lado):**
+  - **Portabilidade:** uma linha por número (RAZÃO SOCIAL | CNPJ | LINHA | JANELA | STATUS SMS | STATUS) sobre os dados da §169 (`portabilidade_quadro`). STATUS SMS vem **primeiro do arquivo da Claro** que a aba Pendências importa (`pendencias_claro`, lido por `bko_portab_claro()`): motivo `N` → RESPONDIDO SMS; "DIFERENTE" → SEM RESPOSTA DO SMS + CNPJ DIFERENTES; "não encontrado/cancelado" → CANCELADO + LINHA CANCELADA. Sem Claro, vale a etapa do cliente na §169 (select; muda o cliente inteiro; CANCELADO abre a ficha da §169 para o motivo). "Ver Kanban" abre a aba Portabilidade.
+  - **Esteira:** tabelas SEM REGIÃO / CAPITAL / INTERIOR (COTAÇÃO | RAZÃO | CNPJ | LINHAS | ESTEIRA | STATUS | Região). Pedidos do NEO em ENTREGA, PORTABILIDADE EM ANDAMENTO/TRATATIVA ou com região marcada; esteira = etapa do NEO ao vivo; região sugerida pelo DDD (11 = capital) mas só grava quando alguém escolhe; "Lançar à mão" para item fora do NEO.
+  - **Devolvidos:** RADAR | RAZÃO | CNPJ | SETOR | STATUS | MOTIVOS | dias; pedidos em DEVOLVIDO no mês + os anotados no mês (reaberto não some).
+  - **Painel:** % de linhas portadas por mês desde JUN/2026 (critério da §169: item por mês de cadastro) e Vendas do mês por etapa de hoje (Biometria, Chamados, Devolvidos, Crédito).
+- **Banco:** `bko_pedido` (uma anotação por `numero_pedido`, **sem FK** — o sync apaga item que some do NEO e a anotação fica com razão/CNPJ copiados; itens manuais com `numero_pedido` nulo). RLS ligado e sem policy; só RPCs `security definer`: `bko_salvar`, `bko_esteira`, `bko_devolvidos(p_mes)`, `bko_painel`, `bko_portab_claro`, `bko_importar(p_dados, p_aplicar)` (só admin). Status validados por check.
+- **Importação (uma vez):** os dados da planilha vão na chamada (`p_dados` jsonb), nunca em arquivo. `p_aplicar = false` só devolve o relatório. Portabilidade SET–DEZ → card da §169 por cliente (o mais atrasado vence: rota de entrega › sem resposta › confirmou › desistiu); card já mexido mantém a etapa e só ganha a observação "Importado da planilha BKO". Esteira/Devolvidos → `bko_pedido` pelo CNPJ (só preenche campo vazio; sem pedido vira item manual). Rodar duas vezes não duplica.
+- **Arquivos:** módulo `bk*` no `_template.html`; `supabase/migrations/20261209120000_bko_aba.sql` e `…120100_bko_importar.sql`; conferência `supabase/tests/bko_check.sql` (begin/rollback, dados fictícios); teste `test_bko.js`; `test_reorganizacao_abas.js` com `bko` na ordem do menu.
+- **Spec e plano:** `docs/superpowers/specs/2026-12-08-bko-aba-design.md` e `docs/superpowers/plans/2026-12-09-bko-aba.md`.
+- **Para o Anderson:** muitos testes passam mas não encerram o processo (timers), deixando a suíte lenta; `test_redesign_shell`, `test_pedidos_alerta`, `test_leads_painel_hoje` e `test_producao_filtro_pessoas` já falhavam na `oficial/main` antes do BKO.
+
+## §201 Reunião semanal de pedidos: filas do back office, cor por pedido e resposta do supervisor (08/12/2026, pedido do Rafael)
+
+- **Pedido:** toda segunda o Rafael e o Guilherme passam um por um os pedidos cadastrados na semana anterior para ver o que dá para reverter; "o principal é ver o histórico de movimentação de cada pedido e criar filas para cada tipo de movimentação", a maior sendo inadimplência; o supervisor precisa ver esses pedidos.
+- **Aba Reunião semanal** (admin/supervisor; supervisor vê a operação dele): semana seg–sáb pela data de cadastro (padrão: semana anterior, setas ‹ ›), cartões Venda perdida / Devolvido / Em andamento / Ganho (regra da §16.2, etapa atual), pílulas de fila no Devolvido, filtros Sem cor / Marcados sem resposta / por cor, lista com último texto do BKO, cor e resposta. Clique no pedido abre a gaveta da §166.
+- **Filas:** primeira regra (tabela `reuniao_filas`, regex por ordem) que casa com todas as anotações do pedido sem links. Acrescentar palavra = `update` no banco. Medido em 08/12 na semana 30/11–05/12: 67 devolvidos, inadimplência 24, biometria 13, crédito 10, documento 8, 2 sem motivo.
+- **Cores:** legenda editável pelo admin (`reuniao_cores`; tom = variável `--st-*`, sem hex). Cor usada não se apaga, só desativa. Descrições definidas na reunião de 14/12.
+- **Marcação e resposta:** só admin marca (cor + obs até 300; cada marcação é uma linha nova = histórico); supervisor/admin respondem (até 500) sem mudar a cor. Bloco "Reunião" na gaveta (RPC própria `reuniao_pedido`; `pedido_linha_do_tempo` não foi alterada).
+- **Banco:** migration `20261208120000_reuniao_semanal.sql` (4 tabelas com RLS sem policy; RPCs `reuniao_semana`, `reuniao_pedido`, `reuniao_marcar`, `reuniao_responder`, `reuniao_cores_salvar`; `reuniao_fila_de` interna). Conferência: `supabase/tests/reuniao_semanal_check.sql` (desfeito).
+- **Excel:** todos os pedidos da semana (bloco, fila, motivo VP, último texto, cor, obs, resposta) + colunas da §193 + aba Movimentações.
+- **Fase 2 (não feita):** devolvido há mais de 24 h e supervisor sem resposta em 4 h, como lista calculada sobre `reuniao_respostas`.
+- **Testes:** `test_reuniao_semanal.js` (dados fictícios).
+- **Status:** NO AR 10/12/2026 15:07 SP (painel MD5 52d64db7; backup `~/deploy_backups/painel_clientes_apex.html.20261210_180753.antes201`). Banco aplicado em 09/12 (migration `20261208120000_reuniao_semanal.sql`; conferência com dados ZZ passou e foi desfeita). Merge na oficial 547ab08. Cores com nomes provisórios (Perdido, Laranja, Amarelo, Verde, Cinza) até a reunião de 14/12.
+
+## §202 Renovação: setas no Kanban, sem "Ganho (ativado)", motivo "Território" e ficha arrumada (10/12/2026, pedido do Rafael)
+
+- **Setas no Kanban (Funil):** ◀ ▶ no topo, ao lado do resumo; cada clique anda uma coluna (rolagem suave) e a seta apaga na ponta. A barra de rolagem nativa ficava lá embaixo, depois de todos os cartões.
+- **Etapa 7 "Ganho (ativado)" saiu do funil:** some do Kanban (8 colunas: 0–6 e 8), dos botões de etapa da ficha e da tabela "Funil por etapa" do Painel. Em 10/12 nenhum cliente estava nessa etapa. O nome continua em `RN_STATUS`/`RN_ETAPA` só para mostrar histórico antigo; o banco não mudou para o status.
+- **Motivo de perda "Território":** entrou em `RN_MOTIVOS` e na trava do banco `renovacao_carteira_motivo_perda_check` (migration `20261210120000_renovacao_motivo_territorio.sql`, aplicada em produção em 10/12 com ok do Rafael; os 7 motivos antigos continuam).
+- **Ficha:** anexos numa linha só (tipo, arquivo, Anexar) com a dica "PDF, imagem, Word ou Excel · até 10 MB" embaixo; no celular empilha. Caixinhas "É o decisor" e "Contato principal" alinhadas ao texto.
+- **Testes:** `test_renovacao_kanban.js`, `test_renovacao_crm.js` e `test_renovacao_ficha3.js` ajustados para 8 colunas e Ganho (pedido). Suíte inteira sem falha nova (as que falham também falham na oficial limpa; nesta máquina vários testes passam tudo mas o node não fecha e estoura o tempo do `run_tests.sh`).
+- **Status:** NO AR 10/12/2026 15:30 SP (painel MD5 2d8edbcd; antes 52d64db7; backup `~/deploy_backups/painel_clientes_apex_20261210_183039_antes_renovacao_ajustes.html`).
+
+## §203 Link do cliente em apexs.com.br/claro-empresas/<CNPJ> (11/12/2026, pedido do Rafael)
+
+- **Pedido:** usar o domínio novo **apexs.com.br** (comprado pelo Anderson) nos links que vão para o cliente, no formato `apexs.com.br/claro-empresas/<CNPJ>`, **sem código**: "mesmo se alguém entrar, o link já vai ter expirado".
+- **Regra:** o "Encurtar link" da Biometria (§194) gera `https://apexs.com.br/claro-empresas/` + os 14 dígitos do CNPJ. O **CNPJ passou a ser obrigatório** ("Informe o CNPJ do cliente: ele faz parte do link."). O link abre o link do Serasa **mais recente e ainda válido** daquele CNPJ (24 h); se o mais novo venceu, abre o anterior ainda válido; todos vencidos = "Este link expirou".
+- **Risco aceito pelo Rafael:** CNPJ é público; enquanto o link vale (24 h), quem tem o CNPJ abre o link do Serasa daquele cliente.
+- **Não muda:** os links antigos `apexsmart.com.br/<código>` seguem funcionando; o painel, o site e os e-mails continuam no apexsmart.com.br.
+- **Servidor apexs.com.br** (mesma conta Hostinger): `.htaccess` manda www e http para `https://apexs.com.br`, `/claro-empresas/<14 dígitos>` abre `abrir.html` (reescrita interna) e qualquer outro endereço vai para `https://apexsmart.com.br/`. A página padrão da Hostinger virou `default.php.desligado` (backup `~/deploy_backups/apexs_default.php.20261211175005`).
+- **Onde:** `bio_abrir(p_codigo)` aceita os 14 dígitos (migration `20261211120000_bio_abrir_cnpj.sql`, índice `bio_links_cnpj_idx`; conferência `supabase/tests/bio_abrir_cnpj_check.sql`); `BIO_LINK_BASE`, `bioEncurtar()` e `bioLinksRender()` no `_template.html`; `abrir_template.html` tira o `claro-empresas/` do caminho. Testes: `test_bio_link.js`, `test_abrir_html.js`.
+- **Status:** NO AR 11/12 15:03 SP (painel MD5 b41d3667; backup `~/deploy_backups/painel_clientes_apex.html.20261211180346.antes203`); banco aplicado e conferido em 11/12 (RESULTADO ok, sem sobra de dado de teste); servidor apexs.com.br no ar 11/12. Publicado sem a suíte inteira (ok do Rafael; testes da parte mexida: test_bio_link 35/0, test_abrir_html 15/0, test_biometria_legenda 7/0, test_biometria_tab 23/0).
+
+## §204 Menu lateral por tarefa e Mesa do Supervisor como item próprio (10/12/2026, pedido do Anderson)
 
 - **Pedido:** "o menu da esquerda está com muitas opções e poluído; a Mesa do Supervisor tinha que estar fora dos leads". Proposta aprovada em 10/12 (só a primeira etapa, menu lateral; as sub-abas internas ficam para a etapa 2).
 - **Grupos novos:** Início (Dashboard, Meus leads, Renovação, Agenda e anotações) · Pedidos (Pedidos, Biometria) · Consultas (Buscar clientes, Aparelhos) · Gestão (Mesa do supervisor, Boletim e movimentações, Time ao vivo, Fechamento) · Administração (Base e acessos) · Conta (Manual, Configurações).
@@ -5896,7 +5944,7 @@ inteira e que ele tenha que minimizar o aviso ou fechar para voltar ao painel."
 - **Não muda:** banco, permissões, as telas em si. `rnMoverProposta` não leva a faixa junto.
 - Testes: `test_menu_tarefa.js` (novo); `test_sidebar_nav.js`, `test_reorganizacao_abas.js` e `test_renovacao_abas_time.js` ajustados. Duas falhas já existentes em `test_redesign_shell.js` (cantos 10–14px e `#6B7280`/`#EEF0F2`) vêm da `main`.
 
-## 201. E-mails em fila na Renovação (12/12/2026)
+## 205. E-mails em fila na Renovação (12/12/2026)
 
 Pedido do usuário: disparar e-mails pelo Hostinger de cada consultor, direto do painel, para clientes da carteira com e-mail cadastrado (renovação, banda larga e incremento de linhas), com o máximo de automação e sem enviar para contabilidade ou e-mail inválido.
 

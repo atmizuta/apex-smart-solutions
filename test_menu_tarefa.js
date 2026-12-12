@@ -1,4 +1,4 @@
-// Testa o menu por tarefa (REGRAS_NEGOCIO.md §200): grupos, itens-pai, faixa de seções, Mesa do Supervisor como item próprio. Sem dados reais.
+// Testa o menu por tarefa (REGRAS_NEGOCIO.md §204): grupos, itens-pai, faixa de seções, Mesa do Supervisor como item próprio. Sem dados reais.
 const fs = require('fs');
 const { JSDOM } = require('jsdom');
 const { comRange } = require('./test_helper_mock.js');
@@ -28,7 +28,7 @@ try{
 
   // --- estrutura ---
   assert([...nav.querySelectorAll('.navGroupLabel')].map(e => e.textContent.trim()).join('|') === 'Início|Pedidos|Consultas|Gestão|Administração|Conta', 'grupos na ordem: Início, Pedidos, Consultas, Gestão, Administração, Conta');
-  assert(document.getElementById('navMembros').querySelectorAll('button[data-tab]').length === 17, '17 abas reais ficam no contêiner escondido');
+  assert(document.getElementById('navMembros').querySelectorAll('button[data-tab]').length === 19, '19 abas reais ficam no contêiner escondido (inclui BKO e Reunião semanal)');
   assert(!!document.querySelector('#panel-pendencias > .navSubBar') && !!document.querySelector('#panel-anotacoes > .navSubBar'), 'cada tela do grupo ganha a faixa de seções');
 
   // --- consultor (sem Mesa, sem abas de gestão) ---

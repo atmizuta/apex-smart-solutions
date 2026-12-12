@@ -1,5 +1,5 @@
 // ============================================================
-// Edge Function: descadastrar-email  (§201)  — PÚBLICA (verify_jwt = false)
+// Edge Function: descadastrar-email  (§205)  — PÚBLICA (verify_jwt = false)
 // Link do rodapé dos e-mails em fila: ?t=<token>. Registra o e-mail em email_optout e cancela o que
 // estiver pendente para ele. O token é um UUID aleatório por envio; não expõe dados do cliente.
 // O Supabase serve HTML de Edge Function como texto puro; por isso a resposta é um redirecionamento

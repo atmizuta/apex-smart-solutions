@@ -1,4 +1,4 @@
-// Testa a aba "E-mails" da Renovação — disparo em fila (REGRAS_NEGOCIO.md §201). DADOS FICTÍCIOS.
+// Testa a aba "E-mails" da Renovação — disparo em fila (REGRAS_NEGOCIO.md §205). DADOS FICTÍCIOS.
 // Mesma técnica dos outros testes: decodifica o <script> real de _template.html, mocka o Supabase e roda num jsdom.
 const fs = require('fs');
 const { JSDOM } = require('jsdom');

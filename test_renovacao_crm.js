@@ -62,15 +62,15 @@ require('./renovacao_test_harness.js').rodar(`
   const w = window.__escritas.find(x => x.tabela === 'renovacao_carteira');
   eq([w.patch.status, w.patch.tentativas, w.patch.falou_decisor, w.patch.produto_ofertado, w.patch.valor_proposta, w.patch.linhas_propostas, w.patch.prox_acao, w.patch.data_contato],
      [1, 1, 'Não', 'Renovação + Fixa', 650.5, 12, 'WhatsApp', '2026-11-25'], 'grava os campos de acompanhamento');
-  // ganho (ativado) com pedido
+  // ganho (pedido) com nº do pedido (etapa 7 saiu em 10/12)
   await rnAbrirFicha(2);
-  form().querySelector('[data-rn-contato="7"]').click();
+  form().querySelector('[data-rn-contato="6"]').click();
   assert(!document.querySelector('[data-rn-grupo="renovou"]').hidden, 'ganho mostra linhas e pedido');
   form().elements.linhas_renovadas.value = '12'; form().elements.numero_pedido.value = 'Zz-123';
   window.__escritas.length = 0;
   form().dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })); await espera(30);
   const w2 = window.__escritas.find(x => x.tabela === 'renovacao_carteira');
-  eq([w2.patch.status, w2.patch.linhas_renovadas, w2.patch.numero_pedido], [7, 12, 'Zz-123'], 'ganho (ativado) grava linhas e nº do pedido');
+  eq([w2.patch.status, w2.patch.linhas_renovadas, w2.patch.numero_pedido], [6, 12, 'Zz-123'], 'ganho (pedido) grava linhas e nº do pedido');
 
   // ==== Resumo por consultor: cobertura, funil por etapa, sem contato, valor ganho ====
   currentUser = { id: 'u-adm', nome: 'Zzadm Teste', role: 'admin', operacao: 'apex' };
@@ -145,7 +145,7 @@ require('./renovacao_test_harness.js').rodar(`
   await rnCarregar(); await espera(30);
   rnTrocarAba('kanban');
   const col0 = () => document.querySelectorAll('#rnKanban [data-rn-coluna="0"] [data-rn-card]').length;
-  eq([document.querySelectorAll('#rnKanban [data-rn-coluna]').length, col0()], [9, 20], 'colunas 0–8 e coluna 0 limitada a 20 cartões');
+  eq([document.querySelectorAll('#rnKanban [data-rn-coluna]').length, col0()], [8, 20], 'colunas 0–8 sem a 7 e coluna 0 limitada a 20 cartões');
   document.querySelector('#rnKanban [data-rn-kb-mais="0"]').click();
   eq(col0(), 40, 'mostrar mais soma 20');
   document.getElementById('rnKbPrioridade').value = 'P1'; document.getElementById('rnKbPrioridade').dispatchEvent(new window.Event('change', { bubbles: true }));

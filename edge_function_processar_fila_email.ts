@@ -1,5 +1,5 @@
 // ============================================================
-// Edge Function: processar-fila-email  (§201)
+// Edge Function: processar-fila-email  (§205)
 // Chamada pelo pg_cron a cada 5 min. Pega da fila (RPC email_fila_reservar) só o que pode sair agora:
 // seg-sex, 8h às 18h (São Paulo), até 20/h e 100/dia por consultor. Envia pelo SMTP Hostinger de cada
 // consultor (user_email_config). Se a senha do e-mail falhar, pausa as campanhas daquele consultor.
