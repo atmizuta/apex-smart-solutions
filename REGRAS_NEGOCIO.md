@@ -5974,3 +5974,13 @@ Pedido do usuário: quem deixa a página aberta o dia todo não recebe as funç�
 - **Proteção contra laço:** se o navegador devolver o HTML antigo do cache depois de recarregar, a segunda tentativa (em 10 min) abre a mesma página com `?v=<identificador>`.
 - **Primeira vez:** páginas abertas antes deste painel ainda não têm esse código; precisam de um Ctrl+F5 uma única vez. Depois disso se atualizam sozinhas.
 - Arquivos: `_template.html` (módulo `AU`, `auChecar`, `auDecidir`), `build_painel.py`, `test_atualizacao_auto.js` (19).
+
+## 207. Conversão da biometria: fixa não entra na conta (12/12/2026)
+
+Pedido do usuário, ao analisar a conversão do Samuel (9 de 20, 45%): "a fixa não entra e não faz biometria, ajustar para todos".
+
+- **Regra:** itens de **fixa** saem do cálculo da conversão da biometria. Fixa = grupos `BANDA LARGA*`, `SVA FIXA`, `NET - TV` e `PABX` (função `neo_grupo_fixa(grupo)`). Pedido **só de fixa** deixa de contar como contrato; pedido **misto** (móvel + fixa) continua contando pelos itens móveis. `INCREMENTO DE MÓDULO` não foi tratado como fixa.
+- **Onde vale (todos usam a mesma regra):** Dashboard > Conversão da biometria (`biometria_conversao_mes`), Pontuação do vendedor (`pontuacao_mes_todos`, só a parte de contratos cadastrados; a venda bruta e a banda larga vendida não mudam) e a biometria na tela inicial (`biometria_inicio`).
+- **Resto da regra não mudou** (denominador = contratos cadastrados no período; numerador = BIOMETRIA direto para PEDIDO; "perdeu" = BIOMETRIA para VENDA PERDIDA/DEVOLVIDO).
+- **Exemplo:** Samuel em dezembro: 20 contratos passaram a 19 (saiu o pedido só de banda larga); convertidos continuam 9, ou seja, 47,4% em vez de 45%. O pedido misto (TT + banda larga) segue contando pelas linhas móveis.
+- Migration idempotente `20261212130000_biometria_sem_fixa.sql` (altera as três funções por substituição do trecho do filtro de `producao_pedidos_neo` e falha se o trecho não for encontrado). Só banco: o painel não muda.
