@@ -200,5 +200,44 @@ require('./renovacao_test_harness.js').rodar(`
   eq(chamadas('reuniao_semana').at(-1).args.p_base, 'atualizacao', 'trocar a semana mantém Atualização');
   clicar(q('[data-rs-base="cadastro"]')); await espera(20);
   eq(chamadas('reuniao_semana').at(-1).args.p_base, 'cadastro', 'volta para Cadastro');
+
+  // §201.2 subfiltro em cada bloco: motivo no Perdido, etapa (sem "(NEOCRM)") no Em andamento e no Ganho
+  clicar(q('[data-rs-bloco="perdido"]')); await espera(10);
+  assert(q('[data-rs-fila="Não responde"]'), 'Perdido: pílula do motivo da VP');
+  clicar(q('[data-rs-bloco="andamento"]')); await espera(10);
+  assert(q('[data-rs-fila="BIOMETRIA"]'), 'Em andamento: pílula da etapa');
+  clicar(q('[data-rs-bloco="ganho"]')); await espera(10);
+  clicar(q('[data-rs-fila="CONCLUIDO"]')); await espera(10);
+  eq([...document.querySelectorAll('#rsConteudo tbody tr')].map(tr => tr.querySelector('[data-mp-pedido]').dataset.mpPedido), ['ZZS4'], 'Ganho: filtra pela etapa');
+  clicar(q('[data-rs-bloco="devolvido"]')); await espera(10);
+  eq(rsEstado.fila, '', 'trocar de bloco limpa o subfiltro');
+
+  // §201.2 Para a supervisão: marcados sem resposta de qualquer semana, todos os blocos juntos
+  const inicioAntes = rsEstado.inicio;
+  window.__rpcRespostas.reuniao_pendentes = () => ({ data: { cores: CORES, pedidos: [PEDIDOS[1]] }, error: null });
+  clicar(q('[data-rs-modo]')); await espera(20);
+  eq(chamadas('reuniao_pendentes').length, 1, 'chama reuniao_pendentes');
+  assert(/Para a supervisão/.test(q('#rsTitulo').textContent) && q('[data-rs-modo]').classList.contains('active'), 'título e pílula ativa');
+  assert(!q('[data-rs-base].active'), 'Cadastro/Atualização apagados nessa tela');
+  assert(!q('#rsConteudo .kpiGrid') && !q('[data-rs-fila]'), 'sem blocos nem subfiltro');
+  eq([...document.querySelectorAll('#rsConteudo tbody tr')].map(tr => tr.querySelector('[data-mp-pedido]').dataset.mpPedido), ['ZZS2'], 'lista os pendentes');
+  gravou = null; clicar(q('[data-rs-excel]')); await espera(40);
+  eq(gravou && gravou.nome, 'reuniao_para_supervisao_' + hojeSP() + '.xlsx', 'Excel dos pendentes');
+  window.__rpcRespostas.reuniao_pendentes = () => ({ data: { cores: CORES, pedidos: [] }, error: null });
+  await rsCarregar();
+  assert(/Nenhum pedido marcado esperando resposta/.test(q('#rsConteudo').textContent), 'vazio explica');
+  clicar(q('[data-rs-semana="-1"]')); await espera(20);
+  eq([rsEstado.modo, rsEstado.inicio], ['semana', inicioAntes], 'seta volta para a semana que estava aberta');
+  assert(q('#rsConteudo .kpiGrid') && q('[data-rs-base="cadastro"]').classList.contains('active'), 'blocos e Cadastro de volta');
+
+  // supervisor abrindo a aba pela 1ª vez cai em Para a supervisão; admin não
+  rsEstado.inicio = null; rsEstado.modo = 'semana';
+  currentUser = { id: 'u-s', nome: 'Zzs', role: 'supervisor', operacao: 'apex', equipe: null }; rsAplicarPermissao();
+  await rsAbrir();
+  eq([rsEstado.modo, chamadas('reuniao_pendentes').length], ['supervisao', 3], 'supervisor abre em Para a supervisão');
+  rsEstado.inicio = null; rsEstado.modo = 'semana';
+  currentUser = { id: 'u-a', nome: 'Zza', role: 'admin', operacao: 'apex', equipe: null }; rsAplicarPermissao();
+  await rsAbrir();
+  eq(rsEstado.modo, 'semana', 'admin abre na semana');
   fim();
 `);

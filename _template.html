@@ -2311,6 +2311,7 @@
             <button type="button" class="filterPill active" data-rs-base="cadastro">Cadastro</button>
             <button type="button" class="filterPill" data-rs-base="atualizacao">Atualização</button>
           </div>
+          <div class="filterPills" style="margin:0"><button type="button" class="filterPill" data-rs-modo="supervisao" title="Pedidos marcados com cor, de qualquer semana, ainda sem resposta do supervisor">Para a supervisão</button></div>
           <button type="button" class="btn btn-sm btn-outline" data-rs-legenda-editar style="width:auto;margin-left:auto;display:none">Editar legenda</button>
           <button type="button" class="btn btn-sm btn-outline" data-rs-excel style="width:auto">Baixar Excel</button>
         </div>
@@ -7945,7 +7946,7 @@ function mpFecharPedido(){ mpEstado.fichaNumero = null; mpEstado.ficha = null; c
 /* ============ §201 REUNIÃO SEMANAL ============
    Pedidos cadastrados na semana (seg–sáb, SP) nos 4 blocos do Dashboard (§16.2), devolvidos em filas pelo texto do BKO,
    cor por pedido (legenda editável, só admin marca) e resposta do supervisor. Tudo pelas RPCs reuniao_* (escopo da §166). */
-const rsEstado = { inicio: null, base: 'cadastro', dados: null, bloco: 'devolvido', fila: '', filtro: '', geracao: 0 };
+const rsEstado = { inicio: null, base: 'cadastro', modo: 'semana', dados: null, bloco: 'devolvido', fila: '', filtro: '', geracao: 0 };
 const RS_BLOCOS = [['perdido', 'Venda perdida'], ['devolvido', 'Devolvido'], ['andamento', 'Em andamento'], ['ganho', 'Ganho']];
 const RS_TONS = ['perdido', 'devolvido', 'andamento', 'ganho', 'neutro'];
 const RS_TOM_ROTULO = { perdido: 'Vermelho', devolvido: 'Laranja', andamento: 'Amarelo', ganho: 'Verde', neutro: 'Cinza' };
@@ -7961,14 +7962,21 @@ function rsSegundaAnterior(hoje){
   return somaDiasStr(hoje, -((dow + 6) % 7) - 7);
 }
 function rsAbrir(){
-  if(!rsEstado.inicio) rsEstado.inicio = rsSegundaAnterior(hojeSP());
+  if(!rsEstado.inicio){ // 1ª abertura: o supervisor cai direto no que tem para responder (§201.2)
+    rsEstado.inicio = rsSegundaAnterior(hojeSP());
+    if(currentUser && currentUser.role === 'supervisor') rsEstado.modo = 'supervisao';
+  }
   return rsCarregar();
 }
 async function rsCarregar(){
   const g = ++rsEstado.geracao, el = document.getElementById('rsConteudo');
-  document.getElementById('rsTitulo').textContent = 'Semana de ' + mpDia(rsEstado.inicio) + ' a ' + mpDia(somaDiasStr(rsEstado.inicio, 5));
+  const sup = rsEstado.modo === 'supervisao';
+  document.getElementById('rsTitulo').textContent = sup ? 'Para a supervisão: marcados sem resposta'
+    : 'Semana de ' + mpDia(rsEstado.inicio) + ' a ' + mpDia(somaDiasStr(rsEstado.inicio, 5));
+  document.querySelectorAll('[data-rs-base]').forEach(b => b.classList.toggle('active', !sup && b.dataset.rsBase === rsEstado.base));
+  document.querySelectorAll('[data-rs-modo]').forEach(b => b.classList.toggle('active', sup));
   el.innerHTML = '<p class="kbMeta">Carregando…</p>'; rsEstado.dados = null; // filtro/Excel não usam a semana velha enquanto carrega
-  const r = await ppSeguro(() => sb.rpc('reuniao_semana', { p_inicio: rsEstado.inicio, p_base: rsEstado.base }));
+  const r = await ppSeguro(() => sup ? sb.rpc('reuniao_pendentes') : sb.rpc('reuniao_semana', { p_inicio: rsEstado.inicio, p_base: rsEstado.base }));
   if(g !== rsEstado.geracao) return;
   if(!r || r.error || !r.data){ rsEstado.dados = null; el.innerHTML = '<p class="kbMeta">Não foi possível carregar a semana.</p>'; return; }
   rsEstado.dados = r.data; rsPintar();
@@ -7978,12 +7986,18 @@ function rsCor(id){ return ((rsEstado.dados && rsEstado.dados.cores) || []).find
 function rsSelo(cor){
   return cor ? `<span class="badge" style="background:var(--st-${cor.tom}-bg);color:var(--st-${cor.tom})">${escapeHtml(cor.nome)}</span>` : '<span class="kbMeta">Sem cor</span>';
 }
-function rsSemResposta(p){ return !!p.marcacao && !(p.resposta && new Date(p.resposta.em) > new Date(p.marcacao.em)); }
+function rsSemResposta(p){ return !!p.marcacao && !(p.resposta && new Date(p.resposta.em) >= new Date(p.marcacao.em)); }
 function rsHorasParado(p){ return p.na_etapa_desde ? mpHoras(p.na_etapa_desde) : null; }
+// §201.2: subfiltro de cada bloco — fila no Devolvido, motivo no Perdido, etapa no Em andamento e no Ganho
+function rsSub(p){
+  const b = rsBloco(p);
+  return b === 'devolvido' ? (p.fila || 'Sem motivo claro') : b === 'perdido' ? (p.vp_categoria || 'Sem motivo')
+    : (p.etapa || 'Sem etapa').replace(/\s*\(NEOCRM\)\s*$/i, '');
+}
 function rsFiltrar(pedidos){
-  const f = rsEstado.filtro;
-  return (pedidos || []).filter(p => rsBloco(p) === rsEstado.bloco)
-    .filter(p => !rsEstado.fila || p.fila === rsEstado.fila)
+  const f = rsEstado.filtro, sup = rsEstado.modo === 'supervisao'; // Para a supervisão: todos os blocos juntos
+  return (pedidos || []).filter(p => sup || rsBloco(p) === rsEstado.bloco)
+    .filter(p => sup || !rsEstado.fila || rsSub(p) === rsEstado.fila)
     .filter(p => !f || (f === 'semcor' ? !p.marcacao : f === 'semresposta' ? rsSemResposta(p) : !!p.marcacao && String(p.marcacao.cor_id) === f))
     .sort((a, b) => (Number(!!a.marcacao) - Number(!!b.marcacao)) || ((rsHorasParado(b) || 0) - (rsHorasParado(a) || 0)));
 }
@@ -7996,14 +8010,15 @@ function rsPintar(){
   const temLinhas = ps.some(p => p.linhas_etapa);
   const nLinhas = (k) => ps.reduce((s, p) => s + Object.entries(p.linhas_etapa || {})
     .reduce((a, [et, n]) => a + (producaoEtapaCategoria(et) === k ? Number(n) || 0 : 0), 0), 0);
-  const kpis = '<div class="kpiGrid">' + RS_BLOCOS.map(([k, rot]) => {
+  const sup = rsEstado.modo === 'supervisao';
+  const kpis = sup ? '' : '<div class="kpiGrid">' + RS_BLOCOS.map(([k, rot]) => {
     const l = temLinhas ? nLinhas(k) : 0;
     return `<button type="button" class="kpiCard${rsEstado.bloco === k ? ' active' : ''}" data-rs-bloco="${k}"><b class="rnN">${ps.filter(p => rsBloco(p) === k).length}</b><span>${rot}</span>`
       + (temLinhas ? `<small class="kbMeta rsLinhas">${l} linha${l === 1 ? '' : 's'}</small>` : '') + '</button>';
   }).join('') + '</div>';
   let filas = '';
-  if(rsEstado.bloco === 'devolvido'){
-    const cont = {}; ps.filter(p => rsBloco(p) === 'devolvido').forEach(p => { cont[p.fila || 'Sem motivo claro'] = (cont[p.fila || 'Sem motivo claro'] || 0) + 1; });
+  if(!sup){
+    const cont = {}; ps.filter(p => rsBloco(p) === rsEstado.bloco).forEach(p => { const k = rsSub(p); cont[k] = (cont[k] || 0) + 1; });
     filas = '<div class="filterPills">' + [['', 'Todas']].concat(Object.keys(cont).sort((a, b) => cont[b] - cont[a]).map(f => [f, f + ' · ' + cont[f]]))
       .map(([v, rot]) => `<button type="button" class="filterPill${rsEstado.fila === v ? ' active' : ''}" data-rs-fila="${e(v)}">${e(rot)}</button>`).join('') + '</div>';
   }
@@ -8023,7 +8038,7 @@ function rsPintar(){
   }).join('');
   document.getElementById('rsConteudo').innerHTML = kpis + filas + filtro + (lista.length
     ? `<table class="tbl"><thead><tr><th>Pedido</th><th>Cliente</th><th>Consultor</th><th>Etapa</th><th>Fila / motivo VP</th><th>Último texto do BKO</th><th>Cor</th><th>Supervisor</th></tr></thead><tbody>${linhas}</tbody></table>`
-    : '<p class="rnVazio">Nenhum pedido aqui.</p>');
+    : `<p class="rnVazio">${sup ? 'Nenhum pedido marcado esperando resposta.' : 'Nenhum pedido aqui.'}</p>`);
 }
 function rsCardReuniao(r){
   if(!r) return '';
@@ -8089,7 +8104,8 @@ async function rsLegendaSalvar(){
 }
 async function rsExcel(){
   const ps = (rsEstado.dados && rsEstado.dados.pedidos) || [];
-  if(!ps.length){ mostrarAviso('Nada para exportar nesta semana.', 'info'); return; }
+  const sup = rsEstado.modo === 'supervisao';
+  if(!ps.length){ mostrarAviso(sup ? 'Nada esperando resposta.' : 'Nada para exportar nesta semana.', 'info'); return; }
   const linhas = ps.map(p => {
     const cor = p.marcacao ? rsCor(p.marcacao.cor_id) : null;
     return { Pedido: p.numero, Cliente: p.cliente || '', Consultor: p.consultor || '', Etapa: p.etapa || '',
@@ -8099,18 +8115,18 @@ async function rsExcel(){
       'Resposta do supervisor': p.resposta ? p.resposta.texto : '', 'Respondido em': p.resposta ? movExportDataHora(p.resposta.em) : '' };
   });
   const mov = await movExportLote(linhas.map(l => l.Pedido)); // §193: null em falha, a planilha sai sem as colunas
-  mlBaixarXlsx('reuniao_semanal_' + (rsEstado.base === 'atualizacao' ? 'atualizacao_' : '') + rsEstado.inicio + '.xlsx', [{ nome: 'Pedidos', linhas: movExportJuntar(linhas, 'Pedido', mov) }].concat(movExportAba(mov)));
+  mlBaixarXlsx(sup ? 'reuniao_para_supervisao_' + hojeSP() + '.xlsx' : 'reuniao_semanal_' + (rsEstado.base === 'atualizacao' ? 'atualizacao_' : '') + rsEstado.inicio + '.xlsx', [{ nome: 'Pedidos', linhas: movExportJuntar(linhas, 'Pedido', mov) }].concat(movExportAba(mov)));
 }
 document.addEventListener('click', (ev) => {
   const t = ev.target; if(!t || !t.closest) return;
   const sem = t.closest('[data-rs-semana]');
-  if(sem){ rsEstado.inicio = somaDiasStr(rsEstado.inicio || rsSegundaAnterior(hojeSP()), 7 * Number(sem.dataset.rsSemana)); rsEstado.fila = ''; rsCarregar(); return; }
-  const ba = t.closest('[data-rs-base]');
-  if(ba){
-    rsEstado.base = ba.dataset.rsBase; rsEstado.fila = '';
-    document.querySelectorAll('[data-rs-base]').forEach(b => b.classList.toggle('active', b === ba));
-    rsCarregar(); return;
+  if(sem){ // na tela Para a supervisão, a seta só volta para a semana que estava aberta
+    if(rsEstado.modo === 'semana') rsEstado.inicio = somaDiasStr(rsEstado.inicio || rsSegundaAnterior(hojeSP()), 7 * Number(sem.dataset.rsSemana));
+    rsEstado.modo = 'semana'; rsEstado.fila = ''; rsCarregar(); return;
   }
+  const ba = t.closest('[data-rs-base]');
+  if(ba){ rsEstado.base = ba.dataset.rsBase; rsEstado.modo = 'semana'; rsEstado.fila = ''; rsCarregar(); return; }
+  if(t.closest('[data-rs-modo]')){ rsEstado.modo = rsEstado.modo === 'supervisao' ? 'semana' : 'supervisao'; rsEstado.fila = ''; rsCarregar(); return; }
   const bl = t.closest('[data-rs-bloco]'); if(bl){ rsEstado.bloco = bl.dataset.rsBloco; rsEstado.fila = ''; rsPintar(); return; }
   const fi = t.closest('[data-rs-fila]'); if(fi){ rsEstado.fila = fi.dataset.rsFila; rsPintar(); return; }
   if(t.closest('[data-rs-marcar]')){ rsMarcar(); return; }

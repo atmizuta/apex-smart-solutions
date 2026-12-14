@@ -1,4 +1,4 @@
--- §201 — rodar no execute_sql com as migrations 20261208120000 e 20261210150000 coladas logo depois do begin (ou depois de aplicadas).
+-- §201 — rodar no execute_sql com as migrations 20261208120000, 20261210150000 e 20261214160000 coladas logo depois do begin (ou depois de aplicadas).
 -- SEMPRE desfeito: termina com raise exception 'RESULTADO: ...'. Usuários e pedidos fictícios (ZZ).
 -- Precisa de ok do Rafael para rodar (é escrita em produção, mesmo desfeita).
 begin;
@@ -46,6 +46,10 @@ do $$ declare j jsonb; n int; c int; begin
   begin perform public.reuniao_semana('2030-01-07'); raise exception 'consultor deveria ser barrado';
   exception when insufficient_privilege then null; end;
   assert public.reuniao_pedido('ZZR1') is null, 'consultor não recebe o bloco Reunião';
+  begin perform public.reuniao_pendentes(); raise exception 'consultor não vê Para a supervisão';
+  exception when insufficient_privilege then null; end;
+  begin perform public.reuniao_pedidos_json(array['ZZR1'], 'todas'); raise exception 'montador interno não pode ser chamado de fora';
+  exception when insufficient_privilege then null; end;
 
   -- admin: os 2 pedidos da semana, ZZR1 uma vez só, com etapa do item mais novo e fila certa
   perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000ee001', true);
@@ -85,12 +89,22 @@ do $$ declare j jsonb; n int; c int; begin
   j := public.reuniao_pedido('ZZR1');
   assert jsonb_array_length(j->'marcacoes') = 2 and j->'marcacoes'->0->>'obs' = 'segunda reunião', 'histórico, mais nova primeiro';
   assert (j->>'pode_marcar')::boolean and (j->>'pode_responder')::boolean, 'admin marca e responde';
+  -- §201.2 Para a supervisão: marcados sem resposta, de qualquer semana (ZZR2 é Campinas)
+  perform public.reuniao_marcar('ZZR2', c, 'reverter crédito');
+  j := public.reuniao_pendentes();
+  select count(*) into n from jsonb_array_elements(j->'pedidos') p where p->>'numero' like 'ZZR%';
+  assert n = 2, 'admin: ZZR1 e ZZR2 pendentes, veio ' || n;
+  assert (select p->'marcacao'->>'obs' from jsonb_array_elements(j->'pedidos') p where p->>'numero' = 'ZZR1') = 'segunda reunião', 'pendente traz a última marcação';
 
   -- supervisor Apex: não marca; responde no pedido Apex; não vê nem responde o de Campinas
   perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000ee002', true);
   begin perform public.reuniao_marcar('ZZR1', c, 'x'); raise exception 'supervisor não deveria marcar';
   exception when insufficient_privilege then null; end;
+  select count(*) into n from jsonb_array_elements(public.reuniao_pendentes()->'pedidos') p where p->>'numero' like 'ZZR%';
+  assert n = 1, 'supervisor Apex: só ZZR1 pendente (ZZR2 é Campinas), veio ' || n;
   perform public.reuniao_responder('ZZR1', 'liguei, paga sexta');
+  select count(*) into n from jsonb_array_elements(public.reuniao_pendentes()->'pedidos') p where p->>'numero' like 'ZZR%';
+  assert n = 0, 'respondido sai de Para a supervisão, veio ' || n;
   begin perform public.reuniao_responder('ZZR2', 'x'); raise exception 'supervisor de outra operação não responde';
   exception when insufficient_privilege then null; end;
   begin perform public.reuniao_responder('ZZR1', '   '); raise exception 'resposta vazia deveria falhar';
@@ -118,5 +132,5 @@ do $$ declare j jsonb; n int; c int; begin
   insert into public.pedido_anotacoes (numero_pedido, atualizado_em_neo, texto, tipo) values ('ZZR3', '2030-01-14 10:00-03', 'Excedido limite de tentativas', 'livre');
   assert public.reuniao_fila_de('ZZR3') = 'Biometria', 'limite de tentativas = biometria';
   assert public.reuniao_fila_de('ZZR9') = 'Sem motivo claro', 'sem anotação = sem motivo claro';
-  raise exception 'RESULTADO: OK — todas as conferências da §201 passaram';
+  raise exception 'RESULTADO: OK — todas as conferências da §201 (com §201.1 e §201.2) passaram';
 end $$;
