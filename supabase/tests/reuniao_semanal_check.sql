@@ -1,4 +1,4 @@
--- §201 — rodar no execute_sql com a migration 20261208120000 colada logo depois do begin (ou depois de aplicada).
+-- §201 — rodar no execute_sql com as migrations 20261208120000 e 20261210150000 coladas logo depois do begin (ou depois de aplicadas).
 -- SEMPRE desfeito: termina com raise exception 'RESULTADO: ...'. Usuários e pedidos fictícios (ZZ).
 -- Precisa de ok do Rafael para rodar (é escrita em produção, mesmo desfeita).
 begin;
@@ -25,7 +25,8 @@ insert into public.producao_pedidos_neo (item_id, numero_pedido, usuario, usuari
   (990009100, 'ZZR1', 'ZZ CONS A', 990000941, 'NEGOCIACAO (NEOCRM)', '2030-01-08 10:00-03', '2030-01-09 10:00-03', 0, 1, 'Produto Teste', 'Cliente Teste 1'), -- empate: vence o item_id maior
   (990009105, 'ZZR4', 'ZZ CONS A', 990000941, 'DEVOLVIDO (NEOCRM)', '2030-01-11 10:00-03', '2030-01-11 10:00-03', 15, 1, 'Produto Teste', 'Cliente Teste 4'),
   (990009103, 'ZZR2', 'ZZ CONS C', 990000951, 'VENDA PERDIDA (NEOCRM)', '2030-01-10 10:00-03', '2030-01-10 12:00-03', 30, 1, 'Produto Teste', 'Cliente Teste 2'),
-  (990009104, 'ZZR3', 'ZZ CONS A', 990000941, 'DEVOLVIDO (NEOCRM)', '2030-01-14 10:00-03', '2030-01-14 10:00-03', 10, 1, 'Produto Teste', 'Cliente Teste 3');
+  (990009104, 'ZZR3', 'ZZ CONS A', 990000941, 'DEVOLVIDO (NEOCRM)', '2030-01-14 10:00-03', '2030-01-14 10:00-03', 10, 1, 'Produto Teste', 'Cliente Teste 3'),
+  (990009106, 'ZZR5', 'ZZ CONS A', 990000941, 'NEGOCIACAO (NEOCRM)', '2029-12-20 10:00-03', '2030-01-10 10:00-03', 20, 1, 'Produto Teste', 'Cliente Teste 5'); -- só entra por Atualização
 insert into public.pedido_movimentacoes (pedido_id, numero_pedido, etapa_id, etapa, entrou_em, saiu_em, entrou_por, saiu_por, sla_horas, consultor, vp_categoria) values
   (99901, 'ZZR1', 1, 'NEGOCIACAO', '2030-01-08 10:00-03', '2030-01-09 10:00-03', 'ZZ CONS A', 'ZZ BKO', 24, 'ZZ CONS A', null),
   (99901, 'ZZR1', 2, 'DEVOLVIDO',  '2030-01-09 10:00-03', null, 'ZZ BKO', null, 24, 'ZZ CONS A', null),
@@ -61,6 +62,18 @@ do $$ declare j jsonb; n int; c int; begin
   assert jsonb_array_length(j->'cores') >= 5, 'cores da carga inicial';
   assert (select p->>'fila' from jsonb_array_elements(j->'pedidos') p where p->>'numero' = 'ZZR4') = 'Sem motivo claro', 'só link + Cadastro atividade = sem motivo claro';
   assert (select p->>'ultimo_texto' from jsonb_array_elements(j->'pedidos') p where p->>'numero' = 'ZZR4') is null, 'link e Cadastro atividade não viram último texto';
+
+  -- §201.1 base da semana: Cadastro (padrão, igual à versão de 1 parâmetro) × Atualização
+  assert public.reuniao_semana('2030-01-07', 'cadastro') = j, '1 parâmetro = Cadastro';
+  assert (select p->'linhas_etapa' from jsonb_array_elements(j->'pedidos') p where p->>'numero' = 'ZZR1')
+         = '{"NEGOCIACAO (NEOCRM)": 2, "DEVOLVIDO (NEOCRM)": 1}'::jsonb, 'linhas por etapa do ZZR1';
+  j := public.reuniao_semana('2030-01-07', 'atualizacao');
+  select count(*) into n from jsonb_array_elements(j->'pedidos') p where p->>'numero' like 'ZZR%';
+  assert n = 4, 'por Atualização: ZZR1, ZZR2, ZZR4 e ZZR5 (cadastrado em 2029), veio ' || n;
+  assert exists (select 1 from jsonb_array_elements(j->'pedidos') p where p->>'numero' = 'ZZR5' and p->>'etapa' = 'NEGOCIACAO (NEOCRM)'), 'ZZR5 entra por Atualização';
+  begin perform public.reuniao_semana('2030-01-07', 'ativacao'); raise exception 'base inválida deveria falhar';
+  exception when invalid_parameter_value then null; end;
+  j := public.reuniao_semana('2030-01-07');
 
   -- admin marca; cor inválida recusa; histórico mantém as duas
   assert not exists (select 1 from public.reuniao_cores), 'RLS: authenticated não lê a tabela direto, só pela RPC';

@@ -10,7 +10,8 @@ require('./renovacao_test_harness.js').rodar(`
   const semana = (pedidos) => () => ({ data: { cores: CORES, pedidos }, error: null });
   const PEDIDOS = [
     { numero: 'ZZS1', cliente: 'ZZ C1', consultor: 'ZZ CONS A', etapa: 'DEVOLVIDO (NEOCRM)', valor: 50, na_etapa_desde: '2026-12-01T12:00:00Z',
-      fila: 'Inadimplência / linha não encontrada', vp_categoria: null, ultimo_texto: 'A linha não foi encontrada', marcacao: null, resposta: null },
+      fila: 'Inadimplência / linha não encontrada', vp_categoria: null, ultimo_texto: 'A linha não foi encontrada', marcacao: null, resposta: null,
+      linhas_etapa: { 'DEVOLVIDO (NEOCRM)': 1 } },
     { numero: 'ZZS2', cliente: 'ZZ C2', consultor: 'ZZ CONS B', etapa: 'DEVOLVIDO (NEOCRM)', valor: 40, na_etapa_desde: '2026-12-03T12:00:00Z',
       fila: 'Biometria', vp_categoria: null, ultimo_texto: 'Biometria reprovada',
       marcacao: { cor_id: 2, obs: 'paga sexta', em: '2026-12-07T13:00:00Z', por: 'Zz Adm' }, resposta: null },
@@ -18,7 +19,8 @@ require('./renovacao_test_harness.js').rodar(`
       fila: null, vp_categoria: 'Não responde', ultimo_texto: '', marcacao: { cor_id: 3, obs: '', em: '2026-12-07T13:00:00Z', por: 'Zz Adm' },
       resposta: { texto: 'cliente sumiu', em: '2026-12-07T15:00:00Z', por: 'Zz Sup' } },
     { numero: 'ZZS4', cliente: 'ZZ C4', consultor: 'ZZ CONS B', etapa: 'CONCLUIDO (NEOCRM)', valor: 90, na_etapa_desde: '2026-12-04T12:00:00Z',
-      fila: null, vp_categoria: null, ultimo_texto: '', marcacao: null, resposta: null },
+      fila: null, vp_categoria: null, ultimo_texto: '', marcacao: null, resposta: null,
+      linhas_etapa: { 'CONCLUIDO (NEOCRM)': 2, 'DEVOLVIDO (NEOCRM)': 1 } },
     { numero: 'ZZS5', cliente: 'ZZ C5', consultor: 'ZZ CONS B', etapa: 'BIOMETRIA (NEOCRM)', valor: 20, na_etapa_desde: '2026-12-04T12:00:00Z',
       fila: null, vp_categoria: null, ultimo_texto: '', marcacao: null, resposta: null } ];
   window.__rpcRespostas.reuniao_semana = semana(PEDIDOS);
@@ -39,12 +41,17 @@ require('./renovacao_test_harness.js').rodar(`
   rsEstado.inicio = '2026-11-30';
   clicar(q('#tabsNav button[data-tab="reuniao"]')); await espera(40);
   assert(q('#panel-reuniao').classList.contains('active'), 'abre a aba');
-  eq(chamadas('reuniao_semana').at(-1).args, { p_inicio: '2026-11-30' }, 'RPC com a semana');
+  eq(chamadas('reuniao_semana').at(-1).args, { p_inicio: '2026-11-30', p_base: 'cadastro' }, 'RPC com a semana, por cadastro');
+  assert(q('[data-rs-base="cadastro"]').classList.contains('active'), 'abre em Cadastro');
   assert(/30\\/11\\/2026/.test(q('#rsTitulo').textContent) && /05\\/12\\/2026/.test(q('#rsTitulo').textContent), 'título com segunda e sábado');
   const kp = q('#rsConteudo .kpiGrid').textContent;
   assert(/Devolvido/.test(kp) && /Venda perdida/.test(kp) && /Em andamento/.test(kp) && /Ganho/.test(kp), '4 blocos');
   eq(q('[data-rs-bloco="devolvido"] .rnN').textContent, '2', '2 devolvidos');
   eq(q('[data-rs-bloco="andamento"] .rnN').textContent, '1', 'biometria conta como em andamento');
+  // linhas como na Visão Geral: cada linha na categoria da própria etapa (a devolvida do ZZS4 ganho conta no Devolvido)
+  eq(q('[data-rs-bloco="ganho"] .rsLinhas').textContent, '2 linhas', 'Ganho: 1 pedido, 2 linhas');
+  eq(q('[data-rs-bloco="devolvido"] .rsLinhas').textContent, '2 linhas', 'Devolvido: linha devolvida de pedido ganho conta aqui');
+  eq(q('[data-rs-bloco="perdido"] .rsLinhas').textContent, '0 linhas', 'bloco sem linha mostra 0');
 
   // lista do Devolvido: sem cor primeiro; filas como pílulas
   const linhas = [...document.querySelectorAll('#rsConteudo tbody tr')].map(tr => tr.querySelector('[data-mp-pedido]').dataset.mpPedido);
@@ -166,6 +173,7 @@ require('./renovacao_test_harness.js').rodar(`
   const s2 = aba.find(l => l.Pedido === 'ZZS2');
   eq([s2.Bloco, s2.Fila, s2.Cor, s2['Observação da reunião']], ['Devolvido', 'Biometria', 'Aguardar pagamento', 'paga sexta'], 'colunas da reunião');
   eq(aba.find(l => l.Pedido === 'ZZS1')['Vezes devolvido'], 1, 'resumo das movimentações');
+  eq(aba.find(l => l.Pedido === 'ZZS4').Linhas, 3, 'coluna Linhas = total de linhas do pedido');
   assert(gravou.wb.Sheets['Movimentações'], 'aba Movimentações');
 
   // falha das movimentações: planilha sai mesmo assim, sem as colunas
@@ -180,5 +188,17 @@ require('./renovacao_test_harness.js').rodar(`
   gravou = null; clicar(q('[data-rs-excel]')); await espera(40);
   assert(!gravou, 'Excel durante o carregamento não grava a semana anterior');
   soltar2(); await espera(20);
+
+  // Cadastro × Atualização: troca a data que define a semana e recarrega
+  window.__rpcRespostas.reuniao_semana = semana(PEDIDOS);
+  clicar(q('[data-rs-base="atualizacao"]')); await espera(20);
+  eq(chamadas('reuniao_semana').at(-1).args, { p_inicio: rsEstado.inicio, p_base: 'atualizacao' }, 'Atualização chama a RPC pela data de atualização');
+  assert(q('[data-rs-base="atualizacao"]').classList.contains('active') && !q('[data-rs-base="cadastro"]').classList.contains('active'), 'pílula ativa troca');
+  gravou = null; clicar(q('[data-rs-excel]')); await espera(40);
+  eq(gravou && gravou.nome, 'reuniao_semanal_atualizacao_' + rsEstado.inicio + '.xlsx', 'Excel diz que é por atualização');
+  clicar(q('[data-rs-semana="-1"]')); await espera(20);
+  eq(chamadas('reuniao_semana').at(-1).args.p_base, 'atualizacao', 'trocar a semana mantém Atualização');
+  clicar(q('[data-rs-base="cadastro"]')); await espera(20);
+  eq(chamadas('reuniao_semana').at(-1).args.p_base, 'cadastro', 'volta para Cadastro');
   fim();
 `);
