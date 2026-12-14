@@ -5996,6 +5996,10 @@ Pedido do usuário, ao analisar a conversão do Samuel (9 de 20, 45%): primeiro 
 
 O seletor de visão (conversão da biometria e pontuação) passou a usar os mesmos nomes dos botões do topo: **APEX** (geral, São Paulo + Campinas), **Regional São Paulo** e **Regional Campinas**; grupos "Vendedores · Regional ...". O valor interno da operação continua `apex`/`campinas`; só o texto mudou (`ntNomeOp`).
 
-## 209. Recesso de fim de ano 2026: 20 dias úteis em dezembro (14/12/2026)
+## 209. Recesso de fim de ano 2026: 19 dias úteis em dezembro (14/12/2026)
 
-Pedido do usuário: ajustar a projeção de fechamento para **20 dias úteis** em dezembro ("vamos dar recesso ao pessoal"). Os dias **24/12 e 31/12/2026** entram nos calendários como folga (junto com o feriado de 25/12): seg–sex de dezembro = 23, menos 3 = **20**. Vale só para 2026 (`getBrazilianHolidays` no Dashboard de Produção e `ppFeriados` no painel). Efeito: Projeção de Ganho (ritmo × 20), mapa de calor/Cadastro Diário (dias sombreados, sem cobrança de venda zerada) e contagem de dias úteis dos Pedidos Parados e do boletim. Para 2027, nada muda (não há recesso cadastrado).
+Pedido do usuário: a equipe trabalha até **23/12** (último dia do ano de trabalho) e compensa em **sábados**; "com hoje já trabalhamos 12 dos 19 dias úteis". Regra no calendário (só 2026): **folga** em 24, 25, 28, 29, 30 e 31/12; **sábados 05 e 12/12 contam como dia útil**. Dezembro = 17 dias de seg–sex até 23/12 + 2 sábados = **19**; em 14/12 são 11 completos + hoje (12º, parcial). Projeção = ritmo × 19.
+- Dashboard de Produção: `getBrazilianHolidays` (recesso) e `projDiaUtil` + `SABADOS_TRABALHADOS` (sábados). Painel: `ppFeriados` e `ppDiaUtil` (boletim e Pedidos Parados).
+- Se houver outro sábado trabalhado, acrescentar em `SABADOS_TRABALHADOS` e em `ppDiaUtil`. O mapa de calor continua sombreando sábado.
+- Teste `test_projecao_ganho.js` ajustado: semana 30/11–06/12 passa a ter 6 úteis.
+

@@ -155,7 +155,7 @@ secao('Task 2', () => {
   // semana que vira o mês: conta os úteis de dezembro com o ritmo de novembro
   const nov = mp([ped({ numero_pedido: 'N1', cadastro: dia('2026-11-03'), valor: 190 })], { mes: '2026-11', hoje: '2026-11-30', operacao: 'apex' }).porOperacao[0];
   assert(nov.dias.total === 19 && nov.dias.completos === 18, 'novembro: 18 de 19 completos em 30/11');
-  assert(nov.semana.de === '2026-11-30' && nov.semana.ate === '2026-12-06' && nov.semana.uteis === 5 && perto(nov.semana.valor, 190 / 18 * 5), 'semana 30/11–06/12 com 5 úteis');
+  assert(nov.semana.de === '2026-11-30' && nov.semana.ate === '2026-12-06' && nov.semana.uteis === 6 && perto(nov.semana.valor, 190 / 18 * 6), 'semana 30/11–06/12 com 6 úteis (inclui o sábado 05/12 trabalhado)');
   assert(perto(nov.mes.valor, 190 / 18 * 19), 'novembro: mês = ritmo × 19');
   // 1º dia útil: sem ritmo
   const d1 = mp(FIX_APEX, { mes: '2026-10', hoje: '2026-10-01', operacao: 'apex' });
@@ -299,7 +299,7 @@ secao('Tipos de venda', () => {
   const diasDez = w.projDiasOperacao('apex', '2026-12', '2026-12-02');
   const dt = g => dez.tipos.find(x => x.grupo === g);
   assert(diasDez.completos === 1 && dez.semana.de === '2026-11-30', 'dezembro: 1 dia completo, semana desde 30/11');
-  assert(par(dt('VOZ - Novo').semana, 30 + 30 * 3, 1 + 3) && par(dt('VOZ - Novo').mes, 30 * diasDez.total, diasDez.total), 'Linha Nova em dezembro');
+  assert(par(dt('VOZ - Novo').semana, 30 + 30 * 4, 1 + 4) && par(dt('VOZ - Novo').mes, 30 * diasDez.total, diasDez.total), 'Linha Nova em dezembro');
   assert(par(dt('VOZ - Portabilidade').realizado, 0, 0) && par(dt('VOZ - Portabilidade').semana, 70, 1) && !dt('VOZ - Portabilidade').zero, 'Portabilidade só na semana: não é zerado');
   assert(dt('GRUPO SO SEMANA') && par(dt('GRUPO SO SEMANA').semana, 10, 1), 'grupo fora da lista com venda só na semana aparece');
   assert(dez.tipos[0].grupo === 'VOZ - Novo' && perto(w.projTotalTipos(dez.tipos).semana.valor, dez.total.semana.valor), 'dezembro: semana dos tipos = card (200)');
