@@ -46,16 +46,16 @@ require('./renovacao_test_harness.js').rodar(`
   assert(!sc.hidden, 'admin vê o seletor');
   eq(sc.value, 'op:todas', 'admin abre no geral das duas operações');
   eq([...sc.options].map(o => o.value), ['op:todas', 'op:apex', 'op:campinas', '1', '2', '3'], 'opções: geral, cada operação e cada vendedor');
-  assert(card.textContent.includes('Geral') && card.textContent.includes('3 vendedores') && card.textContent.includes('média'), 'geral mostra quantos vendedores e que é média');
+  assert(card.textContent.includes('APEX') && card.textContent.includes('3 vendedores') && card.textContent.includes('média'), 'geral mostra quantos vendedores e que é média');
   const notaGeral = card.querySelector('[data-nt-nota]').textContent;
   const esperado = String(ntAgregar(window.__linhas).nota).replace('.', ',');
   eq(notaGeral, esperado, 'nota geral = média das notas dos vendedores');
   const ag = ntAgregar(window.__linhas);
   eq(ag.itens.map(i => i.valor), [ntRound1(99 / 247 * 100), 2219.53 + 1764.65 + 94.98, 5, ntRound1(25 / (25 + 91) * 100)], 'valores do geral: conversão e portabilidade agrupadas, receita e BL somadas');
   sc.value = 'op:apex'; sc.dispatchEvent(new window.Event('change', { bubbles: true }));
-  assert(card.textContent.includes('Operação Apex') && card.textContent.includes('2 vendedores'), 'só a operação Apex');
+  assert(card.textContent.includes('Regional São Paulo') && card.textContent.includes('2 vendedores'), 'só a operação Apex');
   sc.value = 'op:campinas'; sc.dispatchEvent(new window.Event('change', { bubbles: true }));
-  assert(card.textContent.includes('Operação Campinas') && card.textContent.includes('1 vendedor'), 'só a operação Campinas');
+  assert(card.textContent.includes('Regional Campinas') && card.textContent.includes('1 vendedor'), 'só a operação Campinas');
   sc.value = '2'; sc.dispatchEvent(new window.Event('change', { bubbles: true }));
   assert(card.textContent.includes('Zz Maria') && card.textContent.includes('mailing portabilidade') && card.textContent.includes('fora do lead'), 'vendedor: escala vem do Meus leads (fora do lead = mailing)');
   sc.value = '1'; sc.dispatchEvent(new window.Event('change', { bubbles: true }));
@@ -67,11 +67,11 @@ require('./renovacao_test_harness.js').rodar(`
   ntEstado.sel = null; ntAbrir(); await espera(50);
   const notaGeral2 = card.querySelector('[data-nt-nota]').textContent;
   operacaoSelecionada = 'apex'; trocarOperacao('campinas'); await espera(50);
-  assert(card.textContent.includes('Operação Campinas') && card.querySelector('[data-nt-nota]').textContent !== notaGeral2, 'botão Campinas do Dashboard muda o gráfico');
+  assert(card.textContent.includes('Regional Campinas') && card.querySelector('[data-nt-nota]').textContent !== notaGeral2, 'botão Campinas do Dashboard muda o gráfico');
   trocarOperacao('apex'); await espera(50);
-  assert(card.textContent.includes('Operação Apex'), 'botão Apex do Dashboard muda o gráfico');
+  assert(card.textContent.includes('Regional São Paulo'), 'botão Apex do Dashboard muda o gráfico');
   trocarOperacao('todas'); await espera(50);
-  assert(card.textContent.includes('Geral'), 'botão Apex + Campinas volta ao geral');
+  assert(card.textContent.includes('APEX'), 'botão Apex + Campinas volta ao geral');
   // botão "Como funciona": regras, faixas geradas do cálculo e a faixa do vendedor destacada
   sc.value = '1'; sc.dispatchEvent(new window.Event('change', { bubbles: true }));
   document.getElementById('notaAjuda').click();
@@ -94,7 +94,7 @@ require('./renovacao_test_harness.js').rodar(`
   ntEstado.sel = null; ntAbrir(); await espera(50);
   eq(document.getElementById('notaConsultor').value, 'op:campinas', 'supervisor abre no geral da própria operação');
   eq([...document.getElementById('notaConsultor').options].map(o => o.value), ['op:campinas', '3', '4'], 'supervisor: só a própria operação e seus vendedores');
-  assert(card.textContent.includes('Geral') || card.textContent.includes('Operação Campinas'), 'título do geral');
+  assert(card.textContent.includes('APEX') || card.textContent.includes('Regional Campinas'), 'título do geral');
   // destaque: conversão da biometria
   const B = (o) => Object.assign({ operacao: 'apex', contratos: 100, ok: 50, perdeu: 10, parado: 5, contratos_ant: 100, ok_ant: 40 }, o);
   window.__rpcRespostas.biometria_conversao_mes = () => ({ data: window.__bio, error: null });

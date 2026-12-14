@@ -123,7 +123,7 @@ try{
   const selFech = document.querySelector('#panel-fechamento [data-operacao-seletor]');
   assert(!!selDash && !!selFech, 'seletor existe no Dashboard e no Fechamento');
   assert(selDash && selDash.querySelectorAll('button[data-operacao]').length === 3, 'três opções (Apex, Campinas e Apex + Campinas)');
-  assert(selDash && /APEX/.test(selDash.textContent) && /Regional São Paulo/.test(selDash.textContent) && /Regional Campinas/.test(selDash.textContent), '§197: rótulos APEX, Regional São Paulo e Regional Campinas');
+  assert(selDash && /APEX/.test(selDash.textContent) && /Regional São Paulo/.test(selDash.textContent) && /Regional Campinas/.test(selDash.textContent), '§199: rótulos APEX, Regional São Paulo e Regional Campinas');
 
   let chamadas = [];
   loadProducaoDashboard = async () => { chamadas.push('dash:' + operacaoAtiva()); };

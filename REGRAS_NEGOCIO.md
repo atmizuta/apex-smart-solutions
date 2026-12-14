@@ -5987,3 +5987,11 @@ Pedido do usuário, ao analisar a conversão do Samuel (9 de 20, 45%): primeiro 
 - **Atenção:** as faixas de nota da biometria (30/50/70%, `NT_FAIXAS.bio`) foram definidas sobre a base antiga; com a base nova a conversão sobe e as notas sobem junto. Reavaliar as faixas e o mínimo de 10 contratos.
 - **Escala de cores do gráfico (Dashboard > Conversão da biometria):** verde **só acima de 85%**; de 0 a 85% as outras três cores dividem a faixa em partes iguais (vermelho até 28,3%, laranja até 56,7%, amarelo até 85%). Vale para o arco do medidor (marcas em 28%, 57% e 85%), o percentual no centro, a cor de "Nota da faixa" e as pílulas do ranking. A cor vem do percentual; **os pontos da nota continuam nas faixas de `NT_FAIXAS.bio`** (30/50/70/80), então um consultor com 75% aparece em amarelo com 8 pontos. Constantes `BIO_VERDE`, `BIO_PASSO`, `BIO_ESCALA` e `bioCorPct()`; `test_biometria_escala.js` (14).
 - Migrations idempotentes `20261212130000_biometria_sem_fixa.sql` (filtro de fixa) e `20261212140000_biometria_so_quem_chegou.sql` (denominador). Só banco: o painel não muda.
+
+## 208. Nomes das regionais no seletor do Dashboard (14/12/2026)
+
+O seletor de visão (conversão da biometria e pontuação) passou a usar os mesmos nomes dos botões do topo: **APEX** (geral, São Paulo + Campinas), **Regional São Paulo** e **Regional Campinas**; grupos "Vendedores · Regional ...". O valor interno da operação continua `apex`/`campinas`; só o texto mudou (`ntNomeOp`).
+
+## 209. Recesso de fim de ano 2026: 20 dias úteis em dezembro (14/12/2026)
+
+Pedido do usuário: ajustar a projeção de fechamento para **20 dias úteis** em dezembro ("vamos dar recesso ao pessoal"). Os dias **24/12 e 31/12/2026** entram nos calendários como folga (junto com o feriado de 25/12): seg–sex de dezembro = 23, menos 3 = **20**. Vale só para 2026 (`getBrazilianHolidays` no Dashboard de Produção e `ppFeriados` no painel). Efeito: Projeção de Ganho (ritmo × 20), mapa de calor/Cadastro Diário (dias sombreados, sem cobrança de venda zerada) e contagem de dias úteis dos Pedidos Parados e do boletim. Para 2027, nada muda (não há recesso cadastrado).
