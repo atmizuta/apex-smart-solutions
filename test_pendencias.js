@@ -173,6 +173,34 @@ try{
   document.getElementById('pdImportar').click(); await espera(30);
   const ci = window.__rpcCalls.find(x => x.nome === 'pendencias_importar_claro');
   assert(ci && ci.args.p_linhas.length === 2, 'importação envia as linhas');
+  // §213: venda perdida sem motivo
+  const vpItens = [it({ tipo: 'venda_perdida', chave: 'v|501', pedido: '501', cliente: 'Cliente VP', motivo: 'Venda perdida sem motivo', detalhe: null, linha: null, dias: 3 }),
+    it({ tipo: 'venda_perdida', chave: 'v|502', pedido: '502', cliente: 'Cliente Sem Dono', motivo: 'Venda perdida sem motivo', detalhe: null, linha: null, usuario_id: null, consultor: 'Ex Consultor', dias: 1 })];
+  window.__rpcRespostas.pendencias_listar = { data: { itens: vpItens, motivos_vp: ['Não responde', 'Restrição de Crédito'], hoje: '2026-12-08' }, error: null };
+  currentUser = { id: 'u1', role: 'consultor', operacao: 'apex', equipe: null, nome: 'Cons A' };
+  pdEstado.tipo = 'venda_perdida'; pdEstado.aberto = null; pdEstado.consultor = '';
+  await pdCarregar(); await espera(30);
+  assert(document.getElementById('pdPills').textContent.includes('Vendas perdidas (2)'), 'pílula Vendas perdidas com contagem');
+  const lv = document.getElementById('pdLista');
+  assert(lv.textContent.includes('Cliente VP') && lv.textContent.includes('perdida há 3 dias') && lv.textContent.includes('vencida') && lv.textContent.includes('Informe por que a venda foi perdida'), 'item de VP com idade, vencida e sugestão');
+  assert(lv.querySelector('[data-pd-tratar="0"]').textContent === 'Informar motivo', 'botão Informar motivo');
+  lv.querySelector('[data-pd-tratar="0"]').click(); await espera(10);
+  const selMot = document.querySelector('[data-pd-vpmot]');
+  assert(selMot && selMot.textContent.includes('Restrição de Crédito') && !document.querySelector('[data-pd-res]'), 'formulário de motivo (sem resultado/canal)');
+  window.__rpcCalls.length = 0;
+  document.querySelector('[data-pd-salvar="0"]').click(); await espera(20);
+  assert(!window.__rpcCalls.some(c => c.nome === 'pendencias_vp_motivo'), 'sem motivo escolhido não grava');
+  window.__rpcRespostas.pendencias_vp_motivo = { data: { ok: true }, error: null };
+  document.querySelector('[data-pd-vpmot]').value = 'Não responde';
+  document.querySelector('[data-pd-nota]').value = 'Cliente sumiu';
+  document.querySelector('[data-pd-salvar="0"]').click(); await espera(30);
+  const cv = window.__rpcCalls.find(c => c.nome === 'pendencias_vp_motivo');
+  assert(cv && cv.args.p_numero === '501' && cv.args.p_motivo === 'Não responde' && cv.args.p_obs === 'Cliente sumiu', 'motivo gravado com os argumentos: ' + JSON.stringify(cv && cv.args));
+  assert(!window.__rpcCalls.some(c => c.nome === 'pendencias_tratar'), 'venda perdida não usa pendencias_tratar');
+  currentUser = { id: 'g1', role: 'supervisor', operacao: 'apex', equipe: null, nome: 'Sup' };
+  pdEstado.operacao = ''; await pdCarregar(); await espera(30);
+  const eqv = document.getElementById('pdEquipeTbody').innerHTML;
+  assert(eqv.includes('Ex Consultor') && (eqv.match(/data-pd-cobrar/g) || []).length === 1, 'sem consultor no painel: aparece, mas sem Cobrar');
   console.log('--- RESULTADO:', ok, 'passaram,', fail, 'falharam ---');
   process.exit(fail > 0 ? 1 : 0);
 }catch(err){ console.error('FALHA:', err && err.stack ? err.stack : err); process.exit(1); }

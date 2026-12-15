@@ -2080,7 +2080,7 @@
       <div class="navMembros" id="navMembros" style="display:none" aria-hidden="true">
         <button data-tab="agenda" id="tabBtnAgenda" data-sub="Seus retornos do mês"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/></svg><span class="sbLabel">Agenda</span></button>
         <button data-tab="anotacoes" id="tabBtnAnotacoes" data-sub="Tudo o que você anotou no Caderno"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6"/><path d="M9 17h6"/><path d="M9 9h1"/></svg><span class="sbLabel">Anotações</span></button>
-        <button data-tab="pendencias" id="tabBtnPendencias" style="display:none" data-sub="Portabilidades pendentes, devolvidos e biometria para tratar hoje"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span class="sbLabel">Pendências</span></button>
+        <button data-tab="pendencias" id="tabBtnPendencias" style="display:none" data-sub="Portabilidades pendentes, devolvidos, biometria e vendas perdidas sem motivo"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span class="sbLabel">Pendências</span></button>
         <button data-tab="pedidosparados" id="tabBtnPedidosParados" style="display:none" data-sub="Seus pedidos parados, agenda e oportunidades"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="sbLabel">Pedidos Parados</span></button>
         <button data-tab="portabilidade" id="tabBtnPortabilidade" style="display:none" data-sub="Controle do SMS da Anatel dos clientes de portabilidade"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h11l-3-3"/><path d="M17 17H6l3 3"/></svg><span class="sbLabel">Portabilidade</span></button>
         <!-- §200: BKO — Portabilidade (sobre a §169 + SMS da Claro), Esteira, Devolvidos e Painel. Admin/supervisor da Apex. -->
@@ -3443,7 +3443,7 @@
           <li>Se aparecer o alerta de tela cheia de <strong>Biometria</strong>, ligue ou mande o link da biometria para o cliente antes de qualquer outra coisa. Só feche o aviso depois de agir.</li>
           <li>Se aparecer um aviso de <strong>cobrança</strong> da supervisão, clique em Entendi e vá direto para <strong>Pendências</strong>.</li>
           <li>Abra o <strong>Dashboard</strong> (aba Pontuação): veja sua nota do mês e o cartão <strong>Meu dia</strong>.</li>
-          <li>Abra <strong>Pendências</strong> e trate tudo o que estiver em aberto (portabilidade, devolvidos e biometria). O prazo é <strong>17h</strong>.</li>
+          <li>Abra <strong>Pendências</strong> e trate tudo o que estiver em aberto (portabilidade, devolvidos, biometria e vendas perdidas sem motivo). O prazo é <strong>17h</strong>.</li>
           <li>Abra <strong>Meus leads &gt; Hoje</strong> e clique em <strong>Próximo lead</strong> até esvaziar a fila (novos sem contato, retornos vencidos, leads esfriando).</li>
         </ol>
         <h4>Tarde</h4>
@@ -3493,7 +3493,7 @@
 
       <details class="card ajSec" data-aj-grupo="pedidos">
         <summary><strong>Pendências: a obrigação diária (prazo 17h)</strong></summary>
-        <p><strong>O que é:</strong> lista do que você precisa tratar hoje, em 3 tipos: <strong>Portabilidade</strong> (a Claro recusou ou travou a portabilidade), <strong>Devolvidos</strong> (pedido devolvido pelo back office) e <strong>Biometria</strong> (cliente que não fez a biometria). <strong>Quando usar:</strong> logo cedo e de novo antes das 17h.</p>
+        <p><strong>O que é:</strong> lista do que você precisa tratar hoje, em 4 tipos: <strong>Portabilidade</strong> (a Claro recusou ou travou a portabilidade), <strong>Devolvidos</strong> (pedido devolvido pelo back office), <strong>Biometria</strong> (cliente que não fez a biometria) e <strong>Vendas perdidas</strong> (pedido em Venda Perdida desde 01/11 sem motivo: clique em <em>Informar motivo</em>, escolha o motivo e salve; a pendência sai na hora). <strong>Quando usar:</strong> logo cedo e de novo antes das 17h.</p>
         <ol>
           <li>Abra <strong>Pendências</strong>. O topo mostra sua meta do dia e a barra de progresso. Use as pílulas para filtrar por tipo.</li>
           <li>Para cada item, entre em contato com o cliente (ligação, WhatsApp, SMS ou e-mail). O botão de WhatsApp fica registrado, mas <strong>só abrir o WhatsApp não conta como tratativa</strong>.</li>
@@ -23024,11 +23024,11 @@ document.getElementById('ppMetasMes').addEventListener('change', ppAdminCarregar
    pedidos devolvidos (7 dias) e biometria parada (NEO). RPCs pendencias_listar / pendencias_tratar / pendencias_importar_claro.
    Visibilidade: número no menu, faixa em todas as telas, aviso 1x por dia ao entrar e semáforo da equipe para admin/supervisor. */
 const PD_PRAZO_HORA = 17;
-const PD_ROTULO = { portabilidade: 'Portabilidade', devolvido: 'Devolvidos', biometria: 'Biometria' };
+const PD_ROTULO = { portabilidade: 'Portabilidade', devolvido: 'Devolvidos', biometria: 'Biometria', venda_perdida: 'Vendas perdidas' };
 const PD_RESULTADOS = [['contatou', 'Falei com o cliente'], ['reenviou_sms', 'Reenviei o SMS'], ['sem_retorno', 'Sem retorno'], ['resolvido', 'Resolvido'], ['desistiu', 'Cliente desistiu']];
 const PD_MOTIVOS = { 'SEM RESPOSTA DE SMS': 'Sem resposta ao SMS', 'CNPJS DIFERENTES': 'CNPJ diferente do titular da linha', 'CPFS DIFERENTES': 'CPF diferente do titular',
   'TIPO CLIENTE DIFERENTE': 'Tipo de cliente diferente (PF/PJ)', 'ASSINANTE NÃO ENCONTRADO OU CANCELADO': 'Assinante não encontrado ou cancelado' };
-const pdEstado = { itens: [], carregado: false, carregadoEm: 0, tipo: 'portabilidade', operacao: '', consultor: '', claroEm: null, claroLinhas: 0, pendente: null, aberto: null, geracao: 0, avisou: false };
+const pdEstado = { itens: [], motivosVp: [], carregado: false, carregadoEm: 0, tipo: 'portabilidade', operacao: '', consultor: '', claroEm: null, claroLinhas: 0, pendente: null, aberto: null, geracao: 0, avisou: false };
 function pdPodeVer(){ return !!currentUser && !rnSoRenovacao(); }
 function pdGestor(){ return rnGestor(); }
 function pdHoraSP(){ return Number(new Date().toLocaleString('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hour12: false })) % 24; }
@@ -23040,6 +23040,7 @@ function pdMotivoTxt(i){ const k = String(i.motivo || '').toUpperCase(); return 
 function pdSugestao(i){
   if(i.tipo === 'devolvido') return 'Veja o motivo da devolução no NEO, corrija o cadastro e reenvie o pedido.';
   if(i.tipo === 'biometria') return 'Reenvie o link da biometria e acompanhe até o cliente concluir a selfie.';
+  if(i.tipo === 'venda_perdida') return 'Informe por que a venda foi perdida: a pendência sai assim que o motivo é salvo.';
   const m = String(i.motivo || '').toUpperCase(), d = String(i.detalhe || '').toUpperCase();
   if(m.indexOf('SEM RESPOSTA') >= 0) return 'Reenvie o SMS ao titular e confirme que ele respondeu SIM.';
   if(m.indexOf('CNPJS') >= 0) return 'Confira se a linha está no mesmo CNPJ do pedido e corrija no NEO.';
@@ -23055,6 +23056,7 @@ const PD_CANAIS = [['ligacao', 'Ligação'], ['whatsapp', 'WhatsApp'], ['sms', '
 function pdCanalTxt(c){ const x = PD_CANAIS.find(k => k[0] === c); return x ? x[1] : ''; }
 function pdFmtDias(i){
   const d = Number(i.dias) || 0;
+  if(i.tipo === 'venda_perdida') return d === 0 ? 'perdida hoje' : 'perdida há ' + d + (d === 1 ? ' dia' : ' dias');
   if(i.tipo !== 'portabilidade') return d === 0 ? 'movimentado hoje no NEO' : 'sem movimento no NEO há ' + d + (d === 1 ? ' dia' : ' dias');
   return d === 0 ? 'novo hoje' : 'há ' + d + (d === 1 ? ' dia' : ' dias');
 }
@@ -23067,6 +23069,7 @@ async function pdCarregar(silencioso){
   if(g !== pdEstado.geracao) return;
   if(!r || r.error || !r.data){ if(!silencioso) st.textContent = 'Não foi possível carregar.'; return; }
   pdEstado.itens = Array.isArray(r.data.itens) ? r.data.itens : [];
+  pdEstado.motivosVp = Array.isArray(r.data.motivos_vp) ? r.data.motivos_vp : [];
   pdEstado.claroEm = r.data.claro_importado_em || null; pdEstado.claroLinhas = Number(r.data.claro_linhas) || 0;
   pdEstado.carregado = true; pdEstado.carregadoEm = Date.now();
   st.textContent = 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
@@ -23137,7 +23140,7 @@ function pdRender(){
     document.getElementById('pdEquipeTbody').innerHTML = eq.length ? eq.map(x => {
       const cor = x.vencidas > 2 ? 'var(--c-sinal)' : (x.vencidas > 0 ? 'var(--c-carmim)' : 'var(--st-ganho)');
       return `<tr data-pd-cons="${escapeHtml(String(x.uid))}" style="cursor:pointer${pdEstado.consultor === String(x.uid) ? ';background:var(--c-linha)' : ''}"><td><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${cor};margin-right:6px"></span>${escapeHtml(x.nome)}</td><td>${x.abertas}</td><td>${x.tratadas}</td><td>${x.vencidas}</td><td>${x.semMov}</td>
-        <td>${x.abertas ? `<button type="button" class="btn btn-sm btn-outline" data-pd-cobrar="${escapeHtml(String(x.uid))}" style="width:auto">Cobrar</button>` : ''}</td></tr>`;
+        <td>${x.abertas && x.uid != null ? `<button type="button" class="btn btn-sm btn-outline" data-pd-cobrar="${escapeHtml(String(x.uid))}" style="width:auto">Cobrar</button>` : ''}</td></tr>`;
     }).join('') : '<tr><td colspan="6" class="desc">Nenhuma pendência.</td></tr>';
     const ci = document.getElementById('pdClaroInfo');
     ci.textContent = pdEstado.claroEm ? `Última planilha: ${new Date(pdEstado.claroEm).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}, ${pdEstado.claroLinhas} linhas.` : 'Nenhuma planilha da Claro enviada ainda: a aba Portabilidade fica vazia até o primeiro envio.';
@@ -23160,8 +23163,10 @@ function pdRender(){
         ${i.whatsapp_em ? sub('WhatsApp aberto hoje às ' + escapeHtml(new Date(i.whatsapp_em).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' })) + ' (só vale como tratativa depois que você registrar o resultado)') : ''}</div>
       <div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap">
         ${tel.length >= 10 ? `<a class="btn btn-sm btn-outline" style="width:auto" target="_blank" rel="noopener" data-pd-wa="${n}" href="https://wa.me/55${escapeHtml(tel.replace(/^55(?=\d{10,11}$)/, ''))}">WhatsApp</a>` : ''}
-        <button type="button" class="btn btn-sm" data-pd-tratar="${n}" style="width:auto">${i.tratada_hoje ? 'Registrar de novo' : 'Tratei'}</button></div></div>
-      ${aberto ? `<div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end"><div class="field" style="margin:0"><label>Como foi o contato</label><select data-pd-canal>${PD_CANAIS.map(r => `<option value="${r[0]}">${r[1]}</option>`).join('')}</select></div><div class="field" style="margin:0"><label>Resultado</label><select data-pd-res>${PD_RESULTADOS.map(r => `<option value="${r[0]}">${r[1]}</option>`).join('')}</select></div>
+        <button type="button" class="btn btn-sm" data-pd-tratar="${n}" style="width:auto">${i.tipo === 'venda_perdida' ? 'Informar motivo' : i.tratada_hoje ? 'Registrar de novo' : 'Tratei'}</button></div></div>
+      ${aberto && i.tipo === 'venda_perdida' ? `<div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end"><div class="field" style="margin:0"><label>Motivo da venda perdida</label><select data-pd-vpmot><option value="">Escolha o motivo</option>${pdEstado.motivosVp.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('')}</select></div>
+        <div class="field" style="margin:0;flex:1 1 220px"><label>Observação (opcional)</label><input type="text" data-pd-nota maxlength="500"></div>
+        <button type="button" class="btn btn-sm" data-pd-salvar="${n}" style="width:auto">Salvar motivo</button></div>` : aberto ? `<div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end"><div class="field" style="margin:0"><label>Como foi o contato</label><select data-pd-canal>${PD_CANAIS.map(r => `<option value="${r[0]}">${r[1]}</option>`).join('')}</select></div><div class="field" style="margin:0"><label>Resultado</label><select data-pd-res>${PD_RESULTADOS.map(r => `<option value="${r[0]}">${r[1]}</option>`).join('')}</select></div>
         <div class="field" style="margin:0;flex:1 1 220px"><label>Observação (obrigatória se o cliente desistiu)</label><input type="text" data-pd-nota maxlength="300"></div>
         <button type="button" class="btn btn-sm" data-pd-salvar="${n}" style="width:auto">Salvar</button></div>` : ''}</div>`;
   }).join('') : `<p class="desc" style="margin:0">${pdEstado.tipo === 'portabilidade' && !pdEstado.claroEm ? 'Ainda não há planilha da Claro enviada.' : 'Nenhuma pendência aqui.'}</p>`) + '</div>';
@@ -23171,12 +23176,22 @@ function pdRender(){
 async function pdSalvar(n){
   const i = (pdEstado.listaAtual || [])[n]; if(!i) return;
   const raiz = document.getElementById('pdLista');
+  if(i.tipo === 'venda_perdida') return pdSalvarMotivoVp(i, raiz);
   const res = raiz.querySelector('[data-pd-res]').value, nota = raiz.querySelector('[data-pd-nota]').value.trim();
   if(res === 'desistiu' && !nota){ mostrarAviso('Informe o motivo da desistência.', 'erro'); return; }
   const canal = raiz.querySelector('[data-pd-canal]').value;
   const r = await ppSeguro(() => sb.rpc('pendencias_tratar', { p_tipo: i.tipo, p_chave: i.chave, p_usuario_id: i.usuario_id, p_resultado: res, p_nota: nota || null, p_canal: canal }));
   if(!r || r.error){ console.error(r && r.error); mostrarAviso('Não foi possível registrar agora.', 'erro'); return; }
   mostrarAviso('Tratativa registrada', 'ok');
+  pdEstado.aberto = null; await pdCarregar(true);
+}
+// §213: venda perdida sem motivo sai da lista quando o motivo é salvo (grava o "motivo real" do pedido; não sobrescreve o da supervisão).
+async function pdSalvarMotivoVp(i, raiz){
+  const motivo = raiz.querySelector('[data-pd-vpmot]').value, obs = raiz.querySelector('[data-pd-nota]').value.trim();
+  if(!motivo){ mostrarAviso('Escolha o motivo da venda perdida.', 'erro'); return; }
+  const r = await ppSeguro(() => sb.rpc('pendencias_vp_motivo', { p_numero: i.pedido, p_motivo: motivo, p_obs: obs || null }));
+  if(!r || r.error || !r.data){ console.error(r && r.error); mostrarAviso('Não foi possível salvar o motivo agora.', 'erro'); return; }
+  mostrarAviso(r.data.ok ? 'Motivo salvo' : 'Este pedido já tinha motivo definido pela supervisão.', r.data.ok ? 'ok' : 'info');
   pdEstado.aberto = null; await pdCarregar(true);
 }
 // "Cobrar": o supervisor avisa o consultor dentro do painel (sem WhatsApp). O aviso chega ao abrir o painel ou em até 1 minuto.
