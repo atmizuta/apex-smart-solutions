@@ -6003,3 +6003,9 @@ Pedido do usuário: a equipe trabalha até **23/12** (último dia do ano de trab
 - Se houver outro sábado trabalhado, acrescentar em `SABADOS_TRABALHADOS` e em `ppDiaUtil`. O mapa de calor continua sombreando sábado.
 - Teste `test_projecao_ganho.js` ajustado: semana 30/11–06/12 passa a ter 6 úteis.
 
+
+## 210. Renovação > E-mails > Liberados: a lista em ordem de envio (15/12/2026)
+
+Pedido do usuário: na visão **Liberados** da sub-aba E-mails, os clientes que ainda podem receber ficam no topo e os que já receberam vão para o fim. Ordem: **Liberado** (pode enviar agora) → **Na fila** → **Enviado há menos de 30 dias**. Dentro de cada grupo a ordem continua a que vem de `email_carteira_lista`. As outras visões (A revisar, Bloqueados, Com alerta, Sem e-mail, Todos) não mudam.
+- `emFiltrada()` ordena só quando o filtro é `liberados` (`EM_ORDEM_LIBERADOS`); o filtro em si foi para `emFiltradaBase()`. "Marcar todos" e a campanha (`emFiltrada(false)`) não são afetados.
+- Publicado junto com as §208/§209 do Anderson (branch `feat/renovacao-crm-165`, que estava no ar mas não na `main`).

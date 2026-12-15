@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="apex-build" content="7c3ae8a82422">
+<meta name="apex-build" content="ada17a3c26e2">
 <title>Painel de Clientes — APEX</title>
 <!-- 24/09/2026: favicon = triângulo do logo original da Apex (recortado de "Identidade Visual Apex Claro/assets/apex.png",
      192px, fundo transparente). Arquivo separado (public_html/favicon.png) em vez de embutido: o Chrome não mostrava
@@ -5382,7 +5382,14 @@ function emAtributos(r){
   if(x.cidade && r.cidade !== x.cidade) return false;
   return true;
 }
+// Em "Liberados": quem pode receber agora fica no topo, depois os que estão na fila, e os já enviados (últimos 30 dias) vão para o fim.
+const EM_ORDEM_LIBERADOS = { liberado: 0, na_fila: 1, recebido: 2 };
 function emFiltrada(comStatus = true){
+  const vis = emFiltradaBase(comStatus);
+  if(comStatus && emEstado.filtro === 'liberados') vis.sort((a, b) => (EM_ORDEM_LIBERADOS[emSituacao(a)] ?? 9) - (EM_ORDEM_LIBERADOS[emSituacao(b)] ?? 9));
+  return vis;
+}
+function emFiltradaBase(comStatus){
   const q = rnNorm(emEstado.busca || '');
   return emEstado.lista.filter(r => {
     if(!emAtributos(r)) return false;
