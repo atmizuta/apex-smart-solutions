@@ -28,7 +28,7 @@ try{
 
   // --- estrutura ---
   assert([...nav.querySelectorAll('.navGroupLabel')].map(e => e.textContent.trim()).join('|') === 'Início|Pedidos|Consultas|Gestão|Administração|Conta', 'grupos na ordem: Início, Pedidos, Consultas, Gestão, Administração, Conta');
-  assert(document.getElementById('navMembros').querySelectorAll('button[data-tab]').length === 19, '19 abas reais ficam no contêiner escondido (inclui BKO e Reunião semanal)');
+  assert(document.getElementById('navMembros').querySelectorAll('button[data-tab]').length === 20, '20 abas reais ficam no contêiner escondido (inclui BKO, Reunião semanal e Biometria e Devolvidos)');
   assert(!!document.querySelector('#panel-pendencias > .navSubBar') && !!document.querySelector('#panel-anotacoes > .navSubBar'), 'cada tela do grupo ganha a faixa de seções');
 
   // --- consultor (sem Mesa, sem abas de gestão) ---

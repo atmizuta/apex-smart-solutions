@@ -99,7 +99,7 @@ try{
   // NOTA (25/11/2026): incluída "movpedidos" (Movimentações dos pedidos, só admin/supervisor), logo depois de "discador" (§166).
   // NOTA (04/12/2026, §185): saem "mesa" (virou sub-aba de Meus leads) e "conversao" (Digital); a lista ganha "portabilidade" e "aparelhos", que já estavam no menu.
   // §204: o menu é por tarefa; os botões de aba reais ficam em #navMembros (escondido), depois dos itens soltos do menu
-  const ordemEsperada = ['producao','meusleads','renovacao','biometria','aparelhos','fechamento','ajuda','config','agenda','anotacoes','pendencias','pedidosparados','portabilidade','bko','reuniao','busca','socios','proposta','funil','boletim','movpedidos','discador','tvvendas','basedados','movimentacao','consultores','mailing'];
+  const ordemEsperada = ['producao','meusleads','renovacao','biometria','aparelhos','fechamento','ajuda','config','agenda','anotacoes','pendencias','biodev','pedidosparados','portabilidade','bko','reuniao','busca','socios','proposta','funil','boletim','movpedidos','discador','tvvendas','basedados','movimentacao','consultores','mailing'];
   assert(botoes.map(b => b.dataset.tab).join(',') === ordemEsperada.join(','), 'ordem das abas no menu segue: ' + ordemEsperada.join(', ') + ' (atual: ' + botoes.map(b => b.dataset.tab).join(',') + ')');
   const rotulos = { producao: 'Dashboard', busca: 'Buscar Clientes', proposta: 'Gerar Proposta', funil: 'Funil', basedados: 'Upload Base', movimentacao: 'Upload Dash', consultores: 'Usuários' };
   Object.entries(rotulos).forEach(([tab, rotulo]) => {
