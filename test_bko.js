@@ -153,5 +153,42 @@ require('./renovacao_test_harness.js').rodar(`
   assert(p.includes('BIOMETRIA') && p.includes('CRÉDITO') && /8\\s*TOTAL/.test(p), 'bloco vendas com total');
   window.__rpcRespostas.bko_painel = () => ({ data: null, error: { message: 'sem permissão' } });
   await bkCarregarPainel(); assert(document.getElementById('bkPainel').textContent.includes('Você não tem acesso ao BKO'), 'erro de acesso');
+
+  // ===== §211 planilha do BKO manda =====
+  // regra pura: planilha vence a Claro no número; número fora da planilha segue a regra antiga
+  const plan = [{ telefone: '19900000005', janela: '16/12/2026', status_sms: 'RESPONDIDO SMS', status: 'ANDAMENTO' }, { telefone: '11900000001', janela: '', status_sms: 'ROTA ENTREGA', status: '' }];
+  const r208 = bkPortabLinhas(quadro, claro, plan);
+  const q4 = r208.find(r => r.razao === 'Zz Quatro'), u1 = r208.find(r => r.razao === 'Zz Um');
+  eq([q4.sms, q4.status, q4.janela, q4.cotacao, q4.editavel], ['RESPONDIDO SMS', 'ANDAMENTO', '16/12/2026', '', false], 'planilha vence a Claro');
+  eq([u1.sms, u1.status, u1.janela, u1.editavel], ['ROTA ENTREGA', 'ANDAMENTO', '03/12/2026', false], 'status vazio na planilha mantém o calculado; janela vazia usa a do NEO');
+  eq(bkPortabLinhas(quadro, claro, []), bkPortabLinhas(quadro, claro), 'planilha vazia = regra de antes');
+  // tela: horário da leitura e erro
+  window.__rpcRespostas.bko_planilha_info = () => ({ data: { atualizado_em: '14/12/2026 15:02', erro: null, port: plan }, error: null });
+  document.querySelector('[data-bk-aba="portabilidade"]').click(); await espera(60);
+  assert(document.getElementById('bkPlanilhaInfo').textContent.includes('atualizado às 15:02'), 'mostra o horário da planilha');
+  assert(!document.querySelector('#bkPortab [data-bk-sms="00000000000100|1"]'), 'número da planilha sem select');
+  window.__rpcRespostas.bko_planilha_info = () => ({ data: { atualizado_em: '14/12/2026 15:02', erro: '14/12/2026 15:04 — aba CAPITAL não encontrada', port: [] }, error: null });
+  await bkCarregarPlanilha();
+  assert(document.querySelector('#bkPlanilhaInfo .rnVencido').textContent.includes('aba CAPITAL não encontrada'), 'erro da leitura em destaque');
+  // Esteira e Devolvidos: o que vem da planilha é texto, não campo
+  window.__rpcRespostas.bko_esteira = () => ({ data: [
+    { id: 7, numero_pedido: '80000002', razao: 'Zz Int', cnpj: '00000000000600', linhas: 1, esteira: 'ENTREGA', regiao: 'interior', cotacao: 'Q9', status_esteira: 'ANDAMENTO', planilha: true },
+    { id: null, numero_pedido: null, razao: 'Zz Fora', cnpj: '00000000000610', linhas: 1, esteira: 'ENTREGA', regiao: 'interior', cotacao: null, status_esteira: 'NOVO', planilha: true } ], error: null });
+  document.querySelector('[data-bk-aba="esteira"]').click(); await espera(60);
+  eq(document.querySelectorAll('#bkEsteira tbody [data-bk-campo]').length, 0, 'esteira da planilha só leitura');
+  assert(document.querySelector('#bkEsteira tbody').textContent.includes('Zz Fora'), 'linha da planilha sem pedido aparece');
+  window.__rpcRespostas.bko_devolvidos = () => ({ data: [{ id: 11, numero_pedido: '80000011', razao: 'Zz Reab', cnpj: '00000000000900', radar: 'R1', setor: 'BOC', status_devolvido: 'DEVOLVIDO', motivos: 'Zz doc', dias: 1, planilha: true }], error: null });
+  document.querySelector('[data-bk-aba="devolvidos"]').click(); await espera(60);
+  eq(document.querySelectorAll('#bkDevolvidos tbody [data-bk-campo], #bkDevolvidos tbody [data-bk-motivo]').length, 0, 'devolvidos da planilha só leitura');
+  assert(document.querySelector('#bkDevolvidos tbody').textContent.includes('Zz doc'), 'motivos da planilha aparecem');
+  // Kanban: card da planilha não arrasta e a ficha trava a etapa
+  window.__rpcRespostas.portabilidade_quadro = () => ({ data: [C({ planilha: true })], error: null });
+  window.__rpcRespostas.portabilidade_historico_cliente = () => ({ data: [], error: null });
+  await pbCarregar();
+  const card = document.querySelector('[data-pb-card="00000000000100|1"]');
+  eq([card.getAttribute('draggable'), card.textContent.includes('Planilha BKO')], ['false', true], 'card da planilha travado');
+  await pbAbrirFicha('00000000000100|1'); await espera(20);
+  assert(document.getElementById('pbFEtapa').disabled && document.querySelector('[data-pb-reenviei]'), 'ficha: etapa travada, reenvio livre');
+  fecharOverlay(document.getElementById('pbFicha'));
   fim();
 `);
