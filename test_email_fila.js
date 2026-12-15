@@ -74,13 +74,26 @@ try{
   assert(sit(4) === 'sem_email' && sit(9) === 'invalido', 'sem e-mail / formato inválido');
   assert(sit(5) === 'liberado' && sit(6) === 'recebido' && sit(7) === 'bloqueado' && sit(8) === 'descadastrado', 'liberado, recebido <30d, bloqueado, descadastrado');
 
-  // modelos: assuntos pedidos
-  assert(EM_MODELOS.renovacao.assunto === 'Claro Empresas - Renovação Contratual', 'assunto renovação');
-  assert(EM_MODELOS.banda_larga.assunto === 'Claro Empresas - Oportunidade Internet Fixa', 'assunto banda larga');
-  assert(EM_MODELOS.incremento.assunto === 'Claro Empresas - Turbine o seu contrato', 'assunto incremento');
+  // modelos (§214): assunto pessoal por cliente, sem marca no assunto, sem lista com • e sem jargão de oferta
+  assert(EM_MODELOS.renovacao.assunto === 'Renovação do contrato - {{cliente}}', 'assunto renovação');
+  assert(EM_MODELOS.banda_larga.assunto === 'Internet fixa - {{cliente}}', 'assunto banda larga');
+  assert(EM_MODELOS.incremento.assunto === 'Linhas e serviços - {{cliente}}', 'assunto incremento');
+  assert(Object.values(EM_MODELOS).every(m => !/claro/i.test(m.assunto)), 'nenhum assunto cita a marca');
+  assert(Object.values(EM_MODELOS).every(m => !/•|sem compromisso|condições especiais|turbin|oportunidade/i.test(m.corpo)), 'sem lista com • e sem jargão de oferta');
+  assert(Object.values(EM_MODELOS).every(m => !/https?:|<[a-z]/i.test(m.corpo)), 'sem link nem HTML');
   const inc = EM_MODELOS.incremento.corpo;
-  assert(['Conecta', 'Link dedicado', 'PABX em nuvem', 'Microsoft 365'].every(p => inc.includes(p)), 'incremento cita Conecta, link dedicado, PABX em nuvem e soluções digitais');
+  assert(['PABX em nuvem', 'Microsoft 365'].every(p => inc.includes(p)), 'incremento cita PABX em nuvem e soluções digitais');
   assert(Object.values(EM_MODELOS).every(m => m.corpo.includes('{{cliente}}') && m.corpo.includes('{{consultor}}') && m.corpo.includes('{{telefone}}')), 'modelos usam as 3 variáveis');
+  // nome da empresa (mesmas regras de processar-fila-email/texto.ts)
+  assert(emNomeEmpresa('PADARIA BOM PAO LTDA - ME') === 'Padaria Bom Pao', 'tira LTDA - ME e deixa só a inicial maiúscula');
+  assert(emNomeEmpresa('12.345.678 JOAO DA SILVA') === 'Joao da Silva', 'tira o CNPJ do começo (MEI)');
+  assert(emNomeEmpresa('XYZ COMERCIO E SERVICOS LTDA') === 'XYZ Comercio e Servicos', 'mantém sigla');
+  assert(emNomeEmpresa('Padaria Bom Pão') === 'Padaria Bom Pão' && emNomeEmpresa('') === 'sua empresa', 'mantém o escrito à mão; vazio = sua empresa');
+  // sem telefone, some a frase que o cita
+  const cfgTel = emailConfigAtual; emailConfigAtual = Object.assign({}, cfgTel, { telefone: '' });
+  const semTel = emTextoFinal(EM_MODELOS.renovacao.corpo, { razao_social: 'X' });
+  assert(!semTel.includes('me chame') && !semTel.includes('{{') && semTel.includes('Qual o melhor horário'), 'sem telefone some só a frase do telefone: ' + semTel);
+  emailConfigAtual = cfgTel;
 
   // abre a aba e carrega
   rnEstado.aba = 'email'; rnMostrarAba('email'); emRender(); await espera(40);
@@ -126,10 +139,11 @@ try{
   box.querySelector('[data-em-campanha]').click();
   assert(document.getElementById('emOvCamp').classList.contains('active') && emEstado.camp.ids.length === 3, 'campanha abre com 3 destinatários');
   const ov = document.getElementById('emOvCamp');
-  assert(ov.querySelector('#emCAssunto').value === 'Claro Empresas - Renovação Contratual', 'assunto padrão');
+  assert(ov.querySelector('#emCAssunto').value === 'Renovação do contrato - {{cliente}}', 'assunto padrão');
+  assert(ov.querySelector('#emCPrev').textContent.includes(EM_RODAPE), 'prévia mostra a frase de descadastro');
   assert(ov.querySelector('#emCPrev').textContent.includes('Fabiana') && ov.querySelector('#emCPrev').textContent.includes('(19) 99999-0000') && ov.querySelector('#emCPrev').textContent.includes('Empresa Um') && !ov.querySelector('#emCPrev').textContent.includes('{{'), 'prévia resolve as variáveis');
   const sel = ov.querySelector('#emCTipo'); sel.value = 'banda_larga'; sel.dispatchEvent(new window.Event('change', { bubbles: true }));
-  assert(ov.querySelector('#emCAssunto').value === 'Claro Empresas - Oportunidade Internet Fixa', 'troca de modelo troca o assunto');
+  assert(ov.querySelector('#emCAssunto').value === 'Internet fixa - {{cliente}}', 'troca de modelo troca o assunto');
   const ta = ov.querySelector('#emCCorpo'); ta.value = 'Oi {{cliente}}!'; ta.dispatchEvent(new window.Event('input', { bubbles: true }));
   assert(ov.querySelector('#emCPrev').textContent.includes('Oi Empresa Um!'), 'prévia acompanha a edição');
 
@@ -137,6 +151,7 @@ try{
   ov.querySelector('[data-em-teste]').click(); await espera(30);
   const inv = window.__invokes.pop();
   assert(inv && inv[0] === 'send-email-lote' && inv[1].body.destinatarios[0].email === 'cons@apex.com.br' && inv[1].body.assunto.startsWith('[TESTE] '), 'teste vai para o e-mail do próprio consultor');
+  assert(!inv[1].body.corpoHtml && inv[1].body.textoPuro === 'Oi Empresa Um!' + String.fromCharCode(10, 10) + EM_RODAPE, 'teste vai em texto puro, igual ao envio real: ' + JSON.stringify(inv[1].body.textoPuro));
   assert(window.__alertas.some(a => a.includes('Teste enviado')), 'aviso de teste enviado');
 
   // enfileirar

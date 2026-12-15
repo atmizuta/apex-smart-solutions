@@ -5297,23 +5297,42 @@ function rnRender(){
    escolhe um modelo (renovação, banda larga, incremento) e coloca na fila. O envio é feito no servidor, aos poucos,
    pelo Hostinger do próprio consultor (Edge Function processar-fila-email): seg-sex 8h-18h, 20/h, 100/dia. */
 const EM_LIMITE_DIA = 100;
+// §214: modelos com cara de mensagem pessoal (sem "Claro" no assunto, sem lista com •, sem jargão de oferta),
+// para o Gmail deixar na Principal. O assunto muda por cliente; a marca fica só na assinatura.
+const EM_ASSINATURA = '\n\n{{consultor}}\nApex Smart Solutions | Claro Empresas\n{{telefone}}';
 const EM_MODELOS = {
   renovacao: {
     rotulo: 'Renovação contratual',
-    assunto: 'Claro Empresas - Renovação Contratual',
-    corpo: 'Olá, {{cliente}}, tudo bem?\n\nSou {{consultor}}, consultor(a) Claro Empresas, e passei a cuidar da carteira da sua empresa. Estou entrando em contato porque o contrato está no período de renovação.\n\nA renovação é a melhor hora para revisar o que a empresa usa e aproveitar as condições vigentes. Posso preparar uma proposta sem compromisso.\n\nSe preferir, responda este e-mail ou me chame no {{telefone}}.\n\n' + 'Um abraço,\n{{consultor}}\nClaro Empresas | Apex Smart Solutions'
+    assunto: 'Renovação do contrato - {{cliente}}',
+    corpo: 'Olá, tudo bem?\n\nAqui é {{consultor}}, da Apex Smart Solutions, parceira da Claro Empresas. Passei a cuidar do contrato da empresa {{cliente}} e vi que ele está no período de renovação.\n\nConsigo revisar com você o que a empresa usa hoje e ver se dá para melhorar o plano na renovação.\n\nQual o melhor horário para conversarmos rapidamente? Se preferir, me chame no {{telefone}}.' + EM_ASSINATURA
   },
   banda_larga: {
     rotulo: 'Banda larga (internet fixa)',
-    assunto: 'Claro Empresas - Oportunidade Internet Fixa',
-    corpo: 'Olá, {{cliente}}, tudo bem?\n\nSou {{consultor}}, consultor(a) Claro Empresas responsável pela conta da sua empresa. Vi que vocês já contam com nossas soluções móveis e que há possibilidade de levar também a internet fixa da Claro até o seu endereço, com velocidade e estabilidade para o dia a dia da empresa.\n\nTer linhas e internet com a mesma operadora simplifica o atendimento e a fatura. Posso confirmar a disponibilidade no endereço de vocês e enviar uma proposta?\n\nÉ só responder este e-mail ou falar comigo no {{telefone}}.\n\n' + 'Um abraço,\n{{consultor}}\nClaro Empresas | Apex Smart Solutions'
+    assunto: 'Internet fixa - {{cliente}}',
+    corpo: 'Olá, tudo bem?\n\nAqui é {{consultor}}, da Apex Smart Solutions, parceira da Claro Empresas, e cuido do contrato da empresa {{cliente}}.\n\nVi que vocês já usam as linhas móveis da Claro e que dá para levar também a internet fixa até o endereço da empresa. Com tudo na mesma operadora, o atendimento e a fatura ficam mais simples.\n\nQuer que eu confirme a disponibilidade no endereço de vocês? Se preferir, me chame no {{telefone}}.' + EM_ASSINATURA
   },
   incremento: {
     rotulo: 'Incremento de linhas e soluções',
-    assunto: 'Claro Empresas - Turbine o seu contrato',
-    corpo: 'Olá, {{cliente}}, tudo bem?\n\nSou {{consultor}}, consultor(a) Claro Empresas responsável pela sua carteira. Se a equipe cresceu ou a empresa precisa de mais estrutura, consigo turbinar o seu contrato:\n\n• Mais linhas móveis, com condições especiais para o seu plano atual\n• Conecta, para manter a empresa e a equipe sempre conectadas\n• Link dedicado, internet exclusiva e estável para operações que não podem parar\n• PABX em nuvem, com ramais, filas e atendimento profissional sem equipamento no escritório\n• Soluções digitais: Microsoft 365, Google Workspace, Site Pronto e Claro Monitor\n\nPosso levantar o que faz sentido para o seu negócio e montar uma proposta, sem compromisso.\n\nResponda este e-mail ou me chame no {{telefone}}.\n\n' + 'Um abraço,\n{{consultor}}\nClaro Empresas | Apex Smart Solutions'
+    assunto: 'Linhas e serviços - {{cliente}}',
+    corpo: 'Olá, tudo bem?\n\nAqui é {{consultor}}, da Apex Smart Solutions, parceira da Claro Empresas, e cuido do contrato da empresa {{cliente}}.\n\nSe a equipe cresceu ou vocês estão precisando de mais estrutura, consigo incluir linhas novas no contrato atual e também ver internet dedicada, PABX em nuvem ou Microsoft 365 e Google Workspace, conforme a necessidade.\n\nO que está fazendo mais falta hoje aí na empresa? Se preferir, me chame no {{telefone}}.' + EM_ASSINATURA
   }
 };
+// Mesmo texto e mesmas regras de supabase/functions/processar-fila-email/texto.ts (manter os dois iguais).
+const EM_RODAPE = 'Se preferir não receber mais meus e-mails, é só responder avisando.';
+const EM_SUFIXOS = /(^|[\s\-–.,]+)(LTDA|LIMITADA|EIRELI|EPP|ME|MEI|SLU|SS|S\/A|S\.A|SA)\.?$/i;
+const EM_MINUSCULAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'em', 'para', 'com']);
+function emNomeEmpresa(bruto){
+  let s = String(bruto == null ? '' : bruto).replace(/\s+/g, ' ').trim();
+  s = s.replace(/^\d[\d.\/-]*\s+/, '');
+  for(let i = 0; i < 4 && EM_SUFIXOS.test(s); i++) s = s.replace(EM_SUFIXOS, '').trim();
+  if(!s) return 'sua empresa';
+  if(s !== s.toUpperCase()) return s;
+  return s.toLowerCase().split(' ').map((p, i) => {
+    if(i > 0 && EM_MINUSCULAS.has(p)) return p;
+    if(p.length <= 4 && !/[aeiouáéíóúâêôãõ]/.test(p)) return p.toUpperCase();
+    return p.charAt(0).toUpperCase() + p.slice(1);
+  }).join(' ');
+}
 const EM_ROTULO = { revisar: 'A revisar', liberado: 'Liberado', bloqueado: 'Bloqueado', recebido: 'Enviado há menos de 30 dias', na_fila: 'Na fila', descadastrado: 'Descadastrado', sem_email: 'Sem e-mail', invalido: 'E-mail inválido' };
 const EM_BADGE = { liberado: 'apto', bloqueado: 'naoapto', invalido: 'naoapto', descadastrado: 'naoapto', revisar: 'neutro', recebido: 'neutro', na_fila: 'neutro', sem_email: 'neutro' };
 const EM_ALERTA = { setor: 'Parece e-mail de setor (contabilidade, financeiro, fiscal…)', dominio: 'Domínio com possível erro de digitação', repetido: 'Mesmo e-mail em mais de um cliente' };
@@ -5329,16 +5348,17 @@ function emSituacao(r){
   return 'revisar';
 }
 function emTexto(t, r){
-  const nome = (r && (r.razao_social || r.nome_adm)) || 'sua empresa';
+  const nome = emNomeEmpresa(r && (r.razao_social || r.nome_adm));
   const cfg = (typeof emailConfigAtual !== 'undefined' && emailConfigAtual) || {};
-  return String(t || '').replace(/\{\{\s*cliente\s*\}\}/g, nome)
+  let s = String(t || '');
+  if(!cfg.telefone) s = s.replace(/[^.?!\n]*\{\{\s*telefone\s*\}\}[^.?!\n]*[.?!]?/g, '');   // sem telefone, some a frase
+  return s.replace(/\{\{\s*cliente\s*\}\}/g, nome)
     .replace(/\{\{\s*consultor\s*\}\}/g, cfg.nome_exibicao || (typeof currentUser !== 'undefined' && currentUser && currentUser.nome) || 'seu consultor')
-    .replace(/\{\{\s*telefone\s*\}\}/g, cfg.telefone || '');
+    .replace(/\{\{\s*telefone\s*\}\}/g, cfg.telefone || '')
+    .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
-function emHtmlCorpo(t){
-  return '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2933;max-width:600px">'
-    + escapeHtml(t).split(/\n{2,}/).map(p => '<p style="margin:0 0 14px">' + p.replace(/\n/g, '<br>') + '</p>').join('') + '</div>';
-}
+// O e-mail como o cliente recebe: texto puro + a frase de descadastro (igual ao montarTexto da Edge Function).
+function emTextoFinal(t, r){ return emTexto(t, r) + '\n\n' + EM_RODAPE; }
 function emSomenteLeitura(){ return rnGestor() && !!emEstado.consultor && emEstado.consultor !== currentUser.id; }
 async function emPaginar(nome, args){
   const out = [];
@@ -5550,23 +5570,23 @@ function emCampRender(){
     + `<div class="field"><label for="emCTipo">Modelo</label><select id="emCTipo">${Object.entries(EM_MODELOS).map(([k, m]) => `<option value="${k}"${c.tipo === k ? ' selected' : ''}>${escapeHtml(m.rotulo)}</option>`).join('')}</select></div>`
     + `<div class="field"><label for="emCAssunto">Assunto</label><input id="emCAssunto" type="text" value="${escapeHtml(c.assunto)}"></div>`
     + `<div class="field"><label for="emCCorpo">Mensagem <small>(use {{cliente}}, {{consultor}} e {{telefone}})</small></label><textarea id="emCCorpo" rows="12">${escapeHtml(c.corpo)}</textarea></div>`
-    + `<h4>Prévia</h4><div class="rnBloco" id="emCPrev" style="white-space:pre-wrap">${escapeHtml(emTexto(c.assunto, exemplo))}\n\n${escapeHtml(emTexto(c.corpo, exemplo))}</div>`
+    + `<h4>Prévia</h4><div class="rnBloco" id="emCPrev" style="white-space:pre-wrap">${escapeHtml(emTexto(c.assunto, exemplo))}\n\n${escapeHtml(emTextoFinal(c.corpo, exemplo))}</div>`
     + `<label class="kbMeta" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="emCUrg"${c.urgente ? ' checked' : ''}> <b>Enviar agora</b>, fora do horário (urgência)</label>`
     + (c.urgente ? '' : `<label class="kbMeta" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="emCFds"${c.fds ? ' checked' : ''}> Enviar também aos sábados e domingos (das 8h às 18h)</label>`)
     + emAlertasVolume(c.ids.length, c.urgente).map(([nivel, msg]) => `<p class="kbMeta">${nivel === 'ok' ? '✔' : '⚠'} <span class="badge ${nivel === 'forte' ? 'naoapto' : (nivel === 'ok' ? 'apto' : 'neutro')}">${nivel === 'forte' ? 'Atenção' : (nivel === 'ok' ? 'Ok' : 'Aviso')}</span> ${escapeHtml(msg)}</p>`).join('')
-    + `<p class="kbMeta">Rodapé de descadastro automático. ${c.urgente ? `Envio imediato, a qualquer hora, até ${EM_URGENTE_HORA} por hora e ${EM_LIMITE_DIA} por dia.` : `Envio ${c.fds ? 'todos os dias' : 'de segunda a sexta'}, das 8h às 18h, até ${EM_RITMO_HORA} por hora e ${EM_LIMITE_DIA} por dia.`}</p>`
+    + `<p class="kbMeta">Vai como texto simples, sem link, com a frase de descadastro no fim. Se o cliente pedir para sair, clique em <b>Bloquear</b> no e-mail dele. ${c.urgente ? `Envio imediato, a qualquer hora, até ${EM_URGENTE_HORA} por hora e ${EM_LIMITE_DIA} por dia.` : `Envio ${c.fds ? 'todos os dias' : 'de segunda a sexta'}, das 8h às 18h, até ${EM_RITMO_HORA} por hora e ${EM_LIMITE_DIA} por dia.`}</p>`
     + `<div class="emRevBts"><button type="button" class="kbBtn kbBtnQ" data-em-teste>Enviar teste para mim</button><button type="button" class="kbBtn kbBtnP" data-em-enfileirar${c.ids.length ? '' : ' disabled'}>${c.urgente ? 'Enviar agora' : 'Colocar na fila'}</button></div>`;
 }
 function emCampPrev(){
   const c = emEstado.camp, exemplo = emEstado.lista.find(r => r.carteira_id === c.ids[0]) || {};
   const el = document.getElementById('emCPrev');
-  if(el) el.textContent = emTexto(c.assunto, exemplo) + '\n\n' + emTexto(c.corpo, exemplo);
+  if(el) el.textContent = emTexto(c.assunto, exemplo) + '\n\n' + emTextoFinal(c.corpo, exemplo);
 }
 async function emEnviarTeste(){
   const c = emEstado.camp, cfg = emailConfigAtual;
   if(!cfg || cfg.ativo === false){ mostrarAviso('Conecte o seu e-mail em Configurações antes de enviar.', 'erro'); return; }
   const exemplo = emEstado.lista.find(r => r.carteira_id === c.ids[0]) || {};
-  const { data, error } = await sb.functions.invoke('send-email-lote', { body: { destinatarios: [{ email: cfg.email, nome: exemplo.razao_social || 'Cliente Teste' }], assunto: '[TESTE] ' + emTexto(c.assunto, exemplo), corpoHtml: emHtmlCorpo(emTexto(c.corpo, exemplo)), nomeConsultor: cfg.nome_exibicao || '' } });
+  const { data, error } = await sb.functions.invoke('send-email-lote', { body: { destinatarios: [{ email: cfg.email, nome: emNomeEmpresa(exemplo.razao_social || 'Cliente Teste') }], assunto: '[TESTE] ' + emTexto(c.assunto, exemplo), textoPuro: emTextoFinal(c.corpo, exemplo), nomeConsultor: cfg.nome_exibicao || '' } });
   const res = data && data.resultados && data.resultados[0];
   if(error || !res || !res.ok) mostrarAviso('Falha no teste: ' + ((res && res.erro) || (error && error.message) || (data && data.error) || 'erro desconhecido'), 'erro');
   else mostrarAviso('Teste enviado para ' + cfg.email + '. Confira a caixa de entrada.', 'ok');
