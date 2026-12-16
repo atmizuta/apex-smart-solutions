@@ -6086,3 +6086,12 @@ Pedido do usuário: o time de Renovação mandava muitos e-mails e não recebia 
 - As pílulas (contadores) e a tabela seguem os dois filtros. O Acompanhamento não muda: o admin continua vendo todas as pessoas.
 - **Só painel**, sem mudança no banco. Teste: `test_biodev.js` (28).
 - **Status:** NO AR 16/12/2026 09:38 (SP): painel MD5 0eb06834 (antes 61c1e02d; backup `~/deploy_backups/painel_clientes_apex.html.20261216_123854.antes216`).
+
+## 217. Pendências: venda perdida sem dono aparecia duplicada (16/12/2026, pedido do Rafael)
+
+**Problema:** no resumo da equipe da Pendências, 5 consultores apareciam duas vezes ("Mariana Vasconcelos" e "MARIANA VASCONCELOS"), a linha repetida sem o botão Cobrar. Eram 17 vendas perdidas sem motivo (§213) de pedidos que não estão em `producao_pedidos_neo`: o dono ficava sem `usuario_id` e com o nome como está na movimentação. Além da linha repetida, **o consultor não via essas pendências** (`portab_pode(null)` só deixa o gestor).
+
+- **Correção:** quando o pedido não está em `producao_pedidos_neo`, o dono vem do nome da movimentação (`pedido_movimentacoes.consultor`), casado sem diferenciar maiúsculas com o usuário do NEO (`producao_pedidos_neo.usuario`). Em 16/12 os 8 nomes desse caso batem cada um com um único usuário do NEO.
+- **Resultado conferido no banco (só leitura):** 41 vendas perdidas sem motivo; sem dono 17 → 0.
+- **Banco:** `supabase/migrations/20261216100000_pendencias_vp_dono.sql` (a `pendencias_listar` da §212, idêntica à do banco, MD5 do corpo 7e71eb27, com só o bloco `vp` mudado). Sem mudança no painel.
+- **Status:** NO AR 16/12/2026 10:07 (SP), aplicada no banco (MD5 do corpo 01f2b73a = arquivo). Conferido como admin: 208 pendências, 41 vendas perdidas, 0 sem dono, nenhum nome repetido.
