@@ -6076,3 +6076,13 @@ Pedido do usuário: o time de Renovação mandava muitos e-mails e não recebia 
 - **Testes:** `test_biodev.js` (22); `test_menu_tarefa.js` e `test_reorganizacao_abas.js` ajustados para a aba nova. No banco, teste dentro de transação desfeita: admin 440, supervisor 154, consultor 16 (nenhum de outro), consultor recusado no acompanhamento e em pedido alheio (42501), sem login recusado, duplicatas não gravam, os três resultados (mexeu / sem ação / dentro das 24 h) corretos; lista em 246 ms, acompanhamento em 147 ms.
 - **Fora do escopo:** tempo de tela, alertas automáticos, exportar Excel.
 - **Status:** NO AR 15/12/2026 15:16 (SP): banco aplicado às 15:15 e painel publicado logo depois (MD5 61c1e02d; antes 4c15d03c; backup `~/deploy_backups/painel_clientes_apex.html.20261215_181644.antes215`). Banco e painel publicados juntos, para a contagem não aparecer antes da tela.
+
+## 216. Biometria e Devolvidos: filtro por regional e por consultor (16/12/2026, pedido do Rafael)
+
+**Pedido:** filtrar a sub-aba Pedidos > Biometria e Devolvidos (§215) por consultor e por regional.
+
+- **Regional:** seletor "Todas as regionais / Regional São Paulo / Regional Campinas" (nomes de `OPERACOES`, §199), feito com o campo `operacao` que a `bd_lista` já devolvia. Só aparece quando a lista tem mais de uma regional, ou seja, para o admin: o supervisor já vê só a operação dele.
+- **Consultor:** o seletor da §215 continua (só para a supervisão), mas agora lista apenas os consultores da regional escolhida. Trocar a regional limpa um consultor que não é dela.
+- As pílulas (contadores) e a tabela seguem os dois filtros. O Acompanhamento não muda: o admin continua vendo todas as pessoas.
+- **Só painel**, sem mudança no banco. Teste: `test_biodev.js` (28).
+- **Status:** NO AR 16/12/2026 09:38 (SP): painel MD5 0eb06834 (antes 61c1e02d; backup `~/deploy_backups/painel_clientes_apex.html.20261216_123854.antes216`).

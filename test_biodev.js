@@ -119,6 +119,23 @@ try{
   window.__rpcCalls.length = 0;
   const dias = document.getElementById('bdDias'); dias.value = '30'; dias.dispatchEvent(new window.Event('change')); await espera(20);
   assert(window.__rpcCalls.some(c => c.nome === 'bd_acompanhamento' && c.args.p_dias === 30), 'troca para 30 dias');
+  // §216: regional (supervisor vê só a dele, então o filtro fica escondido; admin com as duas vê e filtra)
+  assert(document.getElementById('bdRegional').style.display === 'none', 'supervisor (uma regional) não vê filtro de regional');
+  const itensAdm = itens.concat([it({ pedido: '400', cliente: 'Cliente Camp', consultor: 'Cons C', usuario_id: 9, operacao: 'campinas' })]);
+  window.__rpcRespostas.bd_lista = { data: { gestor: true, itens: itensAdm }, error: null };
+  currentUser = { id: 'a1', role: 'admin', operacao: 'apex', equipe: null, nome: 'Adm' };
+  bdAplicarPermissao(); bdEstado.filtro = 'biometria';
+  await bdEntrar(); await espera(30);
+  const selR = document.getElementById('bdRegional');
+  assert(selR.style.display === '' && selR.textContent.includes('Regional São Paulo') && selR.textContent.includes('Regional Campinas'), 'admin vê filtro de regional: ' + selR.textContent);
+  assert(document.getElementById('bdPills').textContent.includes('Biometria (3)'), 'todas as regionais: 3 em biometria');
+  selR.value = 'campinas'; selR.dispatchEvent(new window.Event('change')); await espera(10);
+  assert(document.getElementById('bdPills').textContent.includes('Biometria (1)') && document.getElementById('bdTbody').textContent.includes('Cliente Camp') && !document.getElementById('bdTbody').textContent.includes('Cliente 1'), 'filtro Campinas');
+  const selC = document.getElementById('bdConsultor');
+  assert(selC.textContent.includes('Cons C') && !selC.textContent.includes('Cons A'), 'consultores só da regional escolhida');
+  selC.value = 'Cons C'; selC.dispatchEvent(new window.Event('change')); await espera(10);
+  selR.value = 'apex'; selR.dispatchEvent(new window.Event('change')); await espera(10);
+  assert(selC.value === '' && document.getElementById('bdPills').textContent.includes('Biometria (2)'), 'trocar regional limpa consultor de outra regional');
   // equipe da Renovação não vê
   currentUser = { id: 'r1', role: 'consultor', operacao: 'apex', equipe: 'renovacao', nome: 'Ren' };
   bdAplicarPermissao();
