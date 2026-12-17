@@ -6095,3 +6095,13 @@ Pedido do usuário: o time de Renovação mandava muitos e-mails e não recebia 
 - **Resultado conferido no banco (só leitura):** 41 vendas perdidas sem motivo; sem dono 17 → 0.
 - **Banco:** `supabase/migrations/20261216100000_pendencias_vp_dono.sql` (a `pendencias_listar` da §212, idêntica à do banco, MD5 do corpo 7e71eb27, com só o bloco `vp` mudado). Sem mudança no painel.
 - **Status:** NO AR 16/12/2026 10:07 (SP), aplicada no banco (MD5 do corpo 01f2b73a = arquivo). Conferido como admin: 208 pendências, 41 vendas perdidas, 0 sem dono, nenhum nome repetido.
+
+## 218. Pedidos > Troca de chip: Google Forms de solicitação incorporado (17/12/2026)
+
+- **Aba nova** "Troca de chip" no grupo **Pedidos** do menu (logo abaixo da Biometria), visível para todos os perfis, como Aparelhos e Biometria.
+- A tela orienta o consultor a ter em mãos **razão social, CNPJ, endereço completo com CEP e número da linha** e mostra o **Google Forms de solicitação incorporado por iframe**, mais o botão "Abrir o formulário em nova aba". As respostas ficam no próprio Google Forms; o painel não guarda nada nem toca no banco.
+- **Onde colar o link (formulário criado pelo Anderson):** no `_template.html`, constante `TROCA_CHIP_FORM_URL` (bloco "Pedidos > Troca de chip", marcado com `>>>>>>>>>> COLE AQUI O LINK DO FORMULÁRIO <<<<<<<<<<`). No Google Forms: Enviar > ícone `< >` (Incorporar HTML) > Copiar. Aceita o código `<iframe …>` inteiro, o endereço `https://docs.google.com/forms/d/e/…/viewform` (o painel acrescenta `embedded=true`) ou o link curto `forms.gle`. Qualquer outro endereço é recusado. Depois: `python build_painel.py`, testes e publicação.
+- **Sem link configurado:** a aba mostra o aviso "O formulário de troca de chip ainda não foi configurado…", sem iframe.
+- O iframe é criado só na primeira abertura da aba: trocar de aba e voltar não apaga o que o consultor já digitou.
+- Estilo em bloco próprio `<style id="tcStyles">`, só com variáveis do Sinal de Ápice (sem mexer no bloco principal).
+- **Teste:** `test_troca_chip.js` (link fictício).

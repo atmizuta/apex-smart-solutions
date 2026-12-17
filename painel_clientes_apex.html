@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="apex-build" content="e3f1d2ae323e">
+<meta name="apex-build" content="08dc389353d5">
 <title>Painel de Clientes — APEX</title>
 <!-- 24/09/2026: favicon = triângulo do logo original da Apex (recortado de "Identidade Visual Apex Claro/assets/apex.png",
      192px, fundo transparente). Arquivo separado (public_html/favicon.png) em vez de embutido: o Chrome não mostrava
@@ -1904,6 +1904,14 @@
   @keyframes tvRisco{from{transform:translateX(-60vw) rotate(-60deg)}to{transform:translateX(130vw) rotate(-60deg)}}
   /* sem prefers-reduced-motion aqui de propósito: a festa da TV é animada mesmo com "reduzir movimento" (pedido do Rafael, 12/11) */
 </style>
+<style id="tcStyles">
+  /* §218: Troca de chip — formulário do Google incorporado */
+  #panel-trocachip .tcFrameWrap{border:1px solid var(--c-linha-forte);border-radius:var(--radius-sm);overflow:hidden;background:var(--c-papel);margin-top:var(--space-3);}
+  #panel-trocachip iframe{display:block;width:100%;height:1400px;border:0;}
+  #panel-trocachip .tcCampos{margin:var(--space-3) 0 0 18px;font-size:var(--fs-sm);color:var(--muted);}
+  #panel-trocachip .tcAcoes{display:flex;gap:var(--space-3);flex-wrap:wrap;align-items:center;margin-top:var(--space-3);}
+  #panel-trocachip .tcVazio{margin-top:var(--space-3);padding:var(--space-4);border:1px dashed var(--c-linha-forte);border-radius:var(--radius-sm);color:var(--muted);font-size:var(--fs-sm);}
+</style>
 </head>
 <body>
 
@@ -2064,6 +2072,8 @@
       <div class="navGroupLabel">Pedidos</div>
       <button type="button" class="navPai" data-nav-grupo="pedidos" data-sub="Pendências do dia, pedidos parados e portabilidade" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="sbLabel">Pedidos</span></button>
       <button data-tab="biometria" id="tabBtnBiometria" data-sub="Biometria facial do cliente"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12h.01"/><path d="M15 12h.01"/><path d="M10 15.5c.6.4 1.3.6 2 .6s1.4-.2 2-.6"/><path d="M12 3a9 9 0 0 0-9 9v6.5A2.5 2.5 0 0 0 5.5 21h0A2.5 2.5 0 0 0 8 18.5v-1a4 4 0 0 1 8 0v1a2.5 2.5 0 0 0 2.5 2.5h0a2.5 2.5 0 0 0 2.5-2.5V12a9 9 0 0 0-9-9z"/></svg><span class="sbLabel">Biometria</span></button>
+      <!-- §218: Troca de chip — Google Forms de solicitação incorporado (todos os perfis) -->
+      <button data-tab="trocachip" id="tabBtnTrocaChip" data-sub="Solicitação de troca de chip do cliente"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><rect x="8" y="11" width="8" height="7" rx="1"/><path d="M12 11v7"/><path d="M8 14.5h8"/></svg><span class="sbLabel">Troca de chip</span></button>
       <div class="navGroupLabel">Consultas</div>
       <button type="button" class="navPai" data-nav-grupo="clientes" data-sub="Base de clientes, sócios, proposta e funil" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="sbLabel">Buscar clientes</span></button>
       <button data-tab="aparelhos" id="tabBtnAparelhos" data-sub="Preço do aparelho por plano, em 12x e 24x"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg><span class="sbLabel">Aparelhos</span></button>
@@ -3607,6 +3617,26 @@
       </details>
     </section>
 
+    <!-- TROCA DE CHIP (17/12/2026, §218): Google Forms de solicitação incorporado por iframe.
+         O link do formulário fica na constante TROCA_CHIP_FORM_URL (procure por ela no script). -->
+    <section class="panel" id="panel-trocachip">
+      <div class="card">
+        <h3>Solicitação de troca de chip</h3>
+        <p class="desc">Preencha o formulário abaixo para pedir a troca de chip do cliente. Tenha em mãos:</p>
+        <ul class="tcCampos">
+          <li>Razão social</li>
+          <li>CNPJ</li>
+          <li>Endereço completo, com CEP</li>
+          <li>Número da linha</li>
+        </ul>
+        <div class="tcAcoes" id="tcAcoes" style="display:none">
+          <a class="btn btn-sm btn-outline" id="tcAbrirNovaAba" href="#" target="_blank" rel="noopener">Abrir o formulário em nova aba</a>
+        </div>
+        <div class="tcVazio" id="tcVazio">O formulário de troca de chip ainda não foi configurado. Peça ao administrador para colocar o link do Google Forms.</div>
+        <div class="tcFrameWrap" id="tcFrameWrap" style="display:none"></div>
+      </div>
+    </section>
+
     <!-- APARELHOS (03/12/2026, §182): tabela de preços por marca, modelo e plano, com 12x e 24x -->
     <section class="panel" id="panel-aparelhos">
       <!-- §183: sub-abas Preços (§182) e Cores e códigos (estoque do dia) -->
@@ -5033,6 +5063,7 @@ document.getElementById('tabsNav').addEventListener('click', function(e){
   if(btn.dataset.tab === 'proposta') rnMoverProposta(false);   // §143.2: o formulário pode estar na subaba da Renovação
   if(btn.dataset.tab === 'anotacoes') loadAnotacoes();
   if(btn.dataset.tab === 'aparelhos'){ if(apEstado.carregado) apRender(); else apCarregar(); }
+  if(btn.dataset.tab === 'trocachip') tcAbrir();   // §218
   if(btn.dataset.tab === 'pendencias') pdCarregar();
   if(btn.dataset.tab === 'biodev') bdEntrar();   // §215
   if(btn.dataset.tab === 'ajuda') ajAbrir();
@@ -22684,6 +22715,40 @@ document.getElementById('dashAbas').addEventListener('click', (e) => {
 // os cards aparecem/somem depois das RPCs (ntRender, bioRender, ppRenderMeuDia): a barra acompanha
 (() => { const mo = new MutationObserver(dashAbasRender); ['notaCard', 'bioCard', 'meuDiaCard', 'biIniCard'].forEach(id => mo.observe(document.getElementById(id), { attributes: true, attributeFilter: ['style'] })); })();
 dashAbasRender();
+
+/* ============ Pedidos > Troca de chip (17/12/2026, §218) ============
+   Google Forms de solicitação de troca de chip, incorporado por iframe. O consultor preenche razão social, CNPJ,
+   endereço com CEP e número da linha; as respostas ficam no próprio Google Forms (o painel não guarda nada).
+
+   >>>>>>>>>> COLE AQUI O LINK DO FORMULÁRIO <<<<<<<<<<
+   No Google Forms: Enviar > ícone "< >" (Incorporar HTML) > Copiar. Pode colar o código <iframe ...> inteiro
+   ou só o endereço (https://docs.google.com/forms/d/e/.../viewform?embedded=true). Use aspas simples por fora. */
+const TROCA_CHIP_FORM_URL = '';
+
+function tcLinkFormulario(valor){
+  let v = String(valor || '').trim();
+  const m = v.match(/src\s*=\s*["']([^"']+)["']/i);   // colaram o <iframe> inteiro
+  if(m) v = m[1];
+  v = v.replace(/&amp;/g, '&');
+  if(!/^https:\/\/(docs\.google\.com\/forms\/|forms\.gle\/)/i.test(v)) return '';
+  if(/docs\.google\.com\/forms\//i.test(v) && !/[?&]embedded=true/i.test(v)) v += (v.includes('?') ? '&' : '?') + 'embedded=true';
+  return v;
+}
+function tcAbrir(valor = TROCA_CHIP_FORM_URL){
+  const url = tcLinkFormulario(valor);
+  const wrap = document.getElementById('tcFrameWrap');
+  document.getElementById('tcVazio').style.display = url ? 'none' : '';
+  document.getElementById('tcAcoes').style.display = url ? '' : 'none';
+  wrap.style.display = url ? '' : 'none';
+  if(!url) return;
+  document.getElementById('tcAbrirNovaAba').href = url.replace(/([?&])embedded=true&?/i, '$1').replace(/[?&]$/, '');
+  if(!wrap.querySelector('iframe')){   // carrega só na primeira vez (não perde o que o consultor já digitou)
+    const fr = document.createElement('iframe');
+    fr.src = url; fr.title = 'Formulário de troca de chip'; fr.loading = 'lazy';
+    fr.textContent = 'Carregando…';
+    wrap.appendChild(fr);
+  }
+}
 
 /* ============ Ferramentas > Aparelhos (03/12/2026, §182) ============
    Tabela de preços de aparelhos (Tabela PME) por marca, modelo e plano. A coluna do plano é o preço do aparelho;
