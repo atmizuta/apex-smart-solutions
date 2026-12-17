@@ -3578,10 +3578,10 @@
 
       <details class="card ajSec" data-aj-grupo="pedidos">
         <summary><strong>Chamados: pedir algo a outra equipe (troca de chip, dúvidas)</strong></summary>
-        <p><strong>O que é:</strong> canal entre as equipes (Vendas, BKO, Renovação e Supervisão). Tudo fica registrado no chamado: quem pediu, o que pediu, as respostas e a situação (<em>Aberto</em>, <em>Em andamento</em>, <em>Resolvido</em>, <em>Cancelado</em>).</p>
+        <p><strong>O que é:</strong> canal entre as equipes (Vendas, BKO, Renovação, Supervisão, Pós-venda e as que o admin criar). Tudo fica registrado no chamado: quem pediu, o que pediu, as respostas e a situação (<em>Aberto</em>, <em>Em andamento</em>, <em>Resolvido</em>, <em>Cancelado</em>).</p>
         <ol>
           <li>Abra <strong>Chamados</strong> e clique em <strong>Novo chamado</strong>.</li>
-          <li>Escolha o <strong>tipo</strong> na lista. Em <em>Troca de chip</em>, preencha razão social, CNPJ, CEP (o endereço se completa sozinho quando possível), número do endereço e número da linha com DDD. A equipe de destino já vem escolhida.</li>
+          <li>Escolha o <strong>tipo</strong> na lista. Em <em>Troca de chip</em>, preencha razão social, CNPJ, CEP (o endereço se completa sozinho quando possível), número do endereço e número da linha com DDD. Você não escolhe equipe: a sua vem do seu login e o chamado vai direto para a equipe definida no tipo (Troca de chip vai para o Pós-venda).</li>
           <li>Clique em <strong>Abrir chamado</strong>. O número do chamado aparece na confirmação.</li>
           <li>Quando a outra equipe responder, o número aparece ao lado de <strong>Chamados</strong> no menu. Abra o chamado para ler e responder.</li>
         </ol>
@@ -3655,7 +3655,7 @@
           <div class="filterPills" id="chAbas" role="group" aria-label="Chamados">
             <button type="button" class="filterPill active" data-ch-aba="meus">Meus chamados</button>
             <button type="button" class="filterPill" data-ch-aba="atender" style="display:none">Para atender</button>
-            <button type="button" class="filterPill" data-ch-aba="tipos" style="display:none">Tipos</button>
+            <button type="button" class="filterPill" data-ch-aba="tipos" style="display:none">Tipos e equipes</button>
           </div>
           <button type="button" class="btn" id="chBtnNovo">Novo chamado</button>
         </div>
@@ -3669,18 +3669,20 @@
           <div style="overflow-x:auto"><table class="tbl" id="chTabela"><thead></thead><tbody></tbody></table></div>
         </div>
         <div id="chAreaTipos" style="display:none">
-          <p class="desc">Tipos que aparecem na lista suspensa do "Novo chamado". A equipe padrão já vem escolhida ao selecionar o tipo (dá para trocar).</p>
-          <div style="overflow-x:auto"><table class="tbl" id="chTabTipos"><thead><tr><th>Tipo</th><th>Equipe padrão</th><th>Campos</th><th>Situação</th><th></th></tr></thead><tbody></tbody></table></div>
+          <h3>Tipos de chamado</h3>
+          <p class="desc">Tipos que aparecem na lista suspensa do "Novo chamado". Cada tipo vai sempre para a equipe escolhida aqui; quem abre não escolhe o destino. Só o admin cadastra.</p>
+          <div style="overflow-x:auto"><table class="tbl" id="chTabTipos"><thead><tr><th>Tipo</th><th>Vai para</th><th>Campos</th><th>Situação</th><th></th></tr></thead><tbody></tbody></table></div>
           <div class="chAcoes" style="margin-top:var(--space-3)"><button type="button" class="btn btn-sm btn-outline" id="chBtnNovoTipo">Novo tipo</button></div>
+          <h3 style="margin-top:var(--space-6)">Equipes</h3>
+          <p class="desc">A equipe de quem abre o chamado vem do perfil: renovação → Renovação; admin e supervisor → Supervisão; os demais → Vendas. Equipes sem membros recebem os chamados na fila do atendimento geral (Anderson).</p>
+          <div style="overflow-x:auto"><table class="tbl" id="chTabEquipes"><thead><tr><th>Equipe</th><th>Quem atende</th><th>Situação</th><th></th></tr></thead><tbody></tbody></table></div>
+          <div class="chAcoes" style="margin-top:var(--space-3)"><button type="button" class="btn btn-sm btn-outline" id="chBtnNovaEquipe">Nova equipe</button></div>
         </div>
       </div>
       <div class="overlay chModal" id="chOvNovo"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="chNovoT"><div class="mHead"><button type="button" class="mClose" data-ch-fechar aria-label="Fechar">&times;</button><h2 id="chNovoT">Novo chamado</h2></div>
         <div class="mBody"><form id="chFormNovo" novalidate>
-          <div class="chGrade">
-            <div class="field chLarga"><label for="chTipo">Tipo de chamado</label><select id="chTipo" required></select></div>
-            <div class="field"><label for="chOrigem">Sua equipe</label><select id="chOrigem"></select></div>
-            <div class="field"><label for="chDestino">Para a equipe</label><select id="chDestino"></select></div>
-          </div>
+          <div class="field"><label for="chTipo">Tipo de chamado</label><select id="chTipo" required></select></div>
+          <p class="desc" id="chRota"></p>
           <div class="chGrade" id="chCampos"></div>
           <div class="field"><label for="chDescricao" id="chDescricaoLbl">Descrição</label><textarea id="chDescricao" rows="4" maxlength="4000"></textarea></div>
           <div class="chAcoes"><button type="submit" class="btn" id="chBtnEnviar">Abrir chamado</button><button type="button" class="btn btn-outline" data-ch-fechar>Cancelar</button></div>
@@ -3690,9 +3692,15 @@
       <div class="overlay chModal" id="chOvTipo"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="chTipoT"><div class="mHead"><button type="button" class="mClose" data-ch-fechar aria-label="Fechar">&times;</button><h2 id="chTipoT">Tipo de chamado</h2></div>
         <div class="mBody"><form id="chFormTipo" novalidate>
           <div class="field"><label for="chTpNome">Nome</label><input id="chTpNome" maxlength="80" required></div>
-          <div class="field"><label for="chTpEquipe">Equipe padrão</label><select id="chTpEquipe"></select></div>
+          <div class="field"><label for="chTpEquipe">Vai para a equipe</label><select id="chTpEquipe" required></select></div>
           <div class="field chChecks"><label>Campos que o chamado pede</label><div id="chTpCampos"></div></div>
           <div class="field chChecks"><label><input type="checkbox" id="chTpDescObrig"> Descrição obrigatória</label><label><input type="checkbox" id="chTpAtivo" checked> Ativo (aparece na lista)</label></div>
+          <div class="chAcoes"><button type="submit" class="btn">Salvar</button><button type="button" class="btn btn-outline" data-ch-fechar>Cancelar</button></div>
+        </form></div></div></div>
+      <div class="overlay chModal" id="chOvEquipe"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="chEqT"><div class="mHead"><button type="button" class="mClose" data-ch-fechar aria-label="Fechar">&times;</button><h2 id="chEqT">Equipe</h2></div>
+        <div class="mBody"><form id="chFormEquipe" novalidate>
+          <div class="field"><label for="chEqNome">Nome da equipe</label><input id="chEqNome" maxlength="40" required></div>
+          <div class="field chChecks" id="chEqAtivoLinha"><label><input type="checkbox" id="chEqAtivo" checked> Ativa (recebe chamados)</label></div>
           <div class="chAcoes"><button type="submit" class="btn">Salvar</button><button type="button" class="btn btn-outline" data-ch-fechar>Cancelar</button></div>
         </form></div></div></div>
     </section>
@@ -22801,11 +22809,15 @@ document.getElementById('dashAbas').addEventListener('click', (e) => {
 dashAbasRender();
 
 /* ============ Chamados internos entre equipes (17/12/2026, §219) ============
-   Qualquer usuário abre um chamado para uma equipe (Vendas, BKO, Renovação, Supervisão) escolhendo o tipo numa lista suspensa;
-   o tipo diz quais campos pedir (Troca de chip = razão social, CNPJ, endereço com CEP e linha). Status + conversa em cada chamado.
-   Quem atende cada equipe fica em chamado_atendentes (no banco). Admin cadastra tipos novos na sub-aba "Tipos".
+   Qualquer usuário abre um chamado escolhendo o tipo numa lista suspensa. §221: a equipe de quem abre vem do perfil (regra no
+   banco: renovação → Renovação, admin/supervisor → Supervisão, demais → Vendas) e o destino é fixo no tipo. O tipo diz quais
+   campos pedir (Troca de chip = razão social, CNPJ, endereço com CEP e linha → Pós-venda). Status + conversa em cada chamado.
+   Só o admin cadastra tipos e equipes (sub-aba "Tipos e equipes").
    Tudo pelas funções ch_* do banco (tabelas fechadas); o banco confere permissão e campos de novo. */
-const CH_EQUIPES = { vendas: 'Vendas', bko: 'BKO', renovacao: 'Renovação', supervisao: 'Supervisão' };
+// §221: equipes vêm do banco (chamado_equipes); o admin cria novas.
+function chEquipes(){ return (chEstado.config && chEstado.config.equipes) || []; }
+function chEqNome(cod){ const e = chEquipes().find(x => x.codigo === cod); return e ? e.nome : (cod || ''); }
+const CH_REGRA = { vendas: 'Pela regra: consultores de vendas', renovacao: 'Pela regra: equipe de renovação', supervisao: 'Pela regra: admins e supervisores' };
 const CH_STATUS = { aberto: ['Aberto', 'catBadge sem_contato'], andamento: ['Em andamento', 'catBadge andamento'], resolvido: ['Resolvido', 'catBadge convertido'], cancelado: ['Cancelado', 'catBadge perdido'] };
 const CH_CAMPOS = { razao_social: 'Razão social', cnpj: 'CNPJ', endereco: 'Endereço com CEP', linha: 'Número da linha', pedido: 'Número do pedido' };
 const CH_UFS = ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'];
@@ -22820,12 +22832,7 @@ function chQuando(iso){
   const d = new Date(iso), f = (o) => d.toLocaleString('pt-BR', Object.assign({ timeZone: 'America/Sao_Paulo' }, o));
   return f({ day: '2-digit', month: '2-digit' }) + ' ' + f({ hour: '2-digit', minute: '2-digit' });
 }
-function chMinhaEquipe(){
-  if(!currentUser) return 'vendas';
-  if(currentUser.equipe === 'renovacao') return 'renovacao';
-  if(currentUser.role === 'admin' || currentUser.role === 'supervisor') return 'supervisao';
-  return 'vendas';
-}
+function chMinhaEquipe(){ return (chEstado.config && chEstado.config.minha_equipe) || ''; }
 function chAtendo(){ return !!(chEstado.config && chEstado.config.atendo && chEstado.config.atendo.length); }
 function chErro(r){ const m = r && r.error && (r.error.message || String(r.error)); return m && !/^(sem permissão|não autenticado)$/.test(m) ? m : 'Não foi possível concluir agora. Tente de novo.'; }
 function chResumo(i){
@@ -22905,7 +22912,7 @@ function chRenderLista(){
   }
   tab.tBodies[0].innerHTML = itens.map(i => {
     const st = CH_STATUS[i.status] || [i.status, 'catBadge'];
-    const quem = atender ? `${chEsc(i.solicitante)}<small>${chEsc(CH_EQUIPES[i.origem] || i.origem)} → ${chEsc(CH_EQUIPES[i.destino] || i.destino)}</small>` : chEsc(CH_EQUIPES[i.destino] || i.destino) + (i.atendente ? `<small>${chEsc(i.atendente)}</small>` : '');
+    const quem = atender ? `${chEsc(i.solicitante)}<small>${chEsc(chEqNome(i.origem))} → ${chEsc(chEqNome(i.destino))}</small>` : chEsc(chEqNome(i.destino)) + (i.atendente ? `<small>${chEsc(i.atendente)}</small>` : '');
     return `<tr class="chLin${i.nao_lido ? ' chNovo' : ''}" data-ch-id="${Number(i.id)}" tabindex="0">
       <td>${i.nao_lido ? '<span class="chPonto" title="Novidade"></span>' : ''}${Number(i.id)}</td><td>${chEsc(i.tipo)}</td><td>${quem}</td>
       <td>${chEsc(chResumo(i))}</td><td><span class="${st[1]}">${chEsc(st[0])}</span></td><td>${chEsc(chQuando(i.atualizado_em))}</td></tr>`;
@@ -22913,16 +22920,14 @@ function chRenderLista(){
 }
 
 /* ---------- novo chamado ---------- */
-function chOpcoesEquipe(sel){ return Object.entries(CH_EQUIPES).map(([k, v]) => `<option value="${k}"${k === sel ? ' selected' : ''}>${v}</option>`).join(''); }
-function chTiposAtivos(){ return ((chEstado.config && chEstado.config.tipos) || []).filter(t => t.ativo); }
+function chOpcoesEquipe(sel, todas){ return chEquipes().filter(e => todas || e.ativo || e.codigo === sel).map(e => `<option value="${chEsc(e.codigo)}"${e.codigo === sel ? ' selected' : ''}>${chEsc(e.nome)}${e.ativo ? '' : ' (inativa)'}</option>`).join(''); }
+function chTiposAtivos(){ const ativas = new Set(chEquipes().filter(e => e.ativo).map(e => e.codigo)); return ((chEstado.config && chEstado.config.tipos) || []).filter(t => t.ativo && ativas.has(t.destino)); }
 async function chNovo(){
   if(!chEstado.config && !(await chCarregarConfig())) return;
   const tipos = chTiposAtivos();
   if(!tipos.length){ mostrarAviso('Nenhum tipo de chamado cadastrado.', 'erro'); return; }
   document.getElementById('chFormNovo').reset();
   document.getElementById('chTipo').innerHTML = '<option value="">Escolha...</option>' + tipos.map(t => `<option value="${Number(t.id)}">${chEsc(t.nome)}</option>`).join('');
-  document.getElementById('chOrigem').innerHTML = chOpcoesEquipe(chMinhaEquipe());
-  document.getElementById('chDestino').innerHTML = '<option value="">Escolha...</option>' + chOpcoesEquipe('');
   chMontarCampos();
   document.getElementById('chOvNovo').classList.add('active');
   document.getElementById('chTipo').focus();
@@ -22948,14 +22953,12 @@ function chMontarCampos(){
   document.getElementById('chCampos').innerHTML = h;
   const obrig = !t || t.descricao_obrigatoria;
   document.getElementById('chDescricaoLbl').textContent = obrig ? 'Descrição' : 'Observação (opcional)';
-  if(t && t.equipe_padrao) document.getElementById('chDestino').value = t.equipe_padrao;
+  document.getElementById('chRota').innerHTML = `Sua equipe: <b>${chEsc(chEqNome(chMinhaEquipe()))}</b>` + (t ? ` · vai para: <b>${chEsc(chEqNome(t.destino))}</b>` : '');
 }
 function chValor(id){ const el = document.getElementById(id); return el ? el.value.trim() : ''; }
 // Confere no navegador (o banco confere de novo). Devolve a mensagem de erro ou '' se estiver tudo certo.
-function chValidarNovo(t, origem, destino, dados, descricao){
+function chValidarNovo(t, dados, descricao){
   if(!t) return 'Escolha o tipo de chamado.';
-  if(!CH_EQUIPES[origem]) return 'Escolha a sua equipe.';
-  if(!CH_EQUIPES[destino]) return 'Escolha a equipe de destino.';
   const c = t.campos || [];
   if(c.includes('razao_social') && (dados.razao_social || '').length < 2) return 'Informe a razão social.';
   if(c.includes('cnpj') && !kbCnpjValido(dados.cnpj)) return 'CNPJ inválido.';
@@ -22972,18 +22975,18 @@ function chValidarNovo(t, origem, destino, dados, descricao){
   return '';
 }
 async function chEnviarNovo(){
-  const t = chTipoSel(), origem = chValor('chOrigem'), destino = chValor('chDestino'), descricao = chValor('chDescricao');
+  const t = chTipoSel(), descricao = chValor('chDescricao');
   const dados = { razao_social: chValor('chFRazao'), cnpj: chDig(chValor('chFCnpj')), linha: chDig(chValor('chFLinha')), pedido: chValor('chFPedido'),
     cep: chDig(chValor('chFCep')), logradouro: chValor('chFLogradouro'), numero: chValor('chFNumero'), complemento: chValor('chFComplemento'),
     bairro: chValor('chFBairro'), cidade: chValor('chFCidade'), uf: chValor('chFUf') };
-  const erro = chValidarNovo(t, origem, destino, dados, descricao);
+  const erro = chValidarNovo(t, dados, descricao);
   if(erro){ mostrarAviso(erro, 'erro'); return; }
   const bt = document.getElementById('chBtnEnviar'); bt.disabled = true;
-  const r = await ppSeguro(() => sb.rpc('ch_abrir', { p_tipo: Number(t.id), p_origem: origem, p_destino: destino, p_dados: dados, p_descricao: descricao }));
+  const r = await ppSeguro(() => sb.rpc('ch_abrir', { p_tipo: Number(t.id), p_dados: dados, p_descricao: descricao }));
   bt.disabled = false;
   if(!r || r.error){ mostrarAviso(chErro(r), 'erro'); return; }
   fecharOverlay(document.getElementById('chOvNovo'));
-  mostrarAviso(`Chamado #${r.data} aberto para ${CH_EQUIPES[destino]}.`, 'ok');
+  mostrarAviso(`Chamado #${r.data} aberto para ${chEqNome(t.destino)}.`, 'ok');
   chEstado.filtro = 'abertos';
   chTrocarAba('meus');
 }
@@ -23015,7 +23018,7 @@ async function chAbrirDetalhe(id){
 function chRenderDetalhe(c){
   const st = CH_STATUS[c.status] || [c.status, 'catBadge'], d = c.dados || {};
   document.getElementById('chDetT').textContent = `Chamado #${c.id} · ${c.tipo}`;
-  document.getElementById('chDetSub').innerHTML = `<span class="${st[1]}">${chEsc(st[0])}</span> · ${chEsc(CH_EQUIPES[c.origem] || c.origem)} → ${chEsc(CH_EQUIPES[c.destino] || c.destino)} · aberto por ${chEsc(c.solicitante)} em ${chEsc(chQuando(c.criado_em))}${c.atendente ? ' · atendido por ' + chEsc(c.atendente) : ''}`;
+  document.getElementById('chDetSub').innerHTML = `<span class="${st[1]}">${chEsc(st[0])}</span> · ${chEsc(chEqNome(c.origem))} → ${chEsc(chEqNome(c.destino))} · aberto por ${chEsc(c.solicitante)} em ${chEsc(chQuando(c.criado_em))}${c.atendente ? ' · atendido por ' + chEsc(c.atendente) : ''}`;
   const lin = [];
   if(d.razao_social) lin.push(['Razão social', d.razao_social]);
   if(d.cnpj) lin.push(['CNPJ', rnCnpjFmt(d.cnpj)]);
@@ -23060,18 +23063,42 @@ async function chResponder(status){
 function chRenderTipos(){
   const tipos = (chEstado.config && chEstado.config.tipos) || [];
   document.querySelector('#chTabTipos tbody').innerHTML = tipos.length ? tipos.map(t => `<tr>
-    <td>${chEsc(t.nome)}</td><td>${chEsc(CH_EQUIPES[t.equipe_padrao] || '—')}</td>
+    <td>${chEsc(t.nome)}</td><td>${chEsc(chEqNome(t.destino))}</td>
     <td>${chEsc((t.campos || []).map(k => CH_CAMPOS[k] || k).join(', ') || 'Só descrição')}</td>
     <td>${t.ativo ? '<span class="catBadge convertido">Ativo</span>' : '<span class="catBadge sem_contato">Inativo</span>'}</td>
     <td><button type="button" class="btn btn-sm btn-outline" data-ch-tipo="${Number(t.id)}">Editar</button></td></tr>`).join('')
     : '<tr><td colspan="5" class="chVazio">Nenhum tipo cadastrado.</td></tr>';
+  const eqs = chEquipes();
+  document.querySelector('#chTabEquipes tbody').innerHTML = eqs.map(e => `<tr>
+    <td>${chEsc(e.nome)}</td><td>${chEsc(CH_REGRA[e.regra] || 'Sem membros: fila do atendimento geral')}</td>
+    <td>${e.ativo ? '<span class="catBadge convertido">Ativa</span>' : '<span class="catBadge sem_contato">Inativa</span>'}</td>
+    <td><button type="button" class="btn btn-sm btn-outline" data-ch-equipe="${chEsc(e.codigo)}">Editar</button></td></tr>`).join('');
+}
+function chEditarEquipe(cod){
+  const e = chEquipes().find(x => x.codigo === cod) || null;
+  chEstado.equipeEditando = e ? e.codigo : null;
+  document.getElementById('chEqT').textContent = e ? 'Editar equipe' : 'Nova equipe';
+  document.getElementById('chEqNome').value = e ? e.nome : '';
+  document.getElementById('chEqAtivo').checked = e ? !!e.ativo : true;
+  document.getElementById('chEqAtivoLinha').style.display = e && e.regra ? 'none' : '';
+  document.getElementById('chOvEquipe').classList.add('active');
+  document.getElementById('chEqNome').focus();
+}
+async function chSalvarEquipe(){
+  const nome = chValor('chEqNome');
+  if(nome.length < 2){ mostrarAviso('Informe o nome da equipe.', 'erro'); return; }
+  const r = await ppSeguro(() => sb.rpc('ch_equipe_salvar', { p: { codigo: chEstado.equipeEditando, nome, ativo: document.getElementById('chEqAtivo').checked } }));
+  if(!r || r.error){ mostrarAviso(chErro(r), 'erro'); return; }
+  fecharOverlay(document.getElementById('chOvEquipe'));
+  mostrarAviso('Equipe salva.', 'ok');
+  if(await chCarregarConfig()) chRenderTipos();
 }
 function chEditarTipo(id){
   const t = ((chEstado.config && chEstado.config.tipos) || []).find(x => Number(x.id) === Number(id)) || null;
   chEstado.tipoEditando = t ? Number(t.id) : null;
   document.getElementById('chTipoT').textContent = t ? 'Editar tipo' : 'Novo tipo';
   document.getElementById('chTpNome').value = t ? t.nome : '';
-  document.getElementById('chTpEquipe').innerHTML = '<option value="">Sem padrão (a pessoa escolhe)</option>' + chOpcoesEquipe(t ? t.equipe_padrao : '');
+  document.getElementById('chTpEquipe').innerHTML = '<option value="">Escolha...</option>' + chOpcoesEquipe(t ? t.destino : '');
   document.getElementById('chTpCampos').innerHTML = Object.entries(CH_CAMPOS).map(([k, v]) => `<label><input type="checkbox" value="${k}"${t && (t.campos || []).includes(k) ? ' checked' : ''}> ${v}</label>`).join('');
   document.getElementById('chTpDescObrig').checked = t ? !!t.descricao_obrigatoria : true;
   document.getElementById('chTpAtivo').checked = t ? !!t.ativo : true;
@@ -23081,7 +23108,8 @@ function chEditarTipo(id){
 async function chSalvarTipo(){
   const nome = chValor('chTpNome');
   if(nome.length < 2){ mostrarAviso('Informe o nome do tipo.', 'erro'); return; }
-  const p = { id: chEstado.tipoEditando, nome, equipe_padrao: chValor('chTpEquipe') || null,
+  if(!chValor('chTpEquipe')){ mostrarAviso('Escolha a equipe que recebe este tipo de chamado.', 'erro'); return; }
+  const p = { id: chEstado.tipoEditando, nome, destino: chValor('chTpEquipe'),
     campos: [...document.querySelectorAll('#chTpCampos input:checked')].map(i => i.value),
     descricao_obrigatoria: document.getElementById('chTpDescObrig').checked, ativo: document.getElementById('chTpAtivo').checked };
   const r = await ppSeguro(() => sb.rpc('ch_tipo_salvar', { p }));
@@ -23098,6 +23126,8 @@ document.getElementById('panel-chamados').addEventListener('click', (e) => {
   if(e.target.closest('#chBtnNovo')){ chNovo(); return; }
   if(e.target.closest('#chBtnNovoTipo')){ chEditarTipo(null); return; }
   const tp = e.target.closest('[data-ch-tipo]'); if(tp){ chEditarTipo(tp.dataset.chTipo); return; }
+  if(e.target.closest('#chBtnNovaEquipe')){ chEditarEquipe(null); return; }
+  const eq = e.target.closest('[data-ch-equipe]'); if(eq){ chEditarEquipe(eq.dataset.chEquipe); return; }
   const fe = e.target.closest('[data-ch-fechar]'); if(fe){ fecharOverlay(fe.closest('.overlay')); return; }
   if(e.target.classList && e.target.classList.contains('overlay')){ fecharOverlay(e.target); return; }
   if(e.target.closest('[data-ch-enviar]')){ chResponder(null); return; }
@@ -23116,6 +23146,7 @@ document.getElementById('chCampos').addEventListener('input', (e) => {
 });
 document.getElementById('chFormNovo').addEventListener('submit', (e) => { e.preventDefault(); chEnviarNovo(); });
 document.getElementById('chFormTipo').addEventListener('submit', (e) => { e.preventDefault(); chSalvarTipo(); });
+document.getElementById('chFormEquipe').addEventListener('submit', (e) => { e.preventDefault(); chSalvarEquipe(); });
 
 /* ============ Ferramentas > Aparelhos (03/12/2026, §182) ============
    Tabela de preços de aparelhos (Tabela PME) por marca, modelo e plano. A coluna do plano é o preço do aparelho;
