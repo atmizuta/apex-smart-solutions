@@ -6098,6 +6098,8 @@ Pedido do usuário: o time de Renovação mandava muitos e-mails e não recebia 
 
 ## 218. Pedidos > Troca de chip: Google Forms de solicitação incorporado (17/12/2026)
 
+> **Substituída pela §219 no mesmo dia:** a aba e o iframe saíram; a troca de chip virou um tipo de chamado interno, com formulário próprio do painel.
+
 - **Aba nova** "Troca de chip" no grupo **Pedidos** do menu (logo abaixo da Biometria), visível para todos os perfis, como Aparelhos e Biometria.
 - A tela orienta o consultor a ter em mãos **razão social, CNPJ, endereço completo com CEP e número da linha** e mostra o **Google Forms de solicitação incorporado por iframe**, mais o botão "Abrir o formulário em nova aba". As respostas ficam no próprio Google Forms; o painel não guarda nada nem toca no banco.
 - **Onde colar o link (formulário criado pelo Anderson):** no `_template.html`, constante `TROCA_CHIP_FORM_URL` (bloco "Pedidos > Troca de chip", marcado com `>>>>>>>>>> COLE AQUI O LINK DO FORMULÁRIO <<<<<<<<<<`). No Google Forms: Enviar > ícone `< >` (Incorporar HTML) > Copiar. Aceita o código `<iframe …>` inteiro, o endereço `https://docs.google.com/forms/d/e/…/viewform` (o painel acrescenta `embedded=true`) ou o link curto `forms.gle`. Qualquer outro endereço é recusado. Depois: `python build_painel.py`, testes e publicação.
@@ -6106,3 +6108,16 @@ Pedido do usuário: o time de Renovação mandava muitos e-mails e não recebia 
 - Estilo em bloco próprio `<style id="tcStyles">`, só com variáveis do Sinal de Ápice (sem mexer no bloco principal).
 - **Teste:** `test_troca_chip.js` (link fictício).
 - **Status:** NO AR 17/12/2026 13:01 (SP): painel MD5 4f860f72 (antes 0eb06834; backup `~/deploy_backups/painel_clientes_apex.html.20261217_160134.antes218`). Ainda sem o link do formulário (aba mostra o aviso). Suíte: nenhuma falha nova (as que aparecem são as mesmas da main sem a mudança). Sem banco.
+
+## 219. Chamados internos entre equipes (17/12/2026, pedido do Anderson)
+
+**O que é:** menu **Pedidos > Chamados** (substitui a aba "Troca de chip" da §218). Qualquer usuário logado abre um chamado para uma equipe (**Vendas, BKO, Renovação, Supervisão**) escolhendo o **tipo numa lista suspensa**. Cada chamado tem situação (**Aberto, Em andamento, Resolvido, Cancelado**) e **conversa**. Tudo fica no banco do painel (sem Google Forms/planilha).
+
+- **Tipos iniciais:** *Troca de chip* (pede razão social, CNPJ, endereço com CEP — rua, número, complemento, bairro, cidade, UF — e número da linha com DDD; vai por padrão para o **BKO**; descrição opcional) e *Dúvida / informação* (só descrição, obrigatória). Os demais tipos o admin cria na sub-aba **Tipos**: nome, equipe padrão, quais campos pedir (razão social, CNPJ, endereço com CEP, linha, número do pedido), descrição obrigatória e ativo/inativo.
+- **Quem atende:** tabela `chamado_atendentes` (pessoa × equipe). Começa **só com o Anderson, nas 4 equipes** (pedido dele, até definir os responsáveis). Para incluir alguém: `insert into chamado_atendentes (profile_id, equipe) values (...)` — ainda sem tela.
+- **Quem vê o quê:** quem abriu vê os seus ("Meus chamados"); o atendente vê os destinados às equipes que atende ("Para atender"). Admin que não é atendente vê só os seus.
+- **Regras:** quem atende muda para qualquer situação; ao responder um chamado *Aberto*, ele passa a *Em andamento* e a pessoa vira o atendente. Quem abriu pode **cancelar** (enquanto não resolvido) e **reabrir** um resolvido; não escreve em chamado encerrado sem reabrir. Não deixa abrir dois chamados do mesmo tipo para a **mesma linha** enquanto um estiver aberto/em andamento. Sua equipe vem preenchida pelo perfil (renovação → Renovação; admin/supervisor → Supervisão; demais → Vendas), e dá para trocar.
+- **Contador no menu:** chamados para atender com novidade (novo ainda não aberto, ou mensagem nova de quem abriu) + respostas não lidas nos meus. Atualiza ao entrar, a cada 2 min e ao abrir a tela.
+- **Validações** no navegador e de novo no banco: CNPJ (dígitos verificadores, mesma `leads_cnpj_valido`), CEP 8 números, linha DDD + 8 ou 9 números, UF válida. O CEP completa rua, bairro, cidade e UF pelo **ViaCEP** quando disponível (se falhar, digita-se à mão).
+- **Banco:** `supabase/migrations/20261217120000_chamados_internos.sql` (tabelas `chamado_tipos`, `chamado_atendentes`, `chamados`, `chamado_mensagens`, fechadas por RLS sem grant; funções `ch_config`, `ch_abrir`, `ch_lista`, `ch_contagem`, `ch_detalhe`, `ch_responder`, `ch_tipo_salvar`). Rollback em `supabase/rollback/`. Conferência: `supabase/tests/chamados_check.sql` (17 verificações, termina em "RESULTADO ok" e desfaz tudo).
+- **Painel:** estilo próprio `<style id="chStyles">` só com variáveis; seção nova no Manual (grupo Pedidos). **Teste:** `test_chamados.js`.

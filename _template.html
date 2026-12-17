@@ -1904,13 +1904,32 @@
   @keyframes tvRisco{from{transform:translateX(-60vw) rotate(-60deg)}to{transform:translateX(130vw) rotate(-60deg)}}
   /* sem prefers-reduced-motion aqui de propósito: a festa da TV é animada mesmo com "reduzir movimento" (pedido do Rafael, 12/11) */
 </style>
-<style id="tcStyles">
-  /* §218: Troca de chip — formulário do Google incorporado */
-  #panel-trocachip .tcFrameWrap{border:1px solid var(--c-linha-forte);border-radius:var(--radius-sm);overflow:hidden;background:var(--c-papel);margin-top:var(--space-3);}
-  #panel-trocachip iframe{display:block;width:100%;height:1400px;border:0;}
-  #panel-trocachip .tcCampos{margin:var(--space-3) 0 0 18px;font-size:var(--fs-sm);color:var(--muted);}
-  #panel-trocachip .tcAcoes{display:flex;gap:var(--space-3);flex-wrap:wrap;align-items:center;margin-top:var(--space-3);}
-  #panel-trocachip .tcVazio{margin-top:var(--space-3);padding:var(--space-4);border:1px dashed var(--c-linha-forte);border-radius:var(--radius-sm);color:var(--muted);font-size:var(--fs-sm);}
+<style id="chStyles">
+  /* §219: Chamados internos entre equipes */
+  #panel-chamados .chTopo{display:flex;gap:var(--space-3);flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:var(--space-3);}
+  #panel-chamados .chTopo .filterPills{margin:0;}
+  #panel-chamados .chFiltros{margin-bottom:var(--space-3);}
+  #panel-chamados tr.chLin{cursor:pointer;}
+  #panel-chamados tr.chLin:hover{background:var(--c-papel);}
+  #panel-chamados tr.chNovo td{font-weight:700;}
+  #panel-chamados .chPonto{display:inline-block;width:8px;height:8px;border-radius:999px;background:var(--c-sinal);margin-right:6px;vertical-align:middle;}
+  #panel-chamados td small,.chModal small{display:block;color:var(--muted);font-size:var(--fs-xs);}
+  #panel-chamados .chVazio{padding:var(--space-5);text-align:center;color:var(--muted);font-size:var(--fs-sm);}
+  .chModal .modal{max-width:680px;}
+  .chModal .chGrade{display:grid;grid-template-columns:1fr 1fr;gap:0 var(--space-3);}
+  .chModal .chGrade .field.chLarga{grid-column:1 / -1;}
+  .chModal .chDados{display:grid;grid-template-columns:max-content 1fr;gap:4px var(--space-3);font-size:var(--fs-sm);margin:0 0 var(--space-4);}
+  .chModal .chDados dt{color:var(--muted);font-weight:600;}
+  .chModal .chDados dd{margin:0;}
+  .chModal .chConversa{display:flex;flex-direction:column;gap:var(--space-2);margin:var(--space-3) 0;max-height:320px;overflow-y:auto;}
+  .chModal .chMsg{padding:8px 12px;border-radius:var(--radius);background:var(--c-papel);font-size:var(--fs-sm);white-space:pre-wrap;max-width:85%;}
+  .chModal .chMsg.meu{align-self:flex-end;background:var(--c-rosa);}
+  .chModal .chMsg.sis{align-self:center;background:none;color:var(--muted);font-size:var(--fs-xs);padding:2px;}
+  .chModal .chAcoes{display:flex;gap:var(--space-2);flex-wrap:wrap;align-items:center;margin-top:var(--space-3);}
+  .chModal .chAcoes select{width:auto;}
+  .chModal .chChecks label{display:flex;gap:6px;align-items:center;font-size:var(--fs-sm);margin:4px 0;text-transform:none;letter-spacing:0;color:var(--text);font-weight:400;}
+  .chModal .chChecks input{width:auto;}
+  @media (max-width:640px){ .chModal .chGrade{grid-template-columns:1fr;} }
 </style>
 </head>
 <body>
@@ -2072,8 +2091,8 @@
       <div class="navGroupLabel">Pedidos</div>
       <button type="button" class="navPai" data-nav-grupo="pedidos" data-sub="Pendências do dia, pedidos parados e portabilidade" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="sbLabel">Pedidos</span></button>
       <button data-tab="biometria" id="tabBtnBiometria" data-sub="Biometria facial do cliente"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12h.01"/><path d="M15 12h.01"/><path d="M10 15.5c.6.4 1.3.6 2 .6s1.4-.2 2-.6"/><path d="M12 3a9 9 0 0 0-9 9v6.5A2.5 2.5 0 0 0 5.5 21h0A2.5 2.5 0 0 0 8 18.5v-1a4 4 0 0 1 8 0v1a2.5 2.5 0 0 0 2.5 2.5h0a2.5 2.5 0 0 0 2.5-2.5V12a9 9 0 0 0-9-9z"/></svg><span class="sbLabel">Biometria</span></button>
-      <!-- §218: Troca de chip — Google Forms de solicitação incorporado (todos os perfis) -->
-      <button data-tab="trocachip" id="tabBtnTrocaChip" data-sub="Solicitação de troca de chip do cliente"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><rect x="8" y="11" width="8" height="7" rx="1"/><path d="M12 11v7"/><path d="M8 14.5h8"/></svg><span class="sbLabel">Troca de chip</span></button>
+      <!-- §219: Chamados internos entre equipes (substitui a aba Troca de chip da §218: a troca de chip virou um tipo de chamado) -->
+      <button data-tab="chamados" id="tabBtnChamados" data-sub="Chamados entre as equipes: troca de chip, dúvidas e mais"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8"/><path d="M8 13h5"/></svg><span class="sbLabel">Chamados</span></button>
       <div class="navGroupLabel">Consultas</div>
       <button type="button" class="navPai" data-nav-grupo="clientes" data-sub="Base de clientes, sócios, proposta e funil" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="sbLabel">Buscar clientes</span></button>
       <button data-tab="aparelhos" id="tabBtnAparelhos" data-sub="Preço do aparelho por plano, em 12x e 24x"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg><span class="sbLabel">Aparelhos</span></button>
@@ -3558,6 +3577,18 @@
       </details>
 
       <details class="card ajSec" data-aj-grupo="pedidos">
+        <summary><strong>Chamados: pedir algo a outra equipe (troca de chip, dúvidas)</strong></summary>
+        <p><strong>O que é:</strong> canal entre as equipes (Vendas, BKO, Renovação e Supervisão). Tudo fica registrado no chamado: quem pediu, o que pediu, as respostas e a situação (<em>Aberto</em>, <em>Em andamento</em>, <em>Resolvido</em>, <em>Cancelado</em>).</p>
+        <ol>
+          <li>Abra <strong>Chamados</strong> e clique em <strong>Novo chamado</strong>.</li>
+          <li>Escolha o <strong>tipo</strong> na lista. Em <em>Troca de chip</em>, preencha razão social, CNPJ, CEP (o endereço se completa sozinho quando possível), número do endereço e número da linha com DDD. A equipe de destino já vem escolhida.</li>
+          <li>Clique em <strong>Abrir chamado</strong>. O número do chamado aparece na confirmação.</li>
+          <li>Quando a outra equipe responder, o número aparece ao lado de <strong>Chamados</strong> no menu. Abra o chamado para ler e responder.</li>
+        </ol>
+        <p><strong>Atenção:</strong> você pode cancelar um chamado seu enquanto ele não foi resolvido, ou reabrir um resolvido se o problema voltou. Não abra um chamado novo para a mesma linha enquanto houver troca de chip aberta: o painel não deixa.</p>
+      </details>
+
+      <details class="card ajSec" data-aj-grupo="pedidos">
         <summary><strong>Portabilidade: controle do SMS da Anatel</strong></summary>
         <p><strong>O que é:</strong> quadro com um card por cliente que traz o número de outra operadora. O cliente precisa responder <strong>SIM</strong> ao SMS da Anatel. <strong>Quando usar:</strong> todo dia, para os clientes ainda sem resposta.</p>
         <ol>
@@ -3617,24 +3648,53 @@
       </details>
     </section>
 
-    <!-- TROCA DE CHIP (17/12/2026, §218): Google Forms de solicitação incorporado por iframe.
-         O link do formulário fica na constante TROCA_CHIP_FORM_URL (procure por ela no script). -->
-    <section class="panel" id="panel-trocachip">
+    <!-- CHAMADOS (17/12/2026, §219): chamados internos entre equipes. Tudo no banco (funções ch_*). -->
+    <section class="panel" id="panel-chamados">
       <div class="card">
-        <h3>Solicitação de troca de chip</h3>
-        <p class="desc">Preencha o formulário abaixo para pedir a troca de chip do cliente. Tenha em mãos:</p>
-        <ul class="tcCampos">
-          <li>Razão social</li>
-          <li>CNPJ</li>
-          <li>Endereço completo, com CEP</li>
-          <li>Número da linha</li>
-        </ul>
-        <div class="tcAcoes" id="tcAcoes" style="display:none">
-          <a class="btn btn-sm btn-outline" id="tcAbrirNovaAba" href="#" target="_blank" rel="noopener">Abrir o formulário em nova aba</a>
+        <div class="chTopo">
+          <div class="filterPills" id="chAbas" role="group" aria-label="Chamados">
+            <button type="button" class="filterPill active" data-ch-aba="meus">Meus chamados</button>
+            <button type="button" class="filterPill" data-ch-aba="atender" style="display:none">Para atender</button>
+            <button type="button" class="filterPill" data-ch-aba="tipos" style="display:none">Tipos</button>
+          </div>
+          <button type="button" class="btn" id="chBtnNovo">Novo chamado</button>
         </div>
-        <div class="tcVazio" id="tcVazio">O formulário de troca de chip ainda não foi configurado. Peça ao administrador para colocar o link do Google Forms.</div>
-        <div class="tcFrameWrap" id="tcFrameWrap" style="display:none"></div>
+        <div id="chAreaLista">
+          <div class="filterPills chFiltros" id="chFiltroStatus" role="group" aria-label="Situação">
+            <button type="button" class="filterPill active" data-ch-st="abertos">Em aberto</button>
+            <button type="button" class="filterPill" data-ch-st="encerrados">Encerrados</button>
+            <button type="button" class="filterPill" data-ch-st="todos">Todos</button>
+          </div>
+          <p class="desc" id="chStatus">Carregando...</p>
+          <div style="overflow-x:auto"><table class="tbl" id="chTabela"><thead></thead><tbody></tbody></table></div>
+        </div>
+        <div id="chAreaTipos" style="display:none">
+          <p class="desc">Tipos que aparecem na lista suspensa do "Novo chamado". A equipe padrão já vem escolhida ao selecionar o tipo (dá para trocar).</p>
+          <div style="overflow-x:auto"><table class="tbl" id="chTabTipos"><thead><tr><th>Tipo</th><th>Equipe padrão</th><th>Campos</th><th>Situação</th><th></th></tr></thead><tbody></tbody></table></div>
+          <div class="chAcoes" style="margin-top:var(--space-3)"><button type="button" class="btn btn-sm btn-outline" id="chBtnNovoTipo">Novo tipo</button></div>
+        </div>
       </div>
+      <div class="overlay chModal" id="chOvNovo"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="chNovoT"><div class="mHead"><button type="button" class="mClose" data-ch-fechar aria-label="Fechar">&times;</button><h2 id="chNovoT">Novo chamado</h2></div>
+        <div class="mBody"><form id="chFormNovo" novalidate>
+          <div class="chGrade">
+            <div class="field chLarga"><label for="chTipo">Tipo de chamado</label><select id="chTipo" required></select></div>
+            <div class="field"><label for="chOrigem">Sua equipe</label><select id="chOrigem"></select></div>
+            <div class="field"><label for="chDestino">Para a equipe</label><select id="chDestino"></select></div>
+          </div>
+          <div class="chGrade" id="chCampos"></div>
+          <div class="field"><label for="chDescricao" id="chDescricaoLbl">Descrição</label><textarea id="chDescricao" rows="4" maxlength="4000"></textarea></div>
+          <div class="chAcoes"><button type="submit" class="btn" id="chBtnEnviar">Abrir chamado</button><button type="button" class="btn btn-outline" data-ch-fechar>Cancelar</button></div>
+        </form></div></div></div>
+      <div class="overlay chModal" id="chOvDet"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="chDetT"><div class="mHead"><button type="button" class="mClose" data-ch-fechar aria-label="Fechar">&times;</button><h2 id="chDetT">Chamado</h2><div class="mCnpj" id="chDetSub"></div></div>
+        <div class="mBody" id="chDetCorpo"></div></div></div>
+      <div class="overlay chModal" id="chOvTipo"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="chTipoT"><div class="mHead"><button type="button" class="mClose" data-ch-fechar aria-label="Fechar">&times;</button><h2 id="chTipoT">Tipo de chamado</h2></div>
+        <div class="mBody"><form id="chFormTipo" novalidate>
+          <div class="field"><label for="chTpNome">Nome</label><input id="chTpNome" maxlength="80" required></div>
+          <div class="field"><label for="chTpEquipe">Equipe padrão</label><select id="chTpEquipe"></select></div>
+          <div class="field chChecks"><label>Campos que o chamado pede</label><div id="chTpCampos"></div></div>
+          <div class="field chChecks"><label><input type="checkbox" id="chTpDescObrig"> Descrição obrigatória</label><label><input type="checkbox" id="chTpAtivo" checked> Ativo (aparece na lista)</label></div>
+          <div class="chAcoes"><button type="submit" class="btn">Salvar</button><button type="button" class="btn btn-outline" data-ch-fechar>Cancelar</button></div>
+        </form></div></div></div>
     </section>
 
     <!-- APARELHOS (03/12/2026, §182): tabela de preços por marca, modelo e plano, com 12x e 24x -->
@@ -5063,7 +5123,7 @@ document.getElementById('tabsNav').addEventListener('click', function(e){
   if(btn.dataset.tab === 'proposta') rnMoverProposta(false);   // §143.2: o formulário pode estar na subaba da Renovação
   if(btn.dataset.tab === 'anotacoes') loadAnotacoes();
   if(btn.dataset.tab === 'aparelhos'){ if(apEstado.carregado) apRender(); else apCarregar(); }
-  if(btn.dataset.tab === 'trocachip') tcAbrir();   // §218
+  if(btn.dataset.tab === 'chamados') chAbrir();   // §219
   if(btn.dataset.tab === 'pendencias') pdCarregar();
   if(btn.dataset.tab === 'biodev') bdEntrar();   // §215
   if(btn.dataset.tab === 'ajuda') ajAbrir();
@@ -5245,6 +5305,7 @@ function rnAplicarPermissao(){
   bkAplicarPermissao();   // §200
   pdAplicarPermissao();
   bdAplicarPermissao();   // §215
+  chAplicarPermissao();   // §219
   document.getElementById('tabBtnRenovacao').style.display = rnPodeVer() ? 'inline-block' : 'none';
   const abaAtv = document.getElementById('rnAbaAtividade'); if(abaAtv) abaAtv.style.display = rnGestor() ? '' : 'none';   // §165: só admin/supervisor
   // §143.2: o time de renovação trabalha só pela aba Renovação (Busca e Agenda saem do menu dele)
@@ -22716,39 +22777,322 @@ document.getElementById('dashAbas').addEventListener('click', (e) => {
 (() => { const mo = new MutationObserver(dashAbasRender); ['notaCard', 'bioCard', 'meuDiaCard', 'biIniCard'].forEach(id => mo.observe(document.getElementById(id), { attributes: true, attributeFilter: ['style'] })); })();
 dashAbasRender();
 
-/* ============ Pedidos > Troca de chip (17/12/2026, §218) ============
-   Google Forms de solicitação de troca de chip, incorporado por iframe. O consultor preenche razão social, CNPJ,
-   endereço com CEP e número da linha; as respostas ficam no próprio Google Forms (o painel não guarda nada).
+/* ============ Chamados internos entre equipes (17/12/2026, §219) ============
+   Qualquer usuário abre um chamado para uma equipe (Vendas, BKO, Renovação, Supervisão) escolhendo o tipo numa lista suspensa;
+   o tipo diz quais campos pedir (Troca de chip = razão social, CNPJ, endereço com CEP e linha). Status + conversa em cada chamado.
+   Quem atende cada equipe fica em chamado_atendentes (no banco). Admin cadastra tipos novos na sub-aba "Tipos".
+   Tudo pelas funções ch_* do banco (tabelas fechadas); o banco confere permissão e campos de novo. */
+const CH_EQUIPES = { vendas: 'Vendas', bko: 'BKO', renovacao: 'Renovação', supervisao: 'Supervisão' };
+const CH_STATUS = { aberto: ['Aberto', 'catBadge sem_contato'], andamento: ['Em andamento', 'catBadge andamento'], resolvido: ['Resolvido', 'catBadge convertido'], cancelado: ['Cancelado', 'catBadge perdido'] };
+const CH_CAMPOS = { razao_social: 'Razão social', cnpj: 'CNPJ', endereco: 'Endereço com CEP', linha: 'Número da linha', pedido: 'Número do pedido' };
+const CH_UFS = ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'];
+const chEstado = { config: null, aba: 'meus', filtro: 'abertos', itens: [], carregando: false, aberto: null, contagem: { atender: 0, meus: 0 }, geracao: 0 };
 
-   >>>>>>>>>> COLE AQUI O LINK DO FORMULÁRIO <<<<<<<<<<
-   No Google Forms: Enviar > ícone "< >" (Incorporar HTML) > Copiar. Pode colar o código <iframe ...> inteiro
-   ou só o endereço (https://docs.google.com/forms/d/e/.../viewform?embedded=true). Use aspas simples por fora. */
-const TROCA_CHIP_FORM_URL = '';
-
-function tcLinkFormulario(valor){
-  let v = String(valor || '').trim();
-  const m = v.match(/src\s*=\s*["']([^"']+)["']/i);   // colaram o <iframe> inteiro
-  if(m) v = m[1];
-  v = v.replace(/&amp;/g, '&');
-  if(!/^https:\/\/(docs\.google\.com\/forms\/|forms\.gle\/)/i.test(v)) return '';
-  if(/docs\.google\.com\/forms\//i.test(v) && !/[?&]embedded=true/i.test(v)) v += (v.includes('?') ? '&' : '?') + 'embedded=true';
-  return v;
+function chEsc(v){ return escapeHtml(v == null ? '' : String(v)); }
+function chDig(v){ return String(v == null ? '' : v).replace(/\D/g, ''); }
+function chCep(d){ d = chDig(d); return d.length === 8 ? d.slice(0, 5) + '-' + d.slice(5) : d; }
+function chTel(d){ d = chDig(d); return d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : d.length === 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : d; }
+function chQuando(iso){
+  if(!iso) return '';
+  const d = new Date(iso), f = (o) => d.toLocaleString('pt-BR', Object.assign({ timeZone: 'America/Sao_Paulo' }, o));
+  return f({ day: '2-digit', month: '2-digit' }) + ' ' + f({ hour: '2-digit', minute: '2-digit' });
 }
-function tcAbrir(valor = TROCA_CHIP_FORM_URL){
-  const url = tcLinkFormulario(valor);
-  const wrap = document.getElementById('tcFrameWrap');
-  document.getElementById('tcVazio').style.display = url ? 'none' : '';
-  document.getElementById('tcAcoes').style.display = url ? '' : 'none';
-  wrap.style.display = url ? '' : 'none';
-  if(!url) return;
-  document.getElementById('tcAbrirNovaAba').href = url.replace(/([?&])embedded=true&?/i, '$1').replace(/[?&]$/, '');
-  if(!wrap.querySelector('iframe')){   // carrega só na primeira vez (não perde o que o consultor já digitou)
-    const fr = document.createElement('iframe');
-    fr.src = url; fr.title = 'Formulário de troca de chip'; fr.loading = 'lazy';
-    fr.textContent = 'Carregando…';
-    wrap.appendChild(fr);
+function chMinhaEquipe(){
+  if(!currentUser) return 'vendas';
+  if(currentUser.equipe === 'renovacao') return 'renovacao';
+  if(currentUser.role === 'admin' || currentUser.role === 'supervisor') return 'supervisao';
+  return 'vendas';
+}
+function chAtendo(){ return !!(chEstado.config && chEstado.config.atendo && chEstado.config.atendo.length); }
+function chErro(r){ const m = r && r.error && (r.error.message || String(r.error)); return m && !/^(sem permissão|não autenticado)$/.test(m) ? m : 'Não foi possível concluir agora. Tente de novo.'; }
+function chResumo(i){
+  const d = i.dados || {};
+  const partes = [d.razao_social, d.cnpj ? rnCnpjFmt(d.cnpj) : '', d.linha ? 'Linha ' + chTel(d.linha) : '', d.pedido ? 'Pedido ' + d.pedido : ''].filter(Boolean);
+  return partes.length ? partes.join(' · ') : (i.descricao || '');
+}
+
+/* ---------- permissão, contador do menu ---------- */
+function chAplicarPermissao(){
+  chEstado.geracao++; chEstado.config = null; chEstado.itens = []; chEstado.aba = 'meus'; chEstado.contagem = { atender: 0, meus: 0 };
+  const b = document.getElementById('tabBtnChamados'); if(b && !currentUser) b.style.display = 'none';
+  if(currentUser) chAtualizarContagem();
+}
+async function chAtualizarContagem(){
+  if(!currentUser || typeof sb === 'undefined' || !sb || !sb.rpc) return;
+  const g = chEstado.geracao;
+  const r = await ppSeguro(() => sb.rpc('ch_contagem'));
+  if(g !== chEstado.geracao || !r || r.error || !r.data) return;
+  chEstado.contagem = { atender: Number(r.data.atender) || 0, meus: Number(r.data.meus) || 0 };
+  chAtualizarBadge();
+}
+function chAtualizarBadge(){
+  const b = document.getElementById('tabBtnChamados'); if(!b) return;
+  let el = document.getElementById('chBadgeMenu');
+  if(!el){ el = document.createElement('span'); el.id = 'chBadgeMenu'; el.className = 'kbBadge'; b.appendChild(el); }
+  const n = chEstado.contagem.atender + chEstado.contagem.meus;
+  el.textContent = n ? String(n) : '';
+  el.title = n ? `${chEstado.contagem.atender} para atender, ${chEstado.contagem.meus} resposta(s) nova(s) nos seus chamados` : '';
+}
+setInterval(() => { if(currentUser && document.visibilityState === 'visible') chAtualizarContagem(); }, 120000);
+
+/* ---------- abrir a aba, listas ---------- */
+async function chCarregarConfig(){
+  const r = await ppSeguro(() => sb.rpc('ch_config'));
+  if(!r || r.error || !r.data){ document.getElementById('chStatus').textContent = 'Não foi possível carregar os chamados.'; return false; }
+  chEstado.config = r.data;
+  document.querySelector('#chAbas [data-ch-aba="atender"]').style.display = chAtendo() ? '' : 'none';
+  document.querySelector('#chAbas [data-ch-aba="tipos"]').style.display = r.data.gerir_tipos ? '' : 'none';
+  return true;
+}
+async function chAbrir(){
+  if(!chEstado.config && !(await chCarregarConfig())) return;
+  if(chEstado.aba === 'meus' && chEstado.contagem.atender && !chEstado.contagem.meus && chAtendo()) chEstado.aba = 'atender';
+  chTrocarAba(chEstado.aba);
+}
+function chTrocarAba(aba){
+  if(aba === 'atender' && !chAtendo()) aba = 'meus';
+  if(aba === 'tipos' && !(chEstado.config && chEstado.config.gerir_tipos)) aba = 'meus';
+  chEstado.aba = aba;
+  document.querySelectorAll('#chAbas [data-ch-aba]').forEach(b => b.classList.toggle('active', b.dataset.chAba === aba));
+  document.getElementById('chAreaLista').style.display = aba === 'tipos' ? 'none' : '';
+  document.getElementById('chAreaTipos').style.display = aba === 'tipos' ? '' : 'none';
+  if(aba === 'tipos') chRenderTipos(); else chCarregarLista();
+}
+async function chCarregarLista(){
+  const g = ++chEstado.geracao, aba = chEstado.aba;
+  document.getElementById('chStatus').textContent = 'Carregando...';
+  const r = await ppSeguro(() => sb.rpc('ch_lista', { p_escopo: aba }));
+  if(g !== chEstado.geracao) return;
+  if(!r || r.error){ document.getElementById('chStatus').textContent = 'Não foi possível carregar os chamados.'; return; }
+  chEstado.itens = Array.isArray(r.data) ? r.data : [];
+  chRenderLista();
+  chAtualizarContagem();
+}
+function chRenderLista(){
+  const atender = chEstado.aba === 'atender', f = chEstado.filtro;
+  const itens = chEstado.itens.filter(i => f === 'todos' || (f === 'abertos' ? ['aberto', 'andamento'].includes(i.status) : ['resolvido', 'cancelado'].includes(i.status)));
+  document.querySelectorAll('#chFiltroStatus [data-ch-st]').forEach(b => b.classList.toggle('active', b.dataset.chSt === f));
+  const novos = chEstado.itens.filter(i => i.nao_lido).length;
+  document.getElementById('chStatus').textContent = `${itens.length} chamado${itens.length === 1 ? '' : 's'}${novos ? ` · ${novos} com novidade` : ''}`;
+  const tab = document.getElementById('chTabela');
+  tab.tHead.innerHTML = `<tr><th>#</th><th>Tipo</th><th>${atender ? 'De' : 'Para'}</th><th>Resumo</th><th>Situação</th><th>Atualizado</th></tr>`;
+  if(!itens.length){
+    tab.tBodies[0].innerHTML = `<tr><td colspan="6" class="chVazio">${atender ? 'Nenhum chamado para atender aqui.' : 'Você ainda não tem chamados aqui. Use "Novo chamado" para abrir um.'}</td></tr>`;
+    return;
   }
+  tab.tBodies[0].innerHTML = itens.map(i => {
+    const st = CH_STATUS[i.status] || [i.status, 'catBadge'];
+    const quem = atender ? `${chEsc(i.solicitante)}<small>${chEsc(CH_EQUIPES[i.origem] || i.origem)} → ${chEsc(CH_EQUIPES[i.destino] || i.destino)}</small>` : chEsc(CH_EQUIPES[i.destino] || i.destino) + (i.atendente ? `<small>${chEsc(i.atendente)}</small>` : '');
+    return `<tr class="chLin${i.nao_lido ? ' chNovo' : ''}" data-ch-id="${Number(i.id)}" tabindex="0">
+      <td>${i.nao_lido ? '<span class="chPonto" title="Novidade"></span>' : ''}${Number(i.id)}</td><td>${chEsc(i.tipo)}</td><td>${quem}</td>
+      <td>${chEsc(chResumo(i))}</td><td><span class="${st[1]}">${chEsc(st[0])}</span></td><td>${chEsc(chQuando(i.atualizado_em))}</td></tr>`;
+  }).join('');
 }
+
+/* ---------- novo chamado ---------- */
+function chOpcoesEquipe(sel){ return Object.entries(CH_EQUIPES).map(([k, v]) => `<option value="${k}"${k === sel ? ' selected' : ''}>${v}</option>`).join(''); }
+function chTiposAtivos(){ return ((chEstado.config && chEstado.config.tipos) || []).filter(t => t.ativo); }
+async function chNovo(){
+  if(!chEstado.config && !(await chCarregarConfig())) return;
+  const tipos = chTiposAtivos();
+  if(!tipos.length){ mostrarAviso('Nenhum tipo de chamado cadastrado.', 'erro'); return; }
+  document.getElementById('chFormNovo').reset();
+  document.getElementById('chTipo').innerHTML = '<option value="">Escolha...</option>' + tipos.map(t => `<option value="${Number(t.id)}">${chEsc(t.nome)}</option>`).join('');
+  document.getElementById('chOrigem').innerHTML = chOpcoesEquipe(chMinhaEquipe());
+  document.getElementById('chDestino').innerHTML = '<option value="">Escolha...</option>' + chOpcoesEquipe('');
+  chMontarCampos();
+  document.getElementById('chOvNovo').classList.add('active');
+  document.getElementById('chTipo').focus();
+}
+function chTipoSel(){ const id = Number(document.getElementById('chTipo').value); return chTiposAtivos().find(t => Number(t.id) === id) || null; }
+function chCampoHtml(id, rotulo, attrs, larga){ return `<div class="field${larga ? ' chLarga' : ''}"><label for="${id}">${rotulo}</label><input id="${id}" ${attrs || ''}></div>`; }
+function chMontarCampos(){
+  const t = chTipoSel(), campos = (t && t.campos) || [];
+  let h = '';
+  if(campos.includes('razao_social')) h += chCampoHtml('chFRazao', 'Razão social', 'maxlength="200" autocomplete="off"', true);
+  if(campos.includes('cnpj')) h += chCampoHtml('chFCnpj', 'CNPJ', 'inputmode="numeric" placeholder="00.000.000/0000-00" autocomplete="off"');
+  if(campos.includes('linha')) h += chCampoHtml('chFLinha', 'Número da linha (com DDD)', 'inputmode="numeric" placeholder="(11) 99999-0000" autocomplete="off"');
+  if(campos.includes('pedido')) h += chCampoHtml('chFPedido', 'Número do pedido', 'maxlength="40" autocomplete="off"');
+  if(campos.includes('endereco')){
+    h += chCampoHtml('chFCep', 'CEP', 'inputmode="numeric" placeholder="00000-000" autocomplete="off"');
+    h += chCampoHtml('chFNumero', 'Número', 'maxlength="20" placeholder="ou S/N"');
+    h += chCampoHtml('chFLogradouro', 'Rua / avenida', 'maxlength="200"', true);
+    h += chCampoHtml('chFComplemento', 'Complemento', 'maxlength="100"');
+    h += chCampoHtml('chFBairro', 'Bairro', 'maxlength="100"');
+    h += chCampoHtml('chFCidade', 'Cidade', 'maxlength="100"');
+    h += `<div class="field"><label for="chFUf">UF</label><select id="chFUf"><option value=""></option>${CH_UFS.map(u => `<option>${u}</option>`).join('')}</select></div>`;
+  }
+  document.getElementById('chCampos').innerHTML = h;
+  const obrig = !t || t.descricao_obrigatoria;
+  document.getElementById('chDescricaoLbl').textContent = obrig ? 'Descrição' : 'Observação (opcional)';
+  if(t && t.equipe_padrao) document.getElementById('chDestino').value = t.equipe_padrao;
+}
+function chValor(id){ const el = document.getElementById(id); return el ? el.value.trim() : ''; }
+// Confere no navegador (o banco confere de novo). Devolve a mensagem de erro ou '' se estiver tudo certo.
+function chValidarNovo(t, origem, destino, dados, descricao){
+  if(!t) return 'Escolha o tipo de chamado.';
+  if(!CH_EQUIPES[origem]) return 'Escolha a sua equipe.';
+  if(!CH_EQUIPES[destino]) return 'Escolha a equipe de destino.';
+  const c = t.campos || [];
+  if(c.includes('razao_social') && (dados.razao_social || '').length < 2) return 'Informe a razão social.';
+  if(c.includes('cnpj') && !kbCnpjValido(dados.cnpj)) return 'CNPJ inválido.';
+  if(c.includes('linha') && !/^[1-9][1-9]\d{8,9}$/.test(chDig(dados.linha))) return 'Número da linha inválido (DDD + número).';
+  if(c.includes('pedido') && !dados.pedido) return 'Informe o número do pedido.';
+  if(c.includes('endereco')){
+    if(chDig(dados.cep).length !== 8) return 'CEP inválido (8 números).';
+    if((dados.logradouro || '').length < 3) return 'Informe a rua/avenida.';
+    if(!dados.numero) return 'Informe o número do endereço (ou S/N).';
+    if((dados.cidade || '').length < 2) return 'Informe a cidade.';
+    if(!CH_UFS.includes(dados.uf)) return 'Escolha a UF.';
+  }
+  if(t.descricao_obrigatoria && !descricao) return 'Descreva o chamado.';
+  return '';
+}
+async function chEnviarNovo(){
+  const t = chTipoSel(), origem = chValor('chOrigem'), destino = chValor('chDestino'), descricao = chValor('chDescricao');
+  const dados = { razao_social: chValor('chFRazao'), cnpj: chDig(chValor('chFCnpj')), linha: chDig(chValor('chFLinha')), pedido: chValor('chFPedido'),
+    cep: chDig(chValor('chFCep')), logradouro: chValor('chFLogradouro'), numero: chValor('chFNumero'), complemento: chValor('chFComplemento'),
+    bairro: chValor('chFBairro'), cidade: chValor('chFCidade'), uf: chValor('chFUf') };
+  const erro = chValidarNovo(t, origem, destino, dados, descricao);
+  if(erro){ mostrarAviso(erro, 'erro'); return; }
+  const bt = document.getElementById('chBtnEnviar'); bt.disabled = true;
+  const r = await ppSeguro(() => sb.rpc('ch_abrir', { p_tipo: Number(t.id), p_origem: origem, p_destino: destino, p_dados: dados, p_descricao: descricao }));
+  bt.disabled = false;
+  if(!r || r.error){ mostrarAviso(chErro(r), 'erro'); return; }
+  fecharOverlay(document.getElementById('chOvNovo'));
+  mostrarAviso(`Chamado #${r.data} aberto para ${CH_EQUIPES[destino]}.`, 'ok');
+  chEstado.filtro = 'abertos';
+  chTrocarAba('meus');
+}
+// CEP: preenche rua, bairro, cidade e UF pelo ViaCEP quando der (se falhar, a pessoa digita).
+async function chBuscarCep(){
+  const cep = chDig(chValor('chFCep')); if(cep.length !== 8 || typeof fetch !== 'function') return;
+  try{
+    const j = await (await fetch(`https://viacep.com.br/ws/${cep}/json/`)).json();
+    if(!j || j.erro || chDig(chValor('chFCep')) !== cep) return;
+    const por = { chFLogradouro: j.logradouro, chFBairro: j.bairro, chFCidade: j.localidade, chFUf: j.uf };
+    Object.entries(por).forEach(([id, v]) => { const el = document.getElementById(id); if(el && v && !el.value.trim()) el.value = v; });
+  }catch(e){ /* sem internet ou ViaCEP fora: segue manual */ }
+}
+
+/* ---------- detalhe, conversa, status ---------- */
+async function chAbrirDetalhe(id){
+  chEstado.aberto = id;
+  document.getElementById('chDetT').textContent = 'Chamado #' + id;
+  document.getElementById('chDetSub').textContent = '';
+  document.getElementById('chDetCorpo').innerHTML = '<p class="desc">Carregando...</p>';
+  document.getElementById('chOvDet').classList.add('active');
+  const r = await ppSeguro(() => sb.rpc('ch_detalhe', { p_id: id }));
+  if(chEstado.aberto !== id) return;
+  if(!r || r.error || !r.data){ document.getElementById('chDetCorpo').innerHTML = '<p class="desc">Não foi possível abrir este chamado.</p>'; return; }
+  chRenderDetalhe(r.data);
+  const it = chEstado.itens.find(i => Number(i.id) === id); if(it && it.nao_lido){ it.nao_lido = false; chRenderLista(); }
+  chAtualizarContagem();
+}
+function chRenderDetalhe(c){
+  const st = CH_STATUS[c.status] || [c.status, 'catBadge'], d = c.dados || {};
+  document.getElementById('chDetT').textContent = `Chamado #${c.id} · ${c.tipo}`;
+  document.getElementById('chDetSub').innerHTML = `<span class="${st[1]}">${chEsc(st[0])}</span> · ${chEsc(CH_EQUIPES[c.origem] || c.origem)} → ${chEsc(CH_EQUIPES[c.destino] || c.destino)} · aberto por ${chEsc(c.solicitante)} em ${chEsc(chQuando(c.criado_em))}${c.atendente ? ' · atendido por ' + chEsc(c.atendente) : ''}`;
+  const lin = [];
+  if(d.razao_social) lin.push(['Razão social', d.razao_social]);
+  if(d.cnpj) lin.push(['CNPJ', rnCnpjFmt(d.cnpj)]);
+  if(d.linha) lin.push(['Linha', chTel(d.linha)]);
+  if(d.pedido) lin.push(['Pedido', d.pedido]);
+  if(d.cep) lin.push(['Endereço', `${d.logradouro}, ${d.numero}${d.complemento ? ' - ' + d.complemento : ''}${d.bairro ? ' - ' + d.bairro : ''} - ${d.cidade}/${d.uf} - CEP ${chCep(d.cep)}`]);
+  if(c.descricao) lin.push(['Descrição', c.descricao]);
+  const msgs = (c.mensagens || []).map(m => m.sistema
+    ? `<div class="chMsg sis">${chEsc(m.autor)}: ${chEsc(m.texto)} · ${chEsc(chQuando(m.em))}</div>`
+    : `<div class="chMsg${m.meu ? ' meu' : ''}"><small>${chEsc(m.autor)} · ${chEsc(chQuando(m.em))}</small>${chEsc(m.texto)}</div>`).join('');
+  const encerrado = ['resolvido', 'cancelado'].includes(c.status);
+  const podeEscrever = c.atendo || !encerrado;
+  let acoes = '';
+  if(c.atendo){
+    acoes += `<select id="chDetStatus" aria-label="Mudar situação">${Object.entries(CH_STATUS).map(([k, v]) => `<option value="${k}"${k === c.status ? ' selected' : ''}>${v[0]}</option>`).join('')}</select>`;
+  }
+  if(podeEscrever) acoes += `<button type="button" class="btn btn-sm" data-ch-enviar>${c.atendo ? 'Enviar / salvar' : 'Enviar mensagem'}</button>`;
+  if(!c.atendo && c.sou_solicitante && !encerrado) acoes += `<button type="button" class="btn btn-sm btn-outline btn-danger" data-ch-status="cancelado">Cancelar chamado</button>`;
+  if(!c.atendo && c.sou_solicitante && c.status === 'resolvido') acoes += `<button type="button" class="btn btn-sm btn-outline" data-ch-status="aberto">Reabrir</button>`;
+  document.getElementById('chDetCorpo').innerHTML = `
+    ${lin.length ? `<dl class="chDados">${lin.map(([k, v]) => `<dt>${chEsc(k)}</dt><dd>${chEsc(v)}</dd>`).join('')}</dl>` : ''}
+    <h4>Conversa</h4><div class="chConversa" id="chConversa">${msgs}</div>
+    ${podeEscrever ? `<div class="field" style="margin:0"><label for="chDetTexto">Mensagem</label><textarea id="chDetTexto" rows="3" maxlength="4000" placeholder="${c.atendo ? 'Resposta para quem abriu (opcional ao só mudar a situação)' : 'Escreva para a equipe que atende'}"></textarea></div>` : '<p class="desc">Chamado encerrado.</p>'}
+    <div class="chAcoes">${acoes}</div>`;
+  const conv = document.getElementById('chConversa'); conv.scrollTop = conv.scrollHeight;
+  chEstado.detalhe = c;
+}
+async function chResponder(status){
+  const c = chEstado.detalhe; if(!c) return;
+  const texto = chValor('chDetTexto');
+  let novo = status || null;
+  if(!novo && c.atendo){ const s = chValor('chDetStatus'); if(s && s !== c.status) novo = s; }
+  if(!texto && !novo){ mostrarAviso(c.atendo ? 'Escreva uma mensagem ou mude a situação.' : 'Escreva uma mensagem.', 'erro'); return; }
+  const r = await ppSeguro(() => sb.rpc('ch_responder', { p_id: Number(c.id), p_texto: texto || null, p_status: novo }));
+  if(!r || r.error){ mostrarAviso(chErro(r), 'erro'); return; }
+  mostrarAviso(novo ? `Situação: ${CH_STATUS[novo][0]}.` : 'Mensagem enviada.', 'ok');
+  await chAbrirDetalhe(Number(c.id));
+  chCarregarLista();
+}
+
+/* ---------- tipos (só admin) ---------- */
+function chRenderTipos(){
+  const tipos = (chEstado.config && chEstado.config.tipos) || [];
+  document.querySelector('#chTabTipos tbody').innerHTML = tipos.length ? tipos.map(t => `<tr>
+    <td>${chEsc(t.nome)}</td><td>${chEsc(CH_EQUIPES[t.equipe_padrao] || '—')}</td>
+    <td>${chEsc((t.campos || []).map(k => CH_CAMPOS[k] || k).join(', ') || 'Só descrição')}</td>
+    <td>${t.ativo ? '<span class="catBadge convertido">Ativo</span>' : '<span class="catBadge sem_contato">Inativo</span>'}</td>
+    <td><button type="button" class="btn btn-sm btn-outline" data-ch-tipo="${Number(t.id)}">Editar</button></td></tr>`).join('')
+    : '<tr><td colspan="5" class="chVazio">Nenhum tipo cadastrado.</td></tr>';
+}
+function chEditarTipo(id){
+  const t = ((chEstado.config && chEstado.config.tipos) || []).find(x => Number(x.id) === Number(id)) || null;
+  chEstado.tipoEditando = t ? Number(t.id) : null;
+  document.getElementById('chTipoT').textContent = t ? 'Editar tipo' : 'Novo tipo';
+  document.getElementById('chTpNome').value = t ? t.nome : '';
+  document.getElementById('chTpEquipe').innerHTML = '<option value="">Sem padrão (a pessoa escolhe)</option>' + chOpcoesEquipe(t ? t.equipe_padrao : '');
+  document.getElementById('chTpCampos').innerHTML = Object.entries(CH_CAMPOS).map(([k, v]) => `<label><input type="checkbox" value="${k}"${t && (t.campos || []).includes(k) ? ' checked' : ''}> ${v}</label>`).join('');
+  document.getElementById('chTpDescObrig').checked = t ? !!t.descricao_obrigatoria : true;
+  document.getElementById('chTpAtivo').checked = t ? !!t.ativo : true;
+  document.getElementById('chOvTipo').classList.add('active');
+  document.getElementById('chTpNome').focus();
+}
+async function chSalvarTipo(){
+  const nome = chValor('chTpNome');
+  if(nome.length < 2){ mostrarAviso('Informe o nome do tipo.', 'erro'); return; }
+  const p = { id: chEstado.tipoEditando, nome, equipe_padrao: chValor('chTpEquipe') || null,
+    campos: [...document.querySelectorAll('#chTpCampos input:checked')].map(i => i.value),
+    descricao_obrigatoria: document.getElementById('chTpDescObrig').checked, ativo: document.getElementById('chTpAtivo').checked };
+  const r = await ppSeguro(() => sb.rpc('ch_tipo_salvar', { p }));
+  if(!r || r.error){ mostrarAviso(chErro(r), 'erro'); return; }
+  fecharOverlay(document.getElementById('chOvTipo'));
+  mostrarAviso('Tipo salvo.', 'ok');
+  if(await chCarregarConfig()) chRenderTipos();
+}
+
+/* ---------- eventos ---------- */
+document.getElementById('panel-chamados').addEventListener('click', (e) => {
+  const aba = e.target.closest('[data-ch-aba]'); if(aba){ chTrocarAba(aba.dataset.chAba); return; }
+  const st = e.target.closest('[data-ch-st]'); if(st){ chEstado.filtro = st.dataset.chSt; chRenderLista(); return; }
+  if(e.target.closest('#chBtnNovo')){ chNovo(); return; }
+  if(e.target.closest('#chBtnNovoTipo')){ chEditarTipo(null); return; }
+  const tp = e.target.closest('[data-ch-tipo]'); if(tp){ chEditarTipo(tp.dataset.chTipo); return; }
+  const fe = e.target.closest('[data-ch-fechar]'); if(fe){ fecharOverlay(fe.closest('.overlay')); return; }
+  if(e.target.classList && e.target.classList.contains('overlay')){ fecharOverlay(e.target); return; }
+  if(e.target.closest('[data-ch-enviar]')){ chResponder(null); return; }
+  const ms = e.target.closest('[data-ch-status]'); if(ms){ chResponder(ms.dataset.chStatus); return; }
+  const lin = e.target.closest('tr[data-ch-id]'); if(lin){ chAbrirDetalhe(Number(lin.dataset.chId)); return; }
+});
+document.getElementById('panel-chamados').addEventListener('keydown', (e) => {
+  const lin = e.target.closest && e.target.closest('tr[data-ch-id]');
+  if(lin && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); chAbrirDetalhe(Number(lin.dataset.chId)); }
+});
+document.getElementById('chTipo').addEventListener('change', chMontarCampos);
+document.getElementById('chCampos').addEventListener('input', (e) => {
+  if(e.target.id === 'chFCnpj') e.target.value = kbCnpjMascara(e.target.value);
+  if(e.target.id === 'chFCep'){ e.target.value = chCep(chDig(e.target.value).slice(0, 8)); if(chDig(e.target.value).length === 8) chBuscarCep(); }
+  if(e.target.id === 'chFLinha') e.target.value = chTel(chDig(e.target.value).slice(0, 11));
+});
+document.getElementById('chFormNovo').addEventListener('submit', (e) => { e.preventDefault(); chEnviarNovo(); });
+document.getElementById('chFormTipo').addEventListener('submit', (e) => { e.preventDefault(); chSalvarTipo(); });
 
 /* ============ Ferramentas > Aparelhos (03/12/2026, §182) ============
    Tabela de preços de aparelhos (Tabela PME) por marca, modelo e plano. A coluna do plano é o preço do aparelho;
