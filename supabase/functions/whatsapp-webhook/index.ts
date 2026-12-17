@@ -1,12 +1,15 @@
 // Edge Function: whatsapp-webhook (§167). Recebe o webhook da Meta (Cloud API, coexistência), grava as mensagens e,
 // fora do expediente, chama o agente depois de ~8 s (junta rajadas). Também atende o cron (x-cron-secret): tick de
 // 1 min e limpeza diária. Spec: docs/superpowers/specs/2026-11-24-whatsapp-agente-noturno-design.md.
-// Secrets: WA_TOKEN, WA_APP_SECRET, WA_VERIFY_TOKEN, WA_PHONE_ID, ANTHROPIC_API_KEY. Publicar com verify_jwt=false,
+// Secrets: WA_TOKEN, WA_APP_SECRET, WA_VERIFY_TOKEN, WA_PHONE_ID, ANTHROPIC_API_KEY,
+// WA_CHIP_PHONE_ID (§220: chip do link de validação; vazio = desligado). Publicar com verify_jwt=false,
 // levando junto ../verificar-cnpj/verificar.ts. Logs: só ids e códigos (repo e logs públicos).
 import { createClient } from "npm:@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@1.8.0";
 import { encodeBase64 } from "jsr:@std/encoding@1/base64";
-import { assinaturaValida, lerPayload, verificacao } from "./recebimento.ts";
+import { assinaturaValida, lerPayload, lerStatus, verificacao } from "./recebimento.ts";
+import { corpoModelo, ehDoChip, enviarTodos, lerResposta } from "./validacao.ts";
+import type { ItemValidacao } from "./validacao.ts";
 import type { Evento } from "./recebimento.ts";
 import { atender } from "./agente.ts";
 import type { DepsAgente, RespostaClaude } from "./agente.ts";
@@ -103,9 +106,27 @@ async function atenderSeguro(conversa: string, esperado?: string) {
   catch (e) { log(`conversa ${conversa} falhou: ${(e as Error).message}`); }   // a trava expira em 5 min; o tick tenta de novo
 }
 
+// §220: link de validação pelo chip. Erro de um envio não derruba os outros; o banco limita a 20 por tick.
+async function enviarValidacoes() {
+  const chip = env("WA_CHIP_PHONE_ID");
+  if (!chip) return;
+  const itens = await rpc<ItemValidacao[]>("validacao_pendentes");
+  await enviarTodos(itens, async (it) => {
+    const r = await fetch(`${GRAPH}/${chip}/messages`, {
+      method: "POST", headers: { Authorization: `Bearer ${env("WA_TOKEN")}`, "Content-Type": "application/json" },
+      body: JSON.stringify(corpoModelo(it)), signal: AbortSignal.timeout(15000),
+    });
+    return lerResposta(r.status, await r.json().catch(() => null));
+  }, async (id, res) => { await rpc("validacao_marcar", { p_id: id, p_wamid: res.wamid, p_erro: res.erro }); }, log);
+}
+
 async function tick() {
-  const t = await rpc<{ pendentes: string[] }>("wa_tick");
-  await Promise.all((t.pendentes ?? []).map((c) => atenderSeguro(c)));   // em paralelo: 5 em série estourariam o limite de tempo da função
+  const agente = (async () => {
+    const t = await rpc<{ pendentes: string[] }>("wa_tick");
+    await Promise.all((t.pendentes ?? []).map((c) => atenderSeguro(c)));   // em paralelo: 5 em série estourariam o limite de tempo da função
+  })().catch((e) => log(`tick agente: ${(e as Error).message}`));
+  const validacao = enviarValidacoes().catch((e) => log(`tick validação: ${(e as Error).message}`));
+  await Promise.all([agente, validacao]);
 }
 
 async function limpar() {
@@ -144,7 +165,16 @@ Deno.serve(async (req) => {
     let corpo: unknown = null;
     try { corpo = JSON.parse(new TextDecoder().decode(bytes)); } catch { /* corpo inválido: nenhum evento */ }
     const linhas: Record<string, unknown>[] = [];
-    for (const ev of lerPayload(corpo)) {
+    // §220: o que chega no chip nunca vai para o agente — só status e resposta do cliente ao link de validação
+    const chip = env("WA_CHIP_PHONE_ID");
+    const doChip = (x: { numero_id: string | null }) => ehDoChip(x.numero_id, chip, env("WA_PHONE_ID"));
+    const eventos = lerPayload(corpo);
+    const sts = lerStatus(corpo).filter(doChip);
+    if (sts.length) await rpc("validacao_status", { p_eventos: sts });
+    for (const ev of eventos.filter((x) => doChip(x) && x.tipo === "cliente")) {
+      await rpc("validacao_resposta", { p_telefone: ev.telefone, p_texto: ev.texto ?? `(${ev.formato})`, p_em: ev.em });
+    }
+    for (const ev of eventos.filter((x) => !doChip(x))) {
       let caminho: string | null = null, mime: string | null = ev.midia?.mime ?? null;
       if (ev.tipo === "cliente" && ev.midia) {
         try { ({ caminho, mime } = await baixarMidia(ev)); } catch (e) { log(`mídia ${ev.wamid}: ${(e as Error).message}`); }

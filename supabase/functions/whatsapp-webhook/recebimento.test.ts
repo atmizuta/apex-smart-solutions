@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { assinaturaValida, lerPayload, verificacao } from "./recebimento.ts";
+import { assinaturaValida, lerPayload, lerStatus, verificacao } from "./recebimento.ts";
 
 const SEGREDO = "zz-segredo-de-teste";
 const assinar = (s: string) => "sha256=" + createHmac("sha256", SEGREDO).update(s).digest("hex");
@@ -39,7 +39,7 @@ test("mensagens do cliente: texto, imagem com legenda, documento, áudio e tipo 
     ],
   }));
   assert.equal(ev.length, 5, "reação é ignorada");
-  assert.deepEqual(ev[0], { tipo: "cliente", wamid: "wamid.t1", telefone: "550000000001", nome_perfil: "Zz Perfil", em: "2025-11-24T16:00:00.000Z", formato: "texto", texto: "Oi", midia: null });
+  assert.deepEqual(ev[0], { tipo: "cliente", wamid: "wamid.t1", telefone: "550000000001", nome_perfil: "Zz Perfil", em: "2025-11-24T16:00:00.000Z", formato: "texto", texto: "Oi", midia: null, numero_id: null });
   assert.deepEqual([ev[1].formato, ev[1].texto, ev[1].midia], ["imagem", "fatura", { id: "m1", mime: "image/jpeg", nome: null }]);
   assert.deepEqual([ev[2].formato, ev[2].midia?.nome], ["documento", "conta.pdf"]);
   assert.deepEqual([ev[3].formato, ev[3].midia?.id], ["audio", "m3"]);
@@ -53,4 +53,22 @@ test("eco do consultor (coexistência) usa o telefone de destino; status e paylo
   assert.deepEqual(ev.map((e) => [e.tipo, e.telefone, e.texto]), [["eco", "550000000001", "Boa noite"]]);
   assert.deepEqual(lerPayload(mudanca("messages", { statuses: [{ id: "wamid.x", status: "read" }] })), []);
   for (const lixo of [null, "x", 1, {}, { entry: "x" }, { entry: [{ changes: [null] }] }]) assert.deepEqual(lerPayload(lixo), []);
+});
+
+test("numero_id vem do metadata; status do chip com erro", () => {
+  const corpo = { entry: [{ changes: [{ field: "messages", value: {
+    metadata: { phone_number_id: "zz-chip" },
+    messages: [{ id: "wamid.r1", from: "550000000002", type: "text", text: { body: "não abriu" }, timestamp: "1765980000" }],
+    statuses: [
+      { id: "wamid.s1", status: "delivered", timestamp: "1765980000" },
+      { id: "wamid.s2", status: "failed", timestamp: "1765980001", errors: [{ code: 131026 }] },
+      { status: "read" },
+    ],
+  } }] }] };
+  assert.equal(lerPayload(corpo)[0].numero_id, "zz-chip");
+  assert.deepEqual(lerStatus(corpo), [
+    { wamid: "wamid.s1", status: "delivered", em: new Date(1765980000000).toISOString(), erro: null, numero_id: "zz-chip" },
+    { wamid: "wamid.s2", status: "failed", em: new Date(1765980001000).toISOString(), erro: "131026", numero_id: "zz-chip" },
+  ]);
+  for (const lixo of [null, "x", {}, { entry: [{ changes: [{ field: "messages", value: { statuses: "x" } }] }] }]) assert.deepEqual(lerStatus(lixo), []);
 });
