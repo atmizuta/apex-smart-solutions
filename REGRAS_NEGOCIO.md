@@ -6105,3 +6105,4 @@ Pedido do usuário: o time de Renovação mandava muitos e-mails e não recebia 
 - O iframe é criado só na primeira abertura da aba: trocar de aba e voltar não apaga o que o consultor já digitou.
 - Estilo em bloco próprio `<style id="tcStyles">`, só com variáveis do Sinal de Ápice (sem mexer no bloco principal).
 - **Teste:** `test_troca_chip.js` (link fictício).
+- **Status:** NO AR 17/12/2026 13:01 (SP): painel MD5 4f860f72 (antes 0eb06834; backup `~/deploy_backups/painel_clientes_apex.html.20261217_160134.antes218`). Ainda sem o link do formulário (aba mostra o aviso). Suíte: nenhuma falha nova (as que aparecem são as mesmas da main sem a mudança). Sem banco.
