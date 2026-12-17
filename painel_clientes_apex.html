@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="apex-build" content="4488b53586ac">
+<meta name="apex-build" content="c643701558c5">
 <title>Painel de Clientes — APEX</title>
 <!-- 24/09/2026: favicon = triângulo do logo original da Apex (recortado de "Identidade Visual Apex Claro/assets/apex.png",
      192px, fundo transparente). Arquivo separado (public_html/favicon.png) em vez de embutido: o Chrome não mostrava
@@ -21042,6 +21042,27 @@ function baNotificar(novos){
     }catch(_e){ /* navegador sem suporte: a tela cheia basta */ }
   });
 }
+// §220: situação do link de validação enviado pelo WhatsApp da Apex (chip)
+function vwHora(v){ return v ? new Date(v).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }) : ''; }
+function vwTexto(s){
+  if(!s) return '';
+  if(s.ensaio) return 'Teste: o link foi para o número de teste, não para o cliente. Mande você o link de validação';
+  const t = s.status === 'lido' ? 'Cliente viu o link de validação às ' + vwHora(s.lido_em) + ' ✓✓'
+    : s.status === 'entregue' ? 'Link de validação entregue ao cliente às ' + vwHora(s.entregue_em) + ' ✓'
+    : s.status === 'enviado' ? 'Link de validação enviado ao cliente às ' + vwHora(s.enviado_em)
+    : (s.status === 'pendente' || s.status === 'enviando') ? 'Enviando o link de validação ao cliente...'
+    : s.status === 'sem_telefone' ? 'Sem celular no painel: mande você o link de validação'
+    : s.status === 'falhou' ? 'Não foi pelo WhatsApp da Apex: mande você o link de validação' : '';
+  if(!t) return '';
+  return t + (s.resposta ? ' · Cliente respondeu: "' + s.resposta + '"' : '');
+}
+async function vwCarregar(pedidos){
+  const nums = [...new Set((pedidos || []).filter(Boolean).map(String))];
+  if(!nums.length) return {};
+  const r = await ppSeguro(() => sb.rpc('validacao_wa_status', { p_pedidos: nums }));
+  if(!r || r.error || !Array.isArray(r.data)){ if(r && r.error) console.error('validacao_wa_status:', r.error); return {}; }
+  const m = {}; r.data.forEach(s => { m[s.numero_pedido] = s; }); return m;
+}
 function baRender(){
   // §198: do mais antigo para o mais novo, com selo de idade (quente/morno/frio)
   const agora = Date.now(), curva = biIniEstado.dados && biIniEstado.dados.curva;
@@ -21066,7 +21087,7 @@ function baRender(){
     const tel = String(p.telefone || '').replace(/^p:/, '').replace(/[^\d+]/g, '');
     const attrs = `data-ba-chave="${escapeHtml(baChave(p))}" data-ba-pedido="${escapeHtml(p.numero_pedido)}"`;
     const info = ['Pedido ' + p.numero_pedido, p.cnpj ? 'CNPJ ' + p.cnpj : '', fmtBRL(Number(p.valor) || 0) + '/mês', 'entrou ' + baTempo(p.entrou_em, agora)].filter(Boolean).join(' · ');
-    return `<div class="baCartao"><h3>${escapeHtml(p.cliente || '(sem nome)')}</h3>${idadeHtml(p)}<p class="baInfo">${escapeHtml(info)}</p>
+    return `<div class="baCartao"><h3>${escapeHtml(p.cliente || '(sem nome)')}</h3>${idadeHtml(p)}<p class="baInfo">${escapeHtml(info)}</p>${vwTexto((baEstado.wa || {})[p.numero_pedido]) ? `<p style="font-size:var(--fs-xs);color:var(--muted);margin:4px 0 0">${escapeHtml(vwTexto((baEstado.wa || {})[p.numero_pedido]))}</p>` : ''}
       ${tel ? '' : '<p class="baSemTel">Sem telefone no painel — pegue o número no pedido do NEO.</p>'}
       <div class="baAcoes">
         ${tel ? `<a class="btn btn-sm" href="tel:${escapeHtml(tel)}" data-ba-acao="ligar" ${attrs}>Ligar ${escapeHtml(tel)}</a>` : ''}
@@ -21096,6 +21117,8 @@ async function baCarregar(){
   if(geracao !== baEstado.geracao) return;   // trocou de usuário no meio
   if(!r || r.error){ if(r && r.error) console.error('minhas_biometrias_pendentes:', r.error); return; }
   baEstado.lista = r.data || [];
+  baEstado.wa = await vwCarregar(baEstado.lista.map(p => p.numero_pedido));
+  if(geracao !== baEstado.geracao) return;
   const novos = baNovos(baPendentes(), baEstado.vistos);
   baEstado.lista.forEach(p => baEstado.vistos.add(baChave(p)));
   if(novos.length || (!baEstado.aberto && baPendentes().length && baDeveReabrir(baEstado.minimizadoEm, Date.now()))){
@@ -23803,6 +23826,8 @@ async function bdCarregar(){
   if(g !== bdEstado.geracao) return;
   if(!r || r.error || !r.data){ console.error(r && r.error); st.textContent = 'Não foi possível carregar.'; return; }
   bdEstado.itens = Array.isArray(r.data.itens) ? r.data.itens : []; bdEstado.gestor = !!r.data.gestor;
+  bdEstado.wa = await vwCarregar(bdEstado.itens.filter(i => i.tipo === 'biometria').map(i => i.pedido));
+  if(g !== bdEstado.geracao) return;
   st.textContent = 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
   bdRender();
   if(bdEstado.gestor) bdCarregarAcomp();
@@ -23829,11 +23854,11 @@ function bdRender(){
   const base = daReg.filter(i => !bdEstado.consultor || (i.consultor || '—') === bdEstado.consultor);
   document.getElementById('bdPills').innerHTML = BD_FILTROS.map(([k, rot]) => `<button type="button" class="filterPill${bdEstado.filtro === k ? ' active' : ''}" data-bd-filtro="${k}">${rot} (${base.filter(i => bdFiltroDe(i) === k).length})</button>`).join('');
   const lista = base.filter(i => bdFiltroDe(i) === bdEstado.filtro);
-  document.getElementById('bdThead').innerHTML = `<tr><th>Pedido</th><th>Cliente</th>${gest ? '<th>Consultor</th>' : ''}<th>Na etapa</th><th>Última anotação do NEO</th><th></th></tr>`;
+  document.getElementById('bdThead').innerHTML = `<tr><th>Pedido</th><th>Cliente</th>${gest ? '<th>Consultor</th>' : ''}<th>Na etapa</th><th>WhatsApp</th><th>Última anotação do NEO</th><th></th></tr>`;
   document.getElementById('bdTbody').innerHTML = lista.length ? lista.map(i => `<tr><td>${escapeHtml(i.pedido)}</td><td>${escapeHtml(i.cliente || '—')}</td>${gest ? `<td>${escapeHtml(i.consultor || '—')}</td>` : ''}
-      <td>${bdDias(i)}</td><td>${i.nota ? escapeHtml(i.nota) + `<div style="font-size:var(--fs-xs);color:var(--muted)">${bdQuando(i.nota_em)}</div>` : '<span class="desc">—</span>'}</td>
+      <td>${bdDias(i)}</td><td>${vwTexto((bdEstado.wa || {})[i.pedido]) ? `<span style="font-size:var(--fs-xs)">${escapeHtml(vwTexto((bdEstado.wa || {})[i.pedido]))}</span>` : '<span class="desc">—</span>'}</td><td>${i.nota ? escapeHtml(i.nota) + `<div style="font-size:var(--fs-xs);color:var(--muted)">${bdQuando(i.nota_em)}</div>` : '<span class="desc">—</span>'}</td>
       <td><button type="button" class="btn btn-sm btn-outline" style="width:auto" data-mp-pedido="${escapeHtml(i.pedido)}" data-bd-abrir="${escapeHtml(i.pedido)}">Movimentações</button></td></tr>`).join('')
-    : `<tr><td colspan="${gest ? 6 : 5}" class="desc">Nenhum pedido aqui.</td></tr>`;
+    : `<tr><td colspan="${gest ? 7 : 6}" class="desc">Nenhum pedido aqui.</td></tr>`;
 }
 async function bdCarregarAcomp(){
   const g = ++bdEstado.geracaoAc, tb = document.getElementById('bdAcompTbody');

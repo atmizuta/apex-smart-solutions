@@ -6122,3 +6122,15 @@ Pedido do usuário: o time de Renovação mandava muitos e-mails e não recebia 
 - **Banco:** `supabase/migrations/20261217120000_chamados_internos.sql` (tabelas `chamado_tipos`, `chamado_atendentes`, `chamados`, `chamado_mensagens`, fechadas por RLS sem grant; funções `ch_config`, `ch_abrir`, `ch_lista`, `ch_contagem`, `ch_detalhe`, `ch_responder`, `ch_tipo_salvar`). Rollback em `supabase/rollback/`. Conferência: `supabase/tests/chamados_check.sql` (17 verificações, termina em "RESULTADO ok" e desfaz tudo).
 - **Painel:** estilo próprio `<style id="chStyles">` só com variáveis; seção nova no Manual (grupo Pedidos). **Teste:** `test_chamados.js`.
 - **Status:** NO AR 17/12/2026 14:35 (SP): painel MD5 aede3554 (antes 4f860f72, a §218; backup `~/deploy_backups/painel_clientes_apex.html.20261217_173550.antes219`). Banco aplicado antes do painel, no mesmo dia; conferência com dados ZZ passou (17 verificações) e foi desfeita. Suíte: nenhuma falha nova (as que aparecem são as mesmas da main sem a mudança).
+
+## §220 Link de validação direto no WhatsApp do cliente (17/12/2026, pedido do Rafael)
+
+- **O quê:** quando o link do Serasa chega nas anotações do pedido (etapa BIOMETRIA), o cliente recebe pelo chip da Apex o modelo `apex_validacao_link` (utilidade): "Olá, {{empresa}}! ... falta só a validação" + botão **Fazer validação** → `apexs.com.br/claro-empresas/<CNPJ>`. Para o cliente a palavra é sempre **validação**.
+- **Quando:** na hora, inclusive à noite (o link chega com a sincronização das anotações: ~10 min de dia, ~1 h de madrugada). Consultor não recebe cópia; vê no alerta de biometria (§184) e em Pedidos > Biometria e Devolvidos (§215).
+- **Celular:** digitado na Mesa → responsável no NEO (§181) → lead → discador → clientes → caderno; só celular. Sem celular = "mande você o link".
+- **Limites:** 3 envios por pedido; só links das últimas 20 h e depois do `inicio`; chave `config.validacao_wa` (`desligado` | `ensaio` | `ligado`). Ensaio desvia para `numeros_ensaio[0]`, até 5/dia.
+- **Chip × agente:** o webhook separa pelo `phone_number_id`; o que chega no chip só grava status/resposta e nunca vai para o agente (que segue só no 97617).
+- **Custo:** ~US$ 0,0068 por envio, no cartão da conta de pagamento do chip.
+- **Arquivos:** migration `20261217120000_validacao_wa.sql` (tabela `validacao_envios`; `validacao_pendentes/marcar/status/resposta/wa_status`; `bio_links.criado_por` aceita nulo = automático); conferência `supabase/tests/validacao_wa_check.sql`; `whatsapp-webhook` (`validacao.ts`, `lerStatus` em `recebimento.ts`, tick); secret `WA_CHIP_PHONE_ID`; painel `vwTexto`/`vwCarregar`.
+- **Spec/plano:** `docs/superpowers/specs/2026-12-17-validacao-link-whatsapp-design.md`, `docs/superpowers/plans/2026-12-17-validacao-link-whatsapp.md`.
+- **Status:** a preencher na publicação (data/hora, MD5 do painel, commit).

@@ -92,6 +92,12 @@ try{
   tb.querySelector('[data-bd-abrir]').click(); await espera(30);
   assert(window.__rpcCalls.some(c => c.nome === 'bd_registrar' && c.args.p_evento === 'abriu' && c.args.p_numero === '200'), 'abertura registrada com o pedido');
   assert(window.__rpcCalls.some(c => c.nome === 'pedido_linha_do_tempo' && c.args.p_numero === '200'), 'abre a linha do tempo do pedido (§166)');
+  window.__rpcRespostas.validacao_wa_status = () => ({ data: [{ numero_pedido: '100', status: 'entregue', ensaio: false, entregue_em: '2026-12-14T13:05:00Z' }], error: null });
+  await bdCarregar(); await espera(10);
+  document.querySelector('[data-bd-filtro="biometria"]').click(); await espera(10);
+  assert(document.getElementById('bdThead').textContent.includes('WhatsApp'), 'coluna WhatsApp');
+  assert(document.getElementById('bdTbody').textContent.includes('entregue ao cliente às 10:05'), 'situação na linha: ' + document.getElementById('bdTbody').textContent);
+  assert(JSON.stringify(window.__rpcCalls.filter(c => c.nome === 'validacao_wa_status').at(-1).args.p_pedidos) === JSON.stringify(['100', '101']), 'só pedidos em biometria');
   // supervisor
   window.__rpcRespostas.bd_lista = { data: { gestor: true, itens }, error: null };
   window.__rpcRespostas.bd_acompanhamento = { data: { dias: 7,

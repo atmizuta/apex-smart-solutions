@@ -95,6 +95,22 @@ require('./renovacao_test_harness.js').rodar(`
   baReceber({ data: { registrado: baChave(pend[0]) } });
   assert(q('#baSelo').hidden, 'ação feita em outra aba tira o pendente');
 
+  baResetar(); currentUser = { id: 'u-c', nome: 'Zzc Consultor', role: 'consultor' }; plEstado.vinculado = false;
+  // §220: situação do link de validação no cartão
+  eq(vwTexto(null), '', 'sem envio, sem texto');
+  assert(/mande você/.test(vwTexto({ status: 'sem_telefone' })), 'sem telefone pede para o consultor mandar');
+  { const t = vwTexto({ status: 'entregue', ensaio: true, entregue_em: iso(agora) }); assert(/teste/i.test(t) && /mande você/i.test(t) && !/entregue ao cliente/.test(t), 'ensaio não diz que o cliente recebeu: ' + t); }
+  window.__rpcRespostas.validacao_wa_status = () => ({ data: [{ numero_pedido: 'ZZB1', status: 'lido', ensaio: false, enviado_em: iso(agora - 120000),
+    entregue_em: iso(agora - 100000), lido_em: iso(agora - 60000), respondeu_em: iso(agora - 30000), resposta: 'não abriu <b>x</b>' }], error: null });
+  pend = [P1, P2];
+  window.__rpcRespostas.minhas_biometrias_pendentes = () => ({ data: pend.map(p => Object.assign({}, p)), error: null });
+  await baCarregar();
+  eq(chamadas('validacao_wa_status').at(-1).args.p_pedidos.slice().sort(), ['ZZB1', 'ZZB2'], 'pede a situação dos pedidos do alerta');
+  const w1 = [...cartoes()].find(c => /ZZB1/.test(c.textContent)), w2 = [...cartoes()].find(c => /ZZB2/.test(c.textContent));
+  assert(/Cliente viu o link de validação às/.test(w1.textContent) && /Cliente respondeu: "não abriu <b>x<\\/b>"/.test(w1.textContent), 'lido + resposta: ' + w1.textContent);
+  assert(!w1.querySelector('b'), 'resposta escapada');
+  assert(!/validação/.test(w2.textContent), 'pedido sem envio não mostra linha');
+
   // troca de usuário: resposta antiga é descartada e tudo zera
   window.__rpcRespostas.minhas_biometrias_pendentes = () => ({ data: [Object.assign({}, P2, { entrou_em: iso(agora - 1000) })], error: null });
   const corrida = baCarregar();
