@@ -39,14 +39,14 @@ test("linhas móveis: total, partes e números", () => {
 });
 
 test("faltando: base", () => {
-  assert.deepEqual(faltando({}), ["nome completo", "CNPJ", "CPF", "tipo de serviço"]);
+  assert.deepEqual(faltando({}), ["nome completo", "CNPJ", "CPF", "e-mail", "telefone de contato (confirme com o cliente)", "tipo de serviço"]);
 });
 
-const base: Ficha = { nome: "Zz Teste", cpf: CPF, cnpj: CNPJ };
+const base: Ficha = { nome: "Zz Teste", cpf: CPF, cnpj: CNPJ, email: "zz@exemplo.com.br", telefone_contato: "00900000009" };
 
 test("faltando: portabilidade pede números e fatura; linha nova pede endereço", () => {
   const f = aplicar(base, { servicos: ["moveis"], moveis_total: 3, partes: [{ modalidade: "portabilidade", quantidade: 2, numeros: ["00900000001"] }, { modalidade: "nova", quantidade: 1 }] }).ficha;
-  assert.deepEqual(faltando(f), ["números das linhas de portabilidade", "fatura das linhas da portabilidade", "CEP e número do endereço"]);
+  assert.deepEqual(faltando(f), ["números das linhas de portabilidade", "fatura das linhas da portabilidade", "CEP e número do endereço de entrega dos chips"]);
   const g = adicionarDocumento(aplicar(f, { partes: [{ modalidade: "portabilidade", quantidade: 2, numeros: ["00900000001", "00900000002"] }, { modalidade: "nova", quantidade: 1 }], cep: "00000-000", numero_endereco: "10" }).ficha, { mensagem_id: "w1", tipo: "fatura" });
   assert.deepEqual(faltando(g), []);
 });
@@ -66,7 +66,7 @@ test("migração: sem comprovante segue com alerta", () => {
 
 test("fibra: velocidade, endereço e CNH obrigatória", () => {
   const f = aplicar(base, { servicos: ["fibra"], velocidade: "800" }).ficha;
-  assert.deepEqual(faltando(f), ["CEP e número do endereço", "CNH (foto ou digital)"]);
+  assert.deepEqual(faltando(f), ["CEP e número do endereço da instalação da fibra", "CNH (foto ou digital)"]);
   const g = adicionarDocumento(aplicar(f, { cep: "00000000", numero_endereco: "10A" }).ficha, { mensagem_id: "w9", tipo: "cnh" });
   assert.deepEqual(faltando(g), []);
   assert.equal(aplicar(f, { velocidade: "500" }).erros.length, 1);
@@ -90,4 +90,28 @@ test("adicionarDocumento troca o mesmo id e não muda a ficha original", () => {
 test("plano escolhido (§167.2)", () => {
   assert.equal(aplicar({}, { plano: "  3 linhas 80GB   Black Friday R$ 59,99 " }).ficha.plano, "3 linhas 80GB Black Friday R$ 59,99");
   assert.equal(aplicar({}, { plano: "x" }).erros.length, 1);
+});
+
+test("§225 e-mail e telefone: validam e entram na ficha", () => {
+  const r = aplicar({}, { email: " Zz@Exemplo.COM.br ", telefone_contato: "(00) 90000-0009" });
+  assert.deepEqual([r.ficha.email, r.ficha.telefone_contato, r.erros], ["zz@exemplo.com.br", "00900000009", []]);
+  assert.equal(aplicar({}, { email: "zz@" }).erros.length, 1);
+  assert.equal(aplicar({}, { telefone_contato: "123" }).erros.length, 1);
+});
+
+test("§225 portabilidade pede endereço de entrega; migração não", () => {
+  const p = adicionarDocumento(aplicar(base, { servicos: ["moveis"], moveis_total: 1, partes: [{ modalidade: "portabilidade", quantidade: 1, numeros: ["00900000001"] }] }).ficha, { mensagem_id: "w1", tipo: "fatura" });
+  assert.deepEqual(faltando(p), ["CEP e número do endereço de entrega dos chips"]);
+  const m = aplicar(base, { servicos: ["moveis"], moveis_total: 1, partes: [{ modalidade: "migracao", quantidade: 1, numeros: ["00900000001"] }], sem_comprovante: true }).ficha;
+  assert.deepEqual(faltando(m), []);
+});
+
+test("§225 fibra + chips: confirma mesmo endereço; se outro, pede o da instalação", () => {
+  const f = adicionarDocumento(adicionarDocumento(aplicar(base, { servicos: ["moveis", "fibra"], velocidade: "600", moveis_total: 1,
+    partes: [{ modalidade: "nova", quantidade: 1 }], cep: "00000000", numero_endereco: "1" }).ficha, { mensagem_id: "w1", tipo: "cnh" }), { mensagem_id: "w2", tipo: "fatura" });
+  assert.deepEqual(faltando(f), ["confirmar se a fibra é no mesmo endereço da entrega dos chips"]);
+  assert.deepEqual(faltando(aplicar(f, { fibra_mesmo_endereco: true }).ficha), []);
+  const outro = aplicar(f, { fibra_mesmo_endereco: false }).ficha;
+  assert.deepEqual(faltando(outro), ["CEP e número do endereço da instalação da fibra"]);
+  assert.deepEqual(faltando(aplicar(outro, { cep_fibra: "00000-001", numero_fibra: "20" }).ficha), []);
 });

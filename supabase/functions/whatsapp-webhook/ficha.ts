@@ -12,7 +12,10 @@ export type Ficha = {
   servicos?: Servico[];
   moveis?: { total: number; partes: ParteMovel[] };
   velocidade?: "600" | "800" | "1000" | "mais";
-  cep?: string; numero_endereco?: string; outro?: string;
+  cep?: string; numero_endereco?: string; outro?: string;   // entrega dos chips (ou instalação, quando só tem fibra)
+  email?: string; telefone_contato?: string;                 // §225: sempre na ficha; telefone confirmado com o cliente
+  fibra_mesmo_endereco?: boolean; cep_fibra?: string; numero_fibra?: string;   // §225: fibra + chips: mesmo endereço?
+  endereco?: string; endereco_fibra?: string;   // §225: rua, bairro e cidade achados pelo CEP (servidor preenche)
   plano?: string;   // §167.2: plano/combo escolhido, com quantidade e valor; o consultor confirma
   sem_comprovante?: boolean;
   documentos?: Documento[];
@@ -108,6 +111,11 @@ export function aplicar(atual: Ficha, campos: unknown): { ficha: Ficha; erros: s
       case "numero_endereco": { const s = texto(v, 1, 10); if (s) f.numero_endereco = s; else erros.push("numero_endereco: de 1 a 10 caracteres"); break; }
       case "outro": { const s = texto(v, 3, 500); if (s) f.outro = s; else erros.push("outro: descreva em 3 a 500 caracteres"); break; }
       case "plano": { const s = texto(v, 3, 300); if (s) f.plano = s; else erros.push("plano: descreva em 3 a 300 caracteres"); break; }
+      case "email": { const s = String(v ?? "").trim().toLowerCase(); if (s.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s)) f.email = s; else erros.push("email: confira o e-mail (ex.: nome@empresa.com.br)"); break; }
+      case "telefone_contato": { const d = soDigitos(v); if (chaveTelefone(d)) f.telefone_contato = d; else erros.push("telefone_contato: precisa de DDD + número"); break; }
+      case "fibra_mesmo_endereco": { if (typeof v === "boolean") f.fibra_mesmo_endereco = v; else erros.push("fibra_mesmo_endereco: true ou false"); break; }
+      case "cep_fibra": { const d = soDigitos(v); if (d.length === 8) f.cep_fibra = d; else erros.push("cep_fibra: precisa de 8 números"); break; }
+      case "numero_fibra": { const s = texto(v, 1, 10); if (s) f.numero_fibra = s; else erros.push("numero_fibra: de 1 a 10 caracteres"); break; }
       case "sem_comprovante": { if (typeof v === "boolean") f.sem_comprovante = v; else erros.push("sem_comprovante: true ou false"); break; }
       default: erros.push(`campo desconhecido: ${k}`);
     }
@@ -120,6 +128,8 @@ export function faltando(f: Ficha): string[] {
   if (!f.nome) m.push("nome completo");
   if (!f.cnpj) m.push("CNPJ");
   if (!f.cpf) m.push("CPF");
+  if (!f.email) m.push("e-mail");
+  if (!f.telefone_contato) m.push("telefone de contato (confirme com o cliente)");
   const s = f.servicos ?? [];
   if (!s.length) m.push("tipo de serviço");
   const tem = (t: TipoDoc) => (f.documentos ?? []).some((d) => d.tipo === t);
@@ -137,8 +147,14 @@ export function faltando(f: Ficha): string[] {
       if (partes.some((p) => p.modalidade === "migracao") && !tem("fatura") && !tem("comprovante_recarga") && !f.sem_comprovante) m.push("fatura ou comprovante de recarga da migração");
     }
   }
-  const precisaEndereco = s.includes("fibra") || (s.includes("moveis") && partes.some((p) => p.modalidade === "nova"));
-  if (precisaEndereco && (!f.cep || !f.numero_endereco)) m.push("CEP e número do endereço");
+  // §225: chip vai pelo correio na portabilidade e na linha nova; com fibra também, só confirma se a instalação é no mesmo endereço
+  const entregaChip = s.includes("moveis") && partes.some((p) => p.modalidade === "portabilidade" || p.modalidade === "nova");
+  if (entregaChip && (!f.cep || !f.numero_endereco)) m.push("CEP e número do endereço de entrega dos chips");
+  if (s.includes("fibra")) {
+    if (!entregaChip) { if (!f.cep || !f.numero_endereco) m.push("CEP e número do endereço da instalação da fibra"); }
+    else if (f.fibra_mesmo_endereco === undefined) m.push("confirmar se a fibra é no mesmo endereço da entrega dos chips");
+    else if (!f.fibra_mesmo_endereco && (!f.cep_fibra || !f.numero_fibra)) m.push("CEP e número do endereço da instalação da fibra");
+  }
   if (s.includes("fibra")) {
     if (!f.velocidade) m.push("velocidade da internet");
     if (!tem("cnh")) m.push("CNH (foto ou digital)");

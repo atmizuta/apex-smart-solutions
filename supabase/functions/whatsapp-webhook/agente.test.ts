@@ -25,6 +25,7 @@ function montar(o: { ctx?: Partial<Contexto>; conversa?: Partial<Contexto["conve
   const roteiro = [...(o.roteiro ?? [texto("Olá! Sou o assistente virtual da Apex.")])];
   const d: DepsAgente = {
     async contexto() { return ctx; },
+    async enderecoCep() { return "Rua Zz, Centro, Cidade Zz/ZZ"; },
     async travar() { log.travou++; return o.travar ?? true; },
     async liberar() { log.liberou++; },
     async adiar() { log.adiados++; },
@@ -121,7 +122,7 @@ test("salvar_ficha: grava, consulta CNPJ e devolve o que falta num único tool_r
   assert.equal(ultimo.content.length, 1);
   assert.equal(ultimo.content[0].type, "tool_result");
   assert.equal(ultimo.content[0].tool_use_id, "tu1");
-  assert.match(ultimo.content[0].content, /Guardado\. Ainda falta: CPF; tipo de serviço/);
+  assert.match(ultimo.content[0].content, /Guardado\. Ainda falta: CPF; e-mail; telefone de contato \(confirme com o cliente\); tipo de serviço/);
   assert.equal(ultimo.content[0].is_error, undefined);
   assert.equal(segundo.messages.at(-2).role, "assistant");
 });
@@ -140,7 +141,7 @@ test("ficha_completa: recusa se falta algo; marca pronto quando completa", async
   await atender("c1", a.d);
   assert.equal((a.log.pedidos[1] as Record<string, any>).messages.at(-1).content[0].is_error, true);
   assert.equal(a.log.salvos.length, 0);
-  const completa = { nome: "Zz Teste", cpf: "52998224725", cnpj: CNPJ, servicos: ["outro" as const], outro: "Zz quer TV" };
+  const completa = { nome: "Zz Teste", cpf: "52998224725", cnpj: CNPJ, email: "zz@exemplo.com.br", telefone_contato: "00900000009", servicos: ["outro" as const], outro: "Zz quer TV" };
   const b = montar({ conversa: { ficha: completa }, roteiro: [ferramenta("ficha_completa", {}), texto("Prontinho!")] });
   assert.equal(await atender("c1", b.d), "respondeu");
   assert.deepEqual(b.log.salvos, [{ estado: "pronto" }]);
@@ -261,4 +262,11 @@ test("estado traz o DDD do WhatsApp e marca a oferta regional 12 a 19 (§167.2)"
   assert.match(estadoTexto(ctx("5519990000001"), {}), /DDD do WhatsApp do cliente: 19 \(tem oferta regional/);
   assert.match(estadoTexto(ctx("5511990000001"), {}), /DDD do WhatsApp do cliente: 11 \(sem oferta regional/);
   assert.match(estadoTexto(ctx("abc"), {}), /DDD do cliente: desconhecido/);
+});
+
+test("§225 CEP novo: busca o endereço, guarda na ficha e pede só o número", async () => {
+  const a = montar({ roteiro: [ferramenta("salvar_ficha", { campos: { cep: "00000-000" } }), texto("É na Rua Zz, Centro? Qual o número?")] });
+  await atender("c1", a.d);
+  assert.equal(a.log.salvos[0].ficha?.endereco, "Rua Zz, Centro, Cidade Zz/ZZ");
+  assert.match((a.log.pedidos[1] as Record<string, any>).messages.at(-1).content[0].content, /Endereço do CEP: Rua Zz, Centro, Cidade Zz\/ZZ\. Confirme a rua/);
 });

@@ -6164,3 +6164,16 @@ Ajustes na §219, pedidos depois do primeiro uso:
 - Na aba Usuários, o admin vê o cargo de cada pessoa como uma lista. A troca não aparece na própria linha do admin nem para quem é agência. Trocar pede confirmação e grava `profiles.role`. O banco já garante que só o admin muda cargo (gatilho `profiles_trava_role`).
 - **Origem:** a mesma publicação manual de 18/12 (com o nome "§211"), juntada aqui.
 - **Status (§223 e §224):** NO AR 18/12/2026 11:17 (SP). O painel tem MD5 0a93ca5c (commit 4960b6a). Antes estava o 2fce28e1, publicado à mão, com backup em `~/deploy_backups/painel_clientes_apex.html.20261218_141750.antes223`. A aba Chamados e tudo de §210 a §222 voltaram ao ar.
+
+
+## §225 Agente do WhatsApp no 97617: histórico do celular, ficha completa, CEP e horário próprio (18/12/2026, pedido do Rafael)
+
+- **Conexão:** o 97617-6306 entrou por coexistência (Embedded Signup) em 18/12, no portfólio novo "Apex Smart Solutions Atendimento" (o portfólio dono do app não pode ser cliente do próprio app). WABA 1687630175787317, phone_id 1338735685987234 (secret `WA_PHONE_ID`). Portfólio verificado em 18/12. Responder clientes é grátis; disparo de modelo exige cartão nesse portfólio.
+- **Histórico do celular:** o webhook `history` grava em `wa_historico` (só contexto, não acorda o agente). A `wa_contexto` entrega `anteriores` (30 últimas mensagens do telefone antes da conversa atual). Em 18/12 chegaram ~77 mil mensagens de 6 meses.
+- **Ficha:** e-mail e telefone de contato obrigatórios; endereço de entrega dos chips também na portabilidade (além da linha nova); com fibra + chips, o agente só confirma se a instalação é no mesmo endereço (senão pede o da fibra). O CEP é consultado (BrasilAPI, reserva ViaCEP): o agente confirma rua e bairro e pede só o número; o endereço vai para a ficha.
+- **Tom:** mensagens curtas (1 a 3 frases, uma pergunta por vez, sem listas fora do resumo); fibra oferecida uma vez, sempre com os 50GB de Mega Bônus.
+- **Pedir humano não silencia mais:** o pedido fica registrado, mas se o cliente voltar a escrever o agente responde. Só o limite de respostas da noite silencia até o próximo expediente.
+- **Horário próprio do agente:** `wa_no_expediente_em` + config `wa_agente.expediente` (seg–sex 8h–13h e 14h–16h12, consultores até fevereiro). O agente atende fora disso, inclusive no almoço (13h–14h) e no fim de semana. A distribuição de leads (§146) continua no horário dela.
+- **No ar:** Edge Function `whatsapp-webhook` v16; migrations 20261207120000 (histórico), 20261218140000 (humano sem silêncio) e 20261218141000 (horário) aplicadas. Modo **ensaio** (números de teste); ligar para todos só com ok do Rafael.
+- **Teste:** `node --test supabase/functions/whatsapp-webhook/*.test.ts` (53).
+- **Falta:** mostrar e-mail, telefone e endereços na "Ficha do WhatsApp" do painel.

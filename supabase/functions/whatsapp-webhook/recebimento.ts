@@ -6,7 +6,7 @@ export type Formato = "texto" | "imagem" | "documento" | "audio" | "outro";
 export type Evento = {
   tipo: "cliente" | "eco"; wamid: string; telefone: string; nome_perfil: string | null; em: string;
   formato: Formato; texto: string | null; midia: { id: string; mime: string; nome: string | null } | null;
-  numero_id: string | null;   // §220: phone_number_id que recebeu (separa o chip do 97617)
+  numero_id: string | null;   // §218: phone_number_id que recebeu (separa o chip do 97617)
 };
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : {});
@@ -69,9 +69,35 @@ export function lerPayload(corpo: unknown): Evento[] {
   return out;
 }
 
+// §225: histórico da coexistência (webhook `history`, até 180 dias do app do celular, chega UMA vez após o cadastro).
+// Vai para wa_historico, só como contexto: não abre conversa nem acorda o agente. Mídia antiga fica só com a legenda.
+export type Historico = { wamid: string; telefone: string; autor: "cliente" | "consultor"; formato: Formato; texto: string | null; em: string };
+export function lerHistorico(corpo: unknown): { linhas: Historico[]; erros: string[] } {
+  const linhas: Historico[] = [], erros: string[] = [];
+  for (const e of arr(obj(corpo).entry)) {
+    for (const c of arr(obj(e).changes)) {
+      const ch = obj(c), v = obj(ch.value);
+      if (ch.field !== "history") continue;
+      const negocio = soDigitos(obj(v.metadata).display_phone_number);
+      for (const h of arr(v.history)) {
+        for (const er of arr(obj(h).errors)) erros.push(`${obj(er).code ?? "?"} ${obj(er).title ?? obj(er).message ?? ""}`.trim());
+        for (const t of arr(obj(h).threads)) {
+          const th = obj(t), cliente = soDigitos(th.id ?? obj(th.context).wa_id);
+          for (const m of arr(th.messages)) {
+            const o = obj(m), doNegocio = !!negocio && soDigitos(o.from) === negocio;
+            const ev = evento(o, doNegocio ? "eco" : "cliente", doNegocio ? (cliente || o.to) : (soDigitos(o.from) || cliente), null, null);
+            if (ev) linhas.push({ wamid: ev.wamid, telefone: ev.telefone, autor: doNegocio ? "consultor" : "cliente", formato: ev.formato, texto: ev.texto, em: ev.em });
+          }
+        }
+      }
+    }
+  }
+  return { linhas, erros };
+}
+
 export type Status = { wamid: string; status: string; em: string; erro: string | null; numero_id: string | null };
 
-// §220: retornos de envio (sent/delivered/read/failed) — usados só para o chip
+// §218: retornos de envio (sent/delivered/read/failed) — usados só para o chip
 export function lerStatus(corpo: unknown): Status[] {
   const out: Status[] = [];
   for (const e of arr(obj(corpo).entry)) {

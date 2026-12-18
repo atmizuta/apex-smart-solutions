@@ -21,6 +21,8 @@ export type Contexto = {
   conversa: { id: string; telefone: string; estado: Estado; ficha: Ficha; respostas_noite: number; silenciosa: boolean; avisou_falha: boolean };
   lead: { nome: string | null; dono_nome: string | null } | null;
   mensagens: Msg[];
+  // §225: conversa de antes desta (histórico do celular + conversas encerradas), mais antigas primeiro; só contexto
+  anteriores?: { autor: "cliente" | "agente" | "consultor"; quando: string; texto: string | null; formato: string }[];
 };
 export type Bloco = { type: string; text?: string; id?: string; name?: string; input?: unknown; [k: string]: unknown };
 export type RespostaClaude = { stop_reason: string | null; content: Bloco[] };
@@ -35,6 +37,7 @@ export type DepsAgente = {
   midiaBase64(caminho: string): Promise<string>;
   salvar(conversa: string, s: Salvar): Promise<void>;
   situacaoCnpj(cnpj: string): Promise<string | null>;
+  enderecoCep(cep: string): Promise<string | null>;   // §225: rua, bairro, cidade/UF; null se não achar
   noExpediente(): Promise<boolean>;
   ultimaDoCliente(conversa: string): Promise<string | null>;
   enviar(telefone: string, texto: string): Promise<string>;
@@ -60,7 +63,13 @@ const CAMPOS_FICHA = {
       }, required: ["modalidade", "quantidade"] },
     },
     velocidade: { type: "string", enum: ["600", "800", "1000", "mais"] },
-    cep: { type: "string" }, numero_endereco: { type: "string" },
+    cep: { type: "string", description: "CEP da entrega dos chips (ou da instalação, se só tiver fibra)" },
+    numero_endereco: { type: "string", description: "Número do endereço da entrega dos chips (ou da instalação, se só tiver fibra)" },
+    email: { type: "string", description: "E-mail do cliente" },
+    telefone_contato: { type: "string", description: "Telefone de contato com DDD, confirmado com o cliente" },
+    fibra_mesmo_endereco: { type: "boolean", description: "true se a fibra é instalada no mesmo endereço da entrega dos chips" },
+    cep_fibra: { type: "string", description: "CEP da instalação da fibra, só quando é outro endereço" },
+    numero_fibra: { type: "string", description: "Número do endereço da instalação da fibra, só quando é outro endereço" },
     outro: { type: "string", description: "Descrição do outro interesse" },
     plano: { type: "string", description: "Plano ou combo que o cliente escolheu, com quantidade e valor" },
     sem_comprovante: { type: "boolean", description: "true quando o cliente da migração não tem fatura nem comprovante de recarga" },
@@ -135,11 +144,18 @@ export function estadoTexto(ctx: Contexto, ficha: Ficha): string {
   const dono = l?.dono_nome ? String(l.dono_nome).trim().split(/\s+/)[0] : null;
   const f = faltando(ficha);
   const ddd = chaveTelefone(ctx.conversa.telefone)?.slice(0, 2) ?? null;
+  const ant = ctx.anteriores ?? [];
+  const historico = ant.length ? [
+    "Conversa anterior deste cliente com a Apex neste WhatsApp (já passou; use só para entender o que ele precisa, não responda a ela):",
+    ...ant.map((m) => `- ${m.quando} ${m.autor === "cliente" ? "Cliente" : "Apex"}: ${m.texto?.trim() || `[${m.formato}]`}`),
+  ] : [];
   return [
     `Estado da conversa (sistema). Agora: ${ctx.agora_texto}.`,
     ddd ? `DDD do WhatsApp do cliente: ${ddd}${Number(ddd) >= 12 && Number(ddd) <= 19 ? " (tem oferta regional, DDD 12 a 19)" : " (sem oferta regional)"}.` : "DDD do cliente: desconhecido.",
     `Próximo atendimento dos consultores: ${ctx.proximo_expediente}.`,
-    l ? `O cliente já está no nosso cadastro${dono ? `; consultor responsável: ${dono}` : "; ainda sem consultor responsável"}.` : "Cliente novo.",
+    l ? `O cliente já está no nosso cadastro${dono ? `; consultor responsável: ${dono}` : "; ainda sem consultor responsável"}.`
+      : ant.length ? "Cliente sem cadastro no painel, mas já conversou com a Apex por este WhatsApp." : "Cliente novo.",
+    ...historico,
     ctx.conversa.respostas_noite === 0 ? "Esta é a primeira resposta da noite: cumprimente e responda direto, sem se apresentar." : "Você já cumprimentou o cliente nesta noite.",
     `Ficha até agora: ${JSON.stringify(ficha)}.`,
     `Falta: ${f.length ? f.join("; ") : "nada"}.`,
@@ -192,11 +208,20 @@ async function executar(u: Bloco, ctx: Contexto, d: DepsAgente, ficha: Ficha): P
         const s = await d.situacaoCnpj(r.ficha.cnpj).catch(() => null);
         if (s) r.ficha.cnpj_situacao = s;
       }
+      // §225: CEP novo → busca o endereço para o agente só confirmar com o cliente e pedir o número
+      let cepTxt = "";
+      for (const [campoCep, campoEnd, rotulo] of [["cep", "endereco", "do CEP"], ["cep_fibra", "endereco_fibra", "do CEP da fibra"]] as const) {
+        const cep = r.ficha[campoCep];
+        if (!cep || cep === ficha[campoCep]) continue;
+        const e = await d.enderecoCep(cep).catch(() => null);
+        if (e) { r.ficha[campoEnd] = e; cepTxt += ` Endereço ${rotulo}: ${e}. Confirme a rua e o bairro com o cliente e peça só o número.`; }
+        else { delete r.ficha[campoEnd]; cepTxt += ` Não achei o endereço ${rotulo}; confirme o CEP com o cliente.`; }
+      }
       await d.salvar(conversa, { ficha: r.ficha, alertas: alertas(r.ficha) });
       const sit = r.ficha.cnpj_situacao && r.ficha.cnpj_situacao !== "ATIVA" && r.ficha.cnpj_situacao !== ficha.cnpj_situacao
         ? " Na Receita esse CNPJ aparece como não ativo: siga com o pedido, o consultor confere." : "";
       const ini = r.erros.length ? `Não guardei: ${r.erros.join("; ")}. ` : "Guardado. ";
-      return { ficha: r.ficha, conteudo: ini + falta(r.ficha) + sit, ...(r.erros.length ? { erro: true } : {}) };
+      return { ficha: r.ficha, conteudo: ini + falta(r.ficha) + cepTxt + sit, ...(r.erros.length ? { erro: true } : {}) };
     }
     case "guardar_documento": {
       const id = String(inp.mensagem_id ?? ""), tipo = String(inp.tipo ?? "");

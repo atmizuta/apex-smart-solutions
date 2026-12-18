@@ -7,7 +7,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@1.8.0";
 import { encodeBase64 } from "jsr:@std/encoding@1/base64";
-import { assinaturaValida, lerPayload, lerStatus, verificacao } from "./recebimento.ts";
+import { assinaturaValida, lerHistorico, lerPayload, lerStatus, verificacao } from "./recebimento.ts";
 import { corpoModelo, ehDoChip, enviarTodos, lerResposta } from "./validacao.ts";
 import type { ItemValidacao } from "./validacao.ts";
 import type { Evento } from "./recebimento.ts";
@@ -81,6 +81,15 @@ function depsAgente(): DepsAgente {
     situacaoCnpj: async (cnpj) => {
       const r = await consultarFora(cnpj, { buscar: buscarJson, log: (m) => log(`cnpj: ${m}`) });
       return r && r !== "invalido" ? r.situacao : null;
+    },
+    enderecoCep: async (cep) => {   // §225: BrasilAPI e, se falhar, ViaCEP
+      const b = await buscarJson(`https://brasilapi.com.br/api/cep/v2/${cep}`, 6000).catch(() => null);
+      const o = (b?.status === 200 ? b.corpo : null) as Record<string, string> | null;
+      if (o?.street || o?.city) return [o.street, o.neighborhood, o.city && `${o.city}/${o.state}`].filter(Boolean).join(", ");
+      const v = await buscarJson(`https://viacep.com.br/ws/${cep}/json/`, 6000).catch(() => null);
+      const w = (v?.status === 200 ? v.corpo : null) as Record<string, string> | null;
+      if (!w || w.erro) return null;
+      return [w.logradouro, w.bairro, w.localidade && `${w.localidade}/${w.uf}`].filter(Boolean).join(", ") || null;
     },
     noExpediente: () => rpc("wa_no_expediente"),
     ultimaDoCliente: (c) => rpc("wa_ultima_do_cliente", { p_conversa: c }),
@@ -182,6 +191,9 @@ Deno.serve(async (req) => {
       linhas.push({ tipo: ev.tipo, wamid: ev.wamid, telefone: ev.telefone, nome_perfil: ev.nome_perfil, em: ev.em,
         formato: ev.formato, texto: ev.texto, caminho, mime, nome_arquivo: ev.midia?.nome ?? null });
     }
+    const hist = lerHistorico(corpo);   // §225
+    for (const er of hist.erros) log(`histórico recusado: ${er}`);
+    if (hist.linhas.length) log(`histórico: ${await rpc<number>("wa_historico_receber", { p_linhas: hist.linhas })} de ${hist.linhas.length} gravadas`);
     const novas = linhas.length ? await rpc<{ conversa_id: string; wamid: string }[]>("wa_receber", { p_eventos: linhas }) : [];
     if (novas.length) {
       const trabalho = (async () => {
