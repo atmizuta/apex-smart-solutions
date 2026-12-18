@@ -38,12 +38,12 @@ export type DepsAgente = {
   claude(pedido: Record<string, unknown>): Promise<RespostaClaude>;
   midiaBase64(caminho: string): Promise<string>;
   salvar(conversa: string, s: Salvar): Promise<void>;
-  situacaoCnpj(cnpj: string): Promise<string | null>;
+  dadosCnpj(cnpj: string): Promise<{ situacao: string; endereco: string | null } | null>;   // v19: situação + endereço da Receita
   enderecoCep(cep: string): Promise<string | null>;   // §225: rua, bairro, cidade/UF; null se não achar
   cepDoEndereco(uf: string, cidade: string, rua: string): Promise<{ cep: string; endereco: string }[]>;   // §225: rejeita se a busca falhar
   noExpediente(): Promise<boolean>;
   ultimaDoCliente(conversa: string): Promise<string | null>;
-  enviar(telefone: string, texto: string): Promise<string>;
+  enviar(telefone: string, texto: string, opcoes?: string[]): Promise<string>;   // v19: opcoes = botões (até 3) ou lista (até 10)
   registrarEnvio(conversa: string, wamid: string, texto: string, formato: "texto" | "aviso"): Promise<void>;
   aviso(chave: string, valor: unknown): Promise<void>;
   ms(): number;
@@ -66,8 +66,9 @@ const CAMPOS_FICHA = {
       }, required: ["modalidade", "quantidade"] },
     },
     velocidade: { type: "string", enum: ["600", "800", "1000", "mais"] },
-    cep: { type: "string", description: "CEP da entrega dos chips (ou da instalação, se só tiver fibra)" },
-    numero_endereco: { type: "string", description: "Número do endereço da entrega dos chips (ou da instalação, se só tiver fibra)" },
+    entrega_receita: { type: "boolean", description: "true se o cliente pode receber os chips no endereço do CNPJ na Receita; false se pediu outro endereço (exige comprovante de residência)" },
+    cep: { type: "string", description: "CEP do outro endereço de entrega dos chips (só com entrega_receita false) ou da instalação, se só tiver fibra" },
+    numero_endereco: { type: "string", description: "Número do outro endereço de entrega dos chips ou da instalação, se só tiver fibra" },
     email: { type: "string", description: "E-mail do cliente" },
     telefone_contato: { type: "string", description: "Telefone de contato com DDD, confirmado com o cliente" },
     fibra_mesmo_endereco: { type: "boolean", description: "true se a fibra é instalada no mesmo endereço da entrega dos chips" },
@@ -79,13 +80,18 @@ const CAMPOS_FICHA = {
   },
 };
 
+const TIPOS_DOC: TipoDoc[] = ["fatura", "comprovante_recarga", "cnh", "comprovante_residencia"];
+const MAX_TITULO_BOTAO = 20, MAX_TITULO_LISTA = 24;   // limites do WhatsApp
+
 export const FERRAMENTAS = [
   { name: "salvar_ficha", description: "Guarda na ficha as informações que o cliente deu. Mande só os campos novos ou corrigidos. Devolve o que ainda falta ou os erros.",
     input_schema: { type: "object", properties: { campos: CAMPOS_FICHA }, required: ["campos"] } },
   { name: "guardar_documento", description: "Anexa à ficha uma foto ou PDF que o cliente mandou, depois de você conferir que é o documento certo e que dá para ler.",
-    input_schema: { type: "object", properties: { mensagem_id: { type: "string" }, tipo: { type: "string", enum: ["fatura", "comprovante_recarga", "cnh"] } }, required: ["mensagem_id", "tipo"] } },
+    input_schema: { type: "object", properties: { mensagem_id: { type: "string" }, tipo: { type: "string", enum: [...TIPOS_DOC] } }, required: ["mensagem_id", "tipo"] } },
   { name: "buscar_cep", description: "Procura o CEP pela rua quando o cliente não sabe o CEP. Precisa da UF, da cidade e do nome da rua (sem o número). Devolve os CEPs encontrados; confirme com o cliente antes de salvar.",
     input_schema: { type: "object", properties: { uf: { type: "string", description: "Sigla do estado, 2 letras" }, cidade: { type: "string" }, rua: { type: "string", description: "Nome da rua, sem número" } }, required: ["uf", "cidade", "rua"] } },
+  { name: "perguntar_opcoes", description: "Envia sua resposta com opções para o cliente tocar, em vez de digitar: 2 ou 3 opções viram botões (até 20 letras cada), de 4 a 10 viram uma lista (até 24 letras cada). O texto é a sua mensagem inteira desta vez; depois de chamar, não escreva mais nada.",
+    input_schema: { type: "object", properties: { texto: { type: "string", description: "A mensagem inteira, terminando na pergunta" }, opcoes: { type: "array", items: { type: "string" }, description: "De 2 a 10 opções curtas" } }, required: ["texto", "opcoes"] } },
   { name: "pedir_humano", description: "Passa a conversa para um consultor no próximo atendimento (reclamação, cancelamento, problema técnico, irritação, pedido de pessoa ou assunto fora de vendas).",
     input_schema: { type: "object", properties: { motivo: { type: "string", description: "Uma frase curta, sem dados pessoais" } }, required: ["motivo"] } },
   { name: "ficha_completa", description: "Marca a ficha como pronta depois que o cliente confirmou o resumo. Recusa se faltar algo.",
@@ -177,11 +183,34 @@ export function estadoTexto(ctx: Contexto, ficha: Ficha): string {
   ].join("\n");
 }
 
-async function enviarTexto(ctx: Contexto, d: DepsAgente, texto: string, formato: "texto" | "aviso"): Promise<boolean> {
+export type Pergunta = { texto: string; opcoes: string[] };
+
+// v19: corpo do POST /messages — texto simples, botões de resposta (até 3) ou lista (até 10)
+export function corpoMensagem(telefone: string, texto: string, opcoes?: string[]): Record<string, unknown> {
+  const base = { messaging_product: "whatsapp", to: telefone };
+  if (!opcoes?.length) return { ...base, type: "text", text: { body: texto } };
+  const ids = opcoes.map((title, i) => ({ id: `op${i + 1}`, title }));
+  const action = opcoes.length <= 3
+    ? { buttons: ids.map((reply) => ({ type: "reply", reply })) }
+    : { button: "Ver opções", sections: [{ title: "Opções", rows: ids }] };
+  return { ...base, type: "interactive", interactive: { type: opcoes.length <= 3 ? "button" : "list", body: { text: texto }, action } };
+}
+
+async function enviarTexto(ctx: Contexto, d: DepsAgente, texto: string, formato: "texto" | "aviso", opcoes?: string[]): Promise<boolean> {
   if (await d.noExpediente()) return false;   // abriu o expediente enquanto pensava: o consultor assume
   try {
-    const wamid = await d.enviar(ctx.conversa.telefone, texto);
-    await d.registrarEnvio(ctx.conversa.id, wamid, texto, formato);
+    let wamid: string, gravado = texto;
+    if (opcoes?.length) {
+      try {
+        wamid = await d.enviar(ctx.conversa.telefone, texto, opcoes);
+        gravado = `${texto}\n${opcoes.map((o) => `[${o}]`).join(" ")}`;   // o histórico mostra o que foi oferecido
+      } catch (e) {   // v19: botão recusado pela Meta → manda as opções numeradas em texto
+        d.log(`botões falharam: ${(e as Error).message}`);
+        gravado = `${texto}\n\n${opcoes.map((o, i) => `${i + 1}. ${o}`).join("\n")}`;
+        wamid = await d.enviar(ctx.conversa.telefone, gravado);
+      }
+    } else wamid = await d.enviar(ctx.conversa.telefone, texto);
+    await d.registrarEnvio(ctx.conversa.id, wamid, gravado, formato);
     return true;
   } catch (e) {
     d.log(`envio falhou: ${(e as Error).message}`);
@@ -206,7 +235,7 @@ async function falhar(ctx: Contexto, d: DepsAgente, motivo: string): Promise<str
   return "falha";
 }
 
-type Saida = { ficha: Ficha; conteudo: string; erro?: boolean };
+type Saida = { ficha: Ficha; conteudo: string; erro?: boolean; pergunta?: Pergunta };
 
 async function executar(u: Bloco, ctx: Contexto, d: DepsAgente, ficha: Ficha): Promise<Saida> {
   const conversa = ctx.conversa.id;
@@ -218,9 +247,13 @@ async function executar(u: Bloco, ctx: Contexto, d: DepsAgente, ficha: Ficha): P
   switch (u.name) {
     case "salvar_ficha": {
       const r = aplicar(ficha, inp.campos);
+      let receitaTxt = "";
       if (r.ficha.cnpj && r.ficha.cnpj !== ficha.cnpj) {
-        const s = await d.situacaoCnpj(r.ficha.cnpj).catch(() => null);
-        if (s) r.ficha.cnpj_situacao = s;
+        delete r.ficha.endereco_receita;
+        const c = await d.dadosCnpj(r.ficha.cnpj).catch(() => null);
+        if (c) r.ficha.cnpj_situacao = c.situacao;
+        if (c?.endereco) { r.ficha.endereco_receita = c.endereco; receitaTxt = ` Endereço do CNPJ na Receita: ${c.endereco}.`; }
+        else receitaTxt = " Não consegui o endereço do CNPJ na Receita agora: pergunte se os chips podem ir para o endereço da empresa que está na Receita.";
       }
       // §225: CEP novo → busca o endereço para o agente só confirmar com o cliente e pedir o número
       let cepTxt = "";
@@ -235,13 +268,13 @@ async function executar(u: Bloco, ctx: Contexto, d: DepsAgente, ficha: Ficha): P
       const sit = r.ficha.cnpj_situacao && r.ficha.cnpj_situacao !== "ATIVA" && r.ficha.cnpj_situacao !== ficha.cnpj_situacao
         ? " Na Receita esse CNPJ aparece como não ativo: siga com o pedido, o consultor confere." : "";
       const ini = r.erros.length ? `Não guardei: ${r.erros.join("; ")}. ` : "Guardado. ";
-      return { ficha: r.ficha, conteudo: ini + falta(r.ficha) + cepTxt + sit, ...(r.erros.length ? { erro: true } : {}) };
+      return { ficha: r.ficha, conteudo: ini + falta(r.ficha) + receitaTxt + cepTxt + sit, ...(r.erros.length ? { erro: true } : {}) };
     }
     case "guardar_documento": {
       const id = String(inp.mensagem_id ?? ""), tipo = String(inp.tipo ?? "");
       const m = ctx.mensagens.find((x) => x.id === id && x.autor === "cliente");
       if (!m || !m.caminho || (m.formato !== "imagem" && m.formato !== "documento")) return { ficha, conteudo: "Essa mensagem não é uma foto ou PDF desta conversa.", erro: true };
-      if (!["fatura", "comprovante_recarga", "cnh"].includes(tipo)) return { ficha, conteudo: "tipo deve ser fatura, comprovante_recarga ou cnh.", erro: true };
+      if (!TIPOS_DOC.includes(tipo as TipoDoc)) return { ficha, conteudo: `tipo deve ser ${TIPOS_DOC.join(", ")}.`, erro: true };
       const f = adicionarDocumento(ficha, { mensagem_id: id, tipo: tipo as TipoDoc });
       await d.salvar(conversa, { ficha: f, alertas: alertas(f) });
       return { ficha: f, conteudo: "Documento anexado. " + falta(f) };
@@ -254,6 +287,16 @@ async function executar(u: Bloco, ctx: Contexto, d: DepsAgente, ficha: Ficha): P
       if (!l.length) return { ficha, conteudo: "Não achei CEP para essa rua nessa cidade. Confirme com o cliente o nome da rua e a cidade." };
       const mais = l.length > 6 ? ` Há ${l.length} resultados: pergunte o bairro para achar o certo.` : "";
       return { ficha, conteudo: `CEPs encontrados: ${l.slice(0, 6).map((x) => `${x.cep} (${x.endereco})`).join("; ")}.${mais} Escolha pelo bairro e pela faixa de número, confirme a rua e o bairro com o cliente e salve o CEP com salvar_ficha.` };
+    }
+    case "perguntar_opcoes": {
+      const texto = String(inp.texto ?? "").trim();
+      const opcoes = Array.isArray(inp.opcoes) ? [...new Set(inp.opcoes.map((o) => String(o ?? "").trim()).filter(Boolean))] : [];
+      const max = opcoes.length <= 3 ? MAX_TITULO_BOTAO : MAX_TITULO_LISTA;
+      if (!texto || texto.length > 1000) return { ficha, conteudo: "texto: de 1 a 1000 caracteres.", erro: true };
+      if (opcoes.length < 2 || opcoes.length > 10) return { ficha, conteudo: "opcoes: de 2 a 10 opções diferentes.", erro: true };
+      const longas = opcoes.filter((o) => o.length > max);
+      if (longas.length) return { ficha, conteudo: `Opções longas demais (máximo ${max} letras com ${opcoes.length} opções): ${longas.join("; ")}. Encurte.`, erro: true };
+      return { ficha, conteudo: "Pronto: a mensagem com as opções sai quando você terminar. Não escreva mais nada.", pergunta: { texto, opcoes } };
     }
     case "pedir_humano": {
       const motivo = String(inp.motivo ?? "").trim().slice(0, 200) || "pedido do cliente";
@@ -289,6 +332,7 @@ async function rodar(ctx: Contexto, d: DepsAgente, ultimaId: string): Promise<st
   msgs.push({ role: "system", content: estadoTexto(ctx, ficha) });
   const inicio = d.ms();
   let texto = "";
+  let pergunta: Pergunta | undefined;
   for (let volta = 0; ; volta++) {
     if (volta >= MAX_VOLTAS || d.ms() - inicio > PRAZO_MS) return await falhar(ctx, d, "voltas");
     let r: RespostaClaude;
@@ -314,13 +358,15 @@ async function rodar(ctx: Contexto, d: DepsAgente, ultimaId: string): Promise<st
     for (const u of usos) {
       const s = await executar(u, ctx, d, ficha);
       ficha = s.ficha;
+      if (s.pergunta) pergunta = s.pergunta;
       resultados.push({ type: "tool_result", tool_use_id: u.id, content: s.conteudo, ...(s.erro ? { is_error: true } : {}) });
     }
     msgs.push({ role: "user", content: resultados });   // todos os resultados numa mensagem só
   }
+  if (pergunta) texto = pergunta.texto;   // v19: a mensagem com opções é a resposta inteira
   if (!texto) { await d.adiar(conversa); return "sem_texto"; }
   if ((await d.ultimaDoCliente(conversa)) !== ultimaId) return "nova_mensagem";   // o tick responde a mais nova
-  return (await enviarTexto(ctx, d, texto, "texto")) ? "respondeu" : "nao_enviou";
+  return (await enviarTexto(ctx, d, texto, "texto", pergunta?.opcoes)) ? "respondeu" : "nao_enviou";
 }
 
 export async function atender(conversa: string, d: DepsAgente, esperado?: string): Promise<string> {

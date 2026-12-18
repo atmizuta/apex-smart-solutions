@@ -81,7 +81,7 @@ for (const r of ROTEIROS.filter((x) => !nomeFiltro || x.nome === nomeFiltro)) {
     async claude(p) { return await anthropic.beta.messages.create(p as never) as unknown as RespostaClaude; },
     async midiaBase64() { throw new Error("sem mídia nos roteiros"); },
     async salvar(_c, s: Salvar) { if (s.ficha) ficha = s.ficha; if (s.estado) estado = s.estado; if (s.estado === "precisa_humano") silencio = true; },
-    async situacaoCnpj() { return "ATIVA"; },
+    async dadosCnpj() { return { situacao: "ATIVA", endereco: "Rua Receita, 10, Centro, Cidade Zz/ZZ" }; },
     async noExpediente() { return false; },
     async ultimaDoCliente() { return mensagens.filter((m) => m.autor === "cliente").at(-1)?.id ?? null; },
     async enviar(_t, texto) { enviados.push(texto); return "out" + enviados.length; },

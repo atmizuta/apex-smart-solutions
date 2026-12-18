@@ -12,7 +12,8 @@ export type Evento = {
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : {});
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
-const FORMATOS: Record<string, Formato> = { text: "texto", image: "imagem", document: "documento", audio: "audio" };
+// v19: interactive = cliente tocou num botão ou item de lista; button = botão de modelo. Os dois viram texto (o título).
+const FORMATOS: Record<string, Formato> = { text: "texto", interactive: "texto", button: "texto", image: "imagem", document: "documento", audio: "audio" };
 const IGNORAR = ["reaction", "system", "unsupported", "request_welcome"];
 
 export async function assinaturaValida(corpo: Uint8Array, cabecalho: string | null, segredo: string): Promise<boolean> {
@@ -36,7 +37,10 @@ function evento(m: Record<string, unknown>, tipo: Evento["tipo"], telefone: unkn
   const md = obj(m[t]);
   const midia = formato !== "texto" && formato !== "outro" && md.id
     ? { id: String(md.id), mime: String(md.mime_type ?? ""), nome: md.filename ? String(md.filename) : null } : null;
-  const texto = formato === "texto" ? String(obj(m.text).body ?? "") : (md.caption ? String(md.caption) : null);
+  const it = obj(m.interactive);
+  const texto = t === "interactive" ? String(obj(it.button_reply).title ?? obj(it.list_reply).title ?? "")
+    : t === "button" ? String(obj(m.button).text ?? "")
+    : formato === "texto" ? String(obj(m.text).body ?? "") : (md.caption ? String(md.caption) : null);
   const ts = Number(m.timestamp);
   return {
     tipo, wamid: String(m.id), telefone: soDigitos(telefone), nome_perfil: nome,

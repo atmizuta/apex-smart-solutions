@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { adicionarDocumento, alertas, aplicar, cnpjValido, cpfValido, faltando } from "./ficha.ts";
+import { adicionarDocumento, alertas, aplicar, cnpjValido, cpfValido, enderecoDaReceita, faltando } from "./ficha.ts";
 import type { Ficha } from "./ficha.ts";
 
 const CNPJ = "11222333000181", CPF = "52998224725";
@@ -46,13 +46,13 @@ const base: Ficha = { nome: "Zz Teste", cpf: CPF, cnpj: CNPJ, email: "zz@exemplo
 
 test("faltando: portabilidade pede números e fatura; linha nova pede endereço", () => {
   const f = aplicar(base, { servicos: ["moveis"], moveis_total: 3, partes: [{ modalidade: "portabilidade", quantidade: 2, numeros: ["00900000001"] }, { modalidade: "nova", quantidade: 1 }] }).ficha;
-  assert.deepEqual(faltando(f), ["números das linhas de portabilidade", "fatura das linhas da portabilidade", "CEP e número do endereço de entrega dos chips"]);
-  const g = adicionarDocumento(aplicar(f, { partes: [{ modalidade: "portabilidade", quantidade: 2, numeros: ["00900000001", "00900000002"] }, { modalidade: "nova", quantidade: 1 }], cep: "00000-000", numero_endereco: "10" }).ficha, { mensagem_id: "w1", tipo: "fatura" });
+  assert.deepEqual(faltando(f), ["números das linhas de portabilidade", "fatura das linhas da portabilidade", "confirmar se os chips podem ir para o endereço do CNPJ na Receita"]);
+  const g = adicionarDocumento(aplicar(f, { partes: [{ modalidade: "portabilidade", quantidade: 2, numeros: ["00900000001", "00900000002"] }, { modalidade: "nova", quantidade: 1 }], entrega_receita: true }).ficha, { mensagem_id: "w1", tipo: "fatura" });
   assert.deepEqual(faltando(g), []);
 });
 
 test("faltando: soma das partes diferente do total", () => {
-  const f = aplicar(base, { servicos: ["moveis"], moveis_total: 5, partes: [{ modalidade: "nova", quantidade: 2 }], cep: "00000000", numero_endereco: "1" }).ficha;
+  const f = aplicar(base, { servicos: ["moveis"], moveis_total: 5, partes: [{ modalidade: "nova", quantidade: 2 }], entrega_receita: true }).ficha;
   assert.deepEqual(faltando(f), ["modalidade de todas as linhas (informado 2 de 5)"]);
 });
 
@@ -101,17 +101,36 @@ test("§225 e-mail e telefone: validam e entram na ficha", () => {
 
 test("§225 portabilidade pede endereço de entrega; migração não", () => {
   const p = adicionarDocumento(aplicar(base, { servicos: ["moveis"], moveis_total: 1, partes: [{ modalidade: "portabilidade", quantidade: 1, numeros: ["00900000001"] }] }).ficha, { mensagem_id: "w1", tipo: "fatura" });
-  assert.deepEqual(faltando(p), ["CEP e número do endereço de entrega dos chips"]);
+  assert.deepEqual(faltando(p), ["confirmar se os chips podem ir para o endereço do CNPJ na Receita"]);
   const m = aplicar(base, { servicos: ["moveis"], moveis_total: 1, partes: [{ modalidade: "migracao", quantidade: 1, numeros: ["00900000001"] }], sem_comprovante: true }).ficha;
   assert.deepEqual(faltando(m), []);
 });
 
 test("§225 fibra + chips: confirma mesmo endereço; se outro, pede o da instalação", () => {
   const f = adicionarDocumento(adicionarDocumento(aplicar(base, { servicos: ["moveis", "fibra"], velocidade: "600", moveis_total: 1,
-    partes: [{ modalidade: "nova", quantidade: 1 }], cep: "00000000", numero_endereco: "1" }).ficha, { mensagem_id: "w1", tipo: "cnh" }), { mensagem_id: "w2", tipo: "fatura" });
+    partes: [{ modalidade: "nova", quantidade: 1 }], entrega_receita: true }).ficha, { mensagem_id: "w1", tipo: "cnh" }), { mensagem_id: "w2", tipo: "fatura" });
   assert.deepEqual(faltando(f), ["confirmar se a fibra é no mesmo endereço da entrega dos chips"]);
   assert.deepEqual(faltando(aplicar(f, { fibra_mesmo_endereco: true }).ficha), []);
   const outro = aplicar(f, { fibra_mesmo_endereco: false }).ficha;
   assert.deepEqual(faltando(outro), ["CEP e número do endereço da instalação da fibra"]);
   assert.deepEqual(faltando(aplicar(outro, { cep_fibra: "00000-001", numero_fibra: "20" }).ficha), []);
+});
+
+test("v19 entrega: endereço da Receita basta; outro endereço pede CEP, número e comprovante de residência", () => {
+  const p = adicionarDocumento(aplicar(base, { servicos: ["moveis"], moveis_total: 1, partes: [{ modalidade: "nova", quantidade: 1 }] }).ficha, { mensagem_id: "w1", tipo: "fatura" });
+  assert.deepEqual(faltando(aplicar(p, { entrega_receita: true }).ficha), []);
+  const outro = aplicar(p, { entrega_receita: false }).ficha;
+  assert.deepEqual(faltando(outro), ["CEP e número do outro endereço de entrega dos chips", "comprovante de residência do outro endereço de entrega (conta de luz, água, telefone)"]);
+  const ok = adicionarDocumento(aplicar(outro, { cep: "00000000", numero_endereco: "5" }).ficha, { mensagem_id: "w2", tipo: "comprovante_residencia" });
+  assert.deepEqual(faltando(ok), []);
+  assert.equal(aplicar({}, { entrega_receita: "sim" }).erros.length, 1);
+});
+
+test("v19 enderecoDaReceita: BrasilAPI, CNPJ.ws e resposta sem rua", () => {
+  assert.equal(enderecoDaReceita({ descricao_tipo_de_logradouro: "RUA", logradouro: "ZZ TESTE", numero: "10", complemento: "SALA 2",
+    bairro: "CENTRO", municipio: "CIDADE ZZ", uf: "ZZ", cep: "00000000" }), "RUA ZZ TESTE, 10, SALA 2, CENTRO, CIDADE ZZ/ZZ, CEP 00000-000");
+  assert.equal(enderecoDaReceita({ estabelecimento: { tipo_logradouro: "Avenida", logradouro: "Zz", numero: "5", bairro: "Bairro Zz",
+    cep: "00000001", cidade: { nome: "Cidade Zz" }, estado: { sigla: "ZZ" } } }), "Avenida Zz, 5, Bairro Zz, Cidade Zz/ZZ, CEP 00000-001");
+  assert.equal(enderecoDaReceita({ municipio: "X" }), null);
+  assert.equal(enderecoDaReceita(null), null);
 });
