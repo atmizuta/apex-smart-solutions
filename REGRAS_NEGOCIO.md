@@ -6163,3 +6163,4 @@ Ajustes na §219, pedidos depois do primeiro uso:
 ## §224 Admin troca o cargo do usuário na tabela de Usuários
 - Na aba Usuários, o admin vê o cargo de cada pessoa como uma lista. A troca não aparece na própria linha do admin nem para quem é agência. Trocar pede confirmação e grava `profiles.role`. O banco já garante que só o admin muda cargo (gatilho `profiles_trava_role`).
 - **Origem:** a mesma publicação manual de 18/12 (com o nome "§211"), juntada aqui.
+- **Status (§223 e §224):** NO AR 18/12/2026 11:17 (SP). O painel tem MD5 0a93ca5c (commit 4960b6a). Antes estava o 2fce28e1, publicado à mão, com backup em `~/deploy_backups/painel_clientes_apex.html.20261218_141750.antes223`. A aba Chamados e tudo de §210 a §222 voltaram ao ar.
