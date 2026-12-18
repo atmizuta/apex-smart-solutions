@@ -6155,3 +6155,11 @@ Ajustes na §219, pedidos depois do primeiro uso:
 - As outras abas do grupo Pedidos (Portabilidade, Biometria e Devolvidos, Parados etc.) continuam como estavam. A faixa de seções mostra só as visíveis. `bdPodeVer()` (Biometria e Devolvidos) usava `pdPodeVer()`, por isso ganhou o próprio `!rnSoRenovacao()` para continuar escondida do time.
 - **Teste:** `test_pendencias.js` (o time de renovação pode ver).
 - **Status:** NO AR 18/12/2026 06:49 (SP): painel MD5 b5f2c436 (antes 85f84f20, igual à oficial; backup `~/deploy_backups/painel_clientes_apex.html.20261218_094930.antes222`). A suíte inteira não terminou (máquina sem memória). Até onde rodou, a única falha nova foi do `test_biodev`, corrigida com o ajuste do `bdPodeVer()`. O `test_consolidar_valores` (5 falhas) já falhava igual em 17/12. Publicado com os testes da parte mexida, por decisão do Rafael.
+
+## §223 Link direto para um pedido (`?pedido=`)
+- Abrir o painel com `?pedido=<número>` abre o pedido na tela de Movimentação de pedidos (`mpAbrirPedido`) logo após o login. Depois disso o parâmetro sai da barra de endereço (`history.replaceState`). Não vale para o perfil agência.
+- **Origem:** alguém publicou isto à mão em 18/12/2026, por volta das 10:22 (SP), com o nome "§210". A publicação partiu de uma cópia de 14/12 e tirou do ar tudo o que foi feito de §210 (repo) a §222, inclusive a aba Chamados. O código foi trazido para o repositório e o painel foi publicado de novo com as duas versões juntas (regra do CLAUDE.md: juntar, nunca sobrescrever).
+
+## §224 Admin troca o cargo do usuário na tabela de Usuários
+- Na aba Usuários, o admin vê o cargo de cada pessoa como uma lista. A troca não aparece na própria linha do admin nem para quem é agência. Trocar pede confirmação e grava `profiles.role`. O banco já garante que só o admin muda cargo (gatilho `profiles_trava_role`).
+- **Origem:** a mesma publicação manual de 18/12 (com o nome "§211"), juntada aqui.
