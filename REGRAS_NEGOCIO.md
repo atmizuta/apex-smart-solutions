@@ -6003,3 +6003,16 @@ Pedido do usuário: a equipe trabalha até **23/12** (último dia do ano de trab
 - Se houver outro sábado trabalhado, acrescentar em `SABADOS_TRABALHADOS` e em `ppDiaUtil`. O mapa de calor continua sombreando sábado.
 - Teste `test_projecao_ganho.js` ajustado: semana 30/11–06/12 passa a ter 6 úteis.
 
+## 210. Link direto para o pedido (?pedido=...) nos relatórios em Excel (16/12/2026)
+
+Pedido do usuário: no relatório de portabilidades por consultor, uma aba analítica com os dados básicos do cliente (como o analítico de vendas perdidas/devolvidos do Dashboard) e, ao clicar na célula, abrir direto o pedido no painel.
+- **Painel:** `https://apexsmart.com.br/painel_clientes_apex.html?pedido=<número>`. Depois do login (`loadProfileAndEnter` → `abrirPedidoDoLink`) abre a gaveta "Linha do tempo" do pedido (`mpAbrirPedido`, a mesma do clique no número do pedido no Dashboard). Só dígitos; o parâmetro sai da barra de endereço (`history.replaceState`) para não reabrir ao atualizar; agência não usa. O restante da URL (ex.: `?v=` da atualização automática) é mantido. Teste: `test_link_pedido.js`.
+- **Por que pedido e não CNPJ:** nenhum dos 164 CNPJs das portabilidades de novembro está na base de clientes de Buscar Clientes (a base é de renovação); eles só existem no NEO. O número do pedido é o que o Dashboard já abre.
+- **Planilha:** `portabilidade_novembro_2026_analitico.xlsx` (Resumo, Analítico, Em andamento por etapa). O número do pedido na aba Analítico é o link. Resumo e etapas são fórmulas sobre o Analítico. Os dados vêm do NEO ao vivo e mudam de um dia para o outro. O arquivo tem dados de clientes: não vai para o repositório (`.gitignore`).
+
+## 211. Admin muda o perfil de qualquer usuário; Vitória Priscila vira supervisora (18/12/2026)
+
+Pedido do usuário: "mudar o perfil da Vitória Priscila para supervisor e deixar a opção do admin alterar o perfil de qualquer usuário".
+- **Vitória Priscila** (VitoriaP, Regional Campinas): `consultor` → `supervisor`, feito direto no banco. Continua na operação `campinas` (supervisor vê só a regional do perfil, §199). Vale no próximo login dela.
+- **Tela Usuários:** na coluna Perfil, o admin vê um seletor (Consultor / Supervisor / Administrador) em cada usuário, com confirmação. Fica de fora o **próprio admin** (não se rebaixa sem querer) e o perfil **Agência** (depende do gancho de token §138.1; some do seletor e continua só texto). Supervisor e consultor não veem o seletor.
+- **Banco:** nada novo. A policy `profiles_update` já deixa o admin alterar e o trigger `profiles_trava_role` já recusa quem não é admin ("só administrador muda o cargo"). Teste: `test_perfil_admin.js`.

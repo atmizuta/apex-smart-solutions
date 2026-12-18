@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="apex-build" content="7c3ae8a82422">
+<meta name="apex-build" content="830f8bd21f0f">
 <title>Painel de Clientes — APEX</title>
 <!-- 24/09/2026: favicon = triângulo do logo original da Apex (recortado de "Identidade Visual Apex Claro/assets/apex.png",
      192px, fundo transparente). Arquivo separado (public_html/favicon.png) em vez de embutido: o Chrome não mostrava
@@ -4459,6 +4459,21 @@ async function loadProfileAndEnter(authUser){
   operacaoSelecionada = 'todas'; // admin (sem regional): abre em APEX = as duas juntas; supervisor e consultor ficam na regional do perfil §199
   if(currentUser.role !== 'agencia') await carregarVendedoresOperacao(); // seção 78; §138.1: a agência não lê vendedores
   enterApp();
+  abrirPedidoDoLink(); // §210: link de planilha/relatório (?pedido=...) abre direto a Linha do tempo do pedido
+}
+// §210: o painel aceita ?pedido=<número> na URL e, depois do login, abre a gaveta "Linha do tempo" do pedido (a mesma que abre
+// ao clicar no número do pedido no Dashboard). Serve para os links dos relatórios em Excel. O parâmetro sai da barra de endereço
+// para não reabrir ao atualizar a página (a atualização automática mantém o resto da URL).
+function abrirPedidoDoLink(){
+  let numero = '';
+  try{
+    numero = String(new URLSearchParams(location.search).get('pedido') || '').replace(/\D/g, '');
+    if(!numero) return;
+    const u = new URL(location.href); u.searchParams.delete('pedido');
+    history.replaceState(null, '', u.pathname + (u.search || '') + u.hash);
+  }catch(_e){ return; }
+  if(!currentUser || currentUser.role === 'agencia') return;
+  mpAbrirPedido(numero);
 }
 
 document.getElementById('btnLogout').addEventListener('click', async function(){
@@ -17714,8 +17729,10 @@ async function renderUsersTable(){
     return `<tr>
       <td>${u.nome}</td>
       <td>${u.username}</td>
-      <td>${ROLE_LABELS[u.role] || u.role}</td>
-      <td>${over ? `<span class="badge naoapto">${log.total}</span>` : log.total}</td>
+      <td>${currentUser.role === 'admin' && u.id !== currentUser.id && u.role !== 'agencia'
+        ? `<select class="roleSel" data-role-user="${u.id}" data-role-nome="${escapeHtml(u.nome)}" data-role-atual="${u.role}" aria-label="Perfil de ${escapeHtml(u.nome)}">${['consultor', 'supervisor', 'admin'].map(r => `<option value="${r}"${u.role === r ? ' selected' : ''}>${ROLE_LABELS[r]}</option>`).join('')}</select>`
+        : (ROLE_LABELS[u.role] || u.role)}</td>
+      <td>${over ?`<span class="badge naoapto">${log.total}</span>` : log.total}</td>
       <td>${lastStr}</td>
       <td><input type="checkbox" data-rn-equipe="${u.id}" aria-label="Time de renovação"${u.equipe === 'renovacao' ? ' checked' : ''}${currentUser.role === 'admin' && u.role === 'consultor' ? '' : ' disabled'}></td>
       <td style="white-space:nowrap">${actions}</td>
@@ -17771,6 +17788,21 @@ document.getElementById('usersTbody').addEventListener('click', async function(e
   }
 });
 
+// §211: admin muda o perfil (Consultor / Supervisor / Administrador) de qualquer usuário, menos o próprio e o da agência
+// (o banco só aceita de admin — policy profiles_update + trigger profiles_trava_role). A pessoa vê o novo perfil no próximo login.
+document.getElementById('usersTbody').addEventListener('change', async function(e){
+  const sel = e.target.closest('select[data-role-user]');
+  if(!sel) return;
+  const antes = sel.dataset.roleAtual, depois = sel.value, nome = sel.dataset.roleNome;
+  if(antes === depois) return;
+  if(currentUser.role !== 'admin'){ sel.value = antes; return; }
+  if(!confirm(`Mudar o perfil de ${nome} de ${ROLE_LABELS[antes] || antes} para ${ROLE_LABELS[depois] || depois}?`)){ sel.value = antes; return; }
+  const { error } = await sb.from('profiles').update({ role: depois }).eq('id', sel.dataset.roleUser);
+  if(error){ sel.value = antes; mostrarAviso('Não foi possível mudar o perfil: ' + error.message, 'erro'); return; }
+  sel.dataset.roleAtual = depois;
+  mostrarAviso(`${nome} agora é ${ROLE_LABELS[depois] || depois}. Vale a partir do próximo login.`, 'ok');
+  renderUsersTable();
+});
 // §143: admin marca quem é do time de renovação (o banco recusa de quem não é admin — trigger profiles_trava_equipe)
 document.getElementById('usersTbody').addEventListener('change', async function(e){
   const cx = e.target.closest('input[data-rn-equipe]');
