@@ -145,7 +145,7 @@ test("ficha_completa: recusa se falta algo; marca pronto quando completa", async
   await atender("c1", a.d);
   assert.equal((a.log.pedidos[1] as Record<string, any>).messages.at(-1).content[0].is_error, true);
   assert.equal(a.log.salvos.length, 0);
-  const completa = { nome: "Zz Teste", cpf: "52998224725", cnpj: CNPJ, email: "zz@exemplo.com.br", telefone_contato: "00900000009", servicos: ["outro" as const], outro: "Zz quer TV" };
+  const completa = { nome: "Zz Teste", cpf: "52998224725", cnpj: CNPJ, email: "zz@exemplo.com.br", telefone_contato: "00900000009", servicos: ["outro" as const], outro: "Zz quer TV", endereco_receita: "Rua Zz, 1" };
   const b = montar({ conversa: { ficha: completa }, roteiro: [ferramenta("ficha_completa", {}), texto("Prontinho!")] });
   assert.equal(await atender("c1", b.d), "respondeu");
   assert.deepEqual(b.log.salvos, [{ estado: "pronto" }]);
@@ -356,4 +356,14 @@ test("v19 corpoMensagem: texto, botões (até 3) e lista (4 a 10)", () => {
   assert.equal(l.interactive.type, "list");
   assert.equal(l.interactive.action.button, "Ver opções");
   assert.equal(l.interactive.action.sections[0].rows.length, 4);
+});
+
+test("v19 CNPJ salvo antes (sem endereco_receita): busca o endereço antes de responder", async () => {
+  const { d, log } = montar({ conversa: { ficha: { cnpj: CNPJ, cnpj_situacao: "ATIVA" } } });
+  assert.equal(await atender("c1", d), "respondeu");
+  assert.equal(log.salvos[0].ficha?.endereco_receita, "Rua Receita, 10, Centro, Cidade Zz/ZZ, CEP 00000-000");
+  assert.match((log.pedidos[0] as Record<string, any>).messages.at(-1).content, /endereco_receita/);
+  const { d: d2, log: l2 } = montar({ conversa: { ficha: { cnpj: CNPJ, endereco_receita: "já tem" } } });
+  await atender("c1", d2);
+  assert.equal(l2.salvos.length, 0, "não busca de novo");
 });

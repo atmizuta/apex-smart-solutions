@@ -328,6 +328,11 @@ async function rodar(ctx: Contexto, d: DepsAgente, ultimaId: string): Promise<st
     const e = await d.enderecoCep(cep).catch(() => null);
     if (e) { ficha = { ...ficha, [campoEnd]: e }; await d.salvar(conversa, { ficha }); }
   }
+  // v19: CNPJ salvo antes da busca do endereço da Receita existir → busca antes de responder (falhou: tenta na próxima)
+  if (ficha.cnpj && ficha.endereco_receita === undefined) {
+    const c = await d.dadosCnpj(ficha.cnpj).catch(() => null);
+    if (c?.endereco) { ficha = { ...ficha, endereco_receita: c.endereco }; await d.salvar(conversa, { ficha }); }
+  }
   const msgs: unknown[] = montarMensagens(ctx, midias);
   msgs.push({ role: "system", content: estadoTexto(ctx, ficha) });
   const inicio = d.ms();
