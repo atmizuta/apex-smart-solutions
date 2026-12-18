@@ -11,7 +11,8 @@ import { assinaturaValida, lerHistorico, lerPayload, lerStatus, verificacao } fr
 import { corpoModelo, ehDoChip, enviarTodos, lerResposta } from "./validacao.ts";
 import type { ItemValidacao } from "./validacao.ts";
 import type { Evento } from "./recebimento.ts";
-import { atender } from "./agente.ts";
+import { atender, corpoMensagem } from "./agente.ts";
+import { enderecoDaReceita } from "./ficha.ts";
 import type { DepsAgente, RespostaClaude } from "./agente.ts";
 import { consultarFora } from "../verificar-cnpj/verificar.ts";
 
@@ -78,9 +79,11 @@ function depsAgente(): DepsAgente {
     salvar: async (c, s) => {
       await rpc("wa_salvar", { p_conversa: c, p_ficha: s.ficha ?? null, p_alertas: s.alertas ?? null, p_estado: s.estado ?? null, p_motivo: s.motivo ?? null });
     },
-    situacaoCnpj: async (cnpj) => {
-      const r = await consultarFora(cnpj, { buscar: buscarJson, log: (m) => log(`cnpj: ${m}`) });
-      return r && r !== "invalido" ? r.situacao : null;
+    dadosCnpj: async (cnpj) => {   // v19: guarda a resposta que deu certo para ler o endereço (verificar.ts segue igual)
+      let ultimo: unknown = null;
+      const buscar = async (url: string, ms: number) => { const r = await buscarJson(url, ms); if (r.status === 200) ultimo = r.corpo; return r; };
+      const r = await consultarFora(cnpj, { buscar, log: (m) => log(`cnpj: ${m}`) });
+      return r && r !== "invalido" ? { situacao: r.situacao, endereco: enderecoDaReceita(ultimo) } : null;
     },
     enderecoCep: async (cep) => {   // §225: BrasilAPI e, se falhar, ViaCEP
       const b = await buscarJson(`https://brasilapi.com.br/api/cep/v2/${cep}`, 6000).catch(() => null);
@@ -101,10 +104,10 @@ function depsAgente(): DepsAgente {
     },
     noExpediente: () => rpc("wa_no_expediente"),
     ultimaDoCliente: (c) => rpc("wa_ultima_do_cliente", { p_conversa: c }),
-    enviar: async (telefone, texto) => {
+    enviar: async (telefone, texto, opcoes) => {
       const r = await graph(`${env("WA_PHONE_ID")}/messages`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messaging_product: "whatsapp", to: telefone, type: "text", text: { body: texto } }),
+        body: JSON.stringify(corpoMensagem(telefone, texto, opcoes)),
       });
       const j = await r.json() as { messages?: { id?: string }[] };
       const id = j.messages?.[0]?.id;

@@ -4,7 +4,7 @@ import { chaveTelefone, soDigitos } from "./telefone.ts";
 
 export type Servico = "moveis" | "fibra" | "outro";
 export type Modalidade = "portabilidade" | "migracao" | "nova";
-export type TipoDoc = "fatura" | "comprovante_recarga" | "cnh";
+export type TipoDoc = "fatura" | "comprovante_recarga" | "cnh" | "comprovante_residencia";
 export type ParteMovel = { modalidade: Modalidade; quantidade: number; numeros?: string[] };
 export type Documento = { mensagem_id: string; tipo: TipoDoc };
 export type Ficha = {
@@ -16,6 +16,8 @@ export type Ficha = {
   email?: string; telefone_contato?: string;                 // §225: sempre na ficha; telefone confirmado com o cliente
   fibra_mesmo_endereco?: boolean; cep_fibra?: string; numero_fibra?: string;   // §225: fibra + chips: mesmo endereço?
   endereco?: string; endereco_fibra?: string;   // §225: rua, bairro e cidade achados pelo CEP (servidor preenche)
+  endereco_receita?: string;   // v19: endereço do CNPJ na Receita (servidor preenche na consulta do CNPJ)
+  entrega_receita?: boolean;   // v19: chips vão para o endereço da Receita? false = outro endereço + comprovante de residência
   plano?: string;   // §167.2: plano/combo escolhido, com quantidade e valor; o consultor confirma
   sem_comprovante?: boolean;
   documentos?: Documento[];
@@ -116,6 +118,7 @@ export function aplicar(atual: Ficha, campos: unknown): { ficha: Ficha; erros: s
       case "fibra_mesmo_endereco": { if (typeof v === "boolean") f.fibra_mesmo_endereco = v; else erros.push("fibra_mesmo_endereco: true ou false"); break; }
       case "cep_fibra": { const d = soDigitos(v); if (d.length === 8) f.cep_fibra = d; else erros.push("cep_fibra: precisa de 8 números"); break; }
       case "numero_fibra": { const s = texto(v, 1, 10); if (s) f.numero_fibra = s; else erros.push("numero_fibra: de 1 a 10 caracteres"); break; }
+      case "entrega_receita": { if (typeof v === "boolean") f.entrega_receita = v; else erros.push("entrega_receita: true ou false"); break; }
       case "sem_comprovante": { if (typeof v === "boolean") f.sem_comprovante = v; else erros.push("sem_comprovante: true ou false"); break; }
       default: erros.push(`campo desconhecido: ${k}`);
     }
@@ -149,7 +152,14 @@ export function faltando(f: Ficha): string[] {
   }
   // §225: chip vai pelo correio na portabilidade e na linha nova; com fibra também, só confirma se a instalação é no mesmo endereço
   const entregaChip = s.includes("moveis") && partes.some((p) => p.modalidade === "portabilidade" || p.modalidade === "nova");
-  if (entregaChip && (!f.cep || !f.numero_endereco)) m.push("CEP e número do endereço de entrega dos chips");
+  // v19: os chips vão sempre para o endereço da Receita; outro endereço só com comprovante de residência
+  if (entregaChip) {
+    if (f.entrega_receita === undefined) m.push("confirmar se os chips podem ir para o endereço do CNPJ na Receita");
+    else if (!f.entrega_receita) {
+      if (!f.cep || !f.numero_endereco) m.push("CEP e número do outro endereço de entrega dos chips");
+      if (!tem("comprovante_residencia")) m.push("comprovante de residência do outro endereço de entrega (conta de luz, água, telefone)");
+    }
+  }
   if (s.includes("fibra")) {
     if (!entregaChip) { if (!f.cep || !f.numero_endereco) m.push("CEP e número do endereço da instalação da fibra"); }
     else if (f.fibra_mesmo_endereco === undefined) m.push("confirmar se a fibra é no mesmo endereço da entrega dos chips");
@@ -161,6 +171,20 @@ export function faltando(f: Ficha): string[] {
   }
   if (s.includes("outro") && !f.outro) m.push("descrição do interesse");
   return [...new Set(m)];
+}
+
+// v19: endereço do CNPJ na resposta da BrasilAPI (campos soltos) ou da CNPJ.ws (dentro de "estabelecimento")
+export function enderecoDaReceita(corpo: unknown): string | null {
+  const o = (corpo && typeof corpo === "object" ? corpo : {}) as Record<string, unknown>;
+  const e = (o.estabelecimento && typeof o.estabelecimento === "object" ? o.estabelecimento : o) as Record<string, unknown>;
+  const t = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v).trim().replace(/\s+/g, " ") : "");
+  const sub = (v: unknown, k: string) => (v && typeof v === "object" ? t((v as Record<string, unknown>)[k]) : t(v));
+  const rua = [t(e.descricao_tipo_de_logradouro ?? e.tipo_logradouro), t(e.logradouro)].filter(Boolean).join(" ");
+  if (!rua) return null;
+  const cidade = t(o.municipio) || sub(e.cidade, "nome"), uf = t(o.uf) || sub(e.estado, "sigla");
+  const cep = soDigitos(e.cep);
+  return [[rua, t(e.numero)].filter(Boolean).join(", "), t(e.complemento), t(e.bairro), cidade && `${cidade}${uf ? `/${uf}` : ""}`,
+    cep.length === 8 ? `CEP ${cep.slice(0, 5)}-${cep.slice(5)}` : ""].filter(Boolean).join(", ");
 }
 
 export function alertas(f: Ficha): string[] {

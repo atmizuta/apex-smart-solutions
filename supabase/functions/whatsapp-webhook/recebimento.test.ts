@@ -72,3 +72,14 @@ test("numero_id vem do metadata; status do chip com erro", () => {
   ]);
   for (const lixo of [null, "x", {}, { entry: [{ changes: [{ field: "messages", value: { statuses: "x" } }] }] }]) assert.deepEqual(lerStatus(lixo), []);
 });
+
+test("v19 botão e lista tocados viram texto com o título da opção", () => {
+  const ev = lerPayload(mudanca("messages", {
+    messages: [
+      { from: "550000000001", id: "wamid.b1", timestamp: "1764000000", type: "interactive", interactive: { type: "button_reply", button_reply: { id: "op1", title: "600 Mega" } } },
+      { from: "550000000001", id: "wamid.l1", timestamp: "1764000001", type: "interactive", interactive: { type: "list_reply", list_reply: { id: "op3", title: "100GB R$ 69,99" } } },
+      { from: "550000000001", id: "wamid.q1", timestamp: "1764000002", type: "button", button: { payload: "x", text: "Concordo" } },
+    ],
+  }));
+  assert.deepEqual(ev.map((e) => [e.formato, e.texto, e.midia]), [["texto", "600 Mega", null], ["texto", "100GB R$ 69,99", null], ["texto", "Concordo", null]]);
+});

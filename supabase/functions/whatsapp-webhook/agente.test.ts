@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { atender, atrasadasNoFim, estadoTexto, FERRAMENTAS, MODELO } from "./agente.ts";
+import { atender, atrasadasNoFim, corpoMensagem, estadoTexto, FERRAMENTAS, MODELO } from "./agente.ts";
 import type { Contexto, DepsAgente, Msg, RespostaClaude, Salvar } from "./agente.ts";
 
 const CNPJ = "11222333000181";
@@ -11,8 +11,8 @@ const ferramenta = (name: string, input: unknown, id = "tu1"): RespostaClaude =>
   ({ stop_reason: "tool_use", content: [{ type: "text", text: "" }, { type: "tool_use", id, name, input }] });
 
 function montar(o: { ctx?: Partial<Contexto>; conversa?: Partial<Contexto["conversa"]>; roteiro?: (RespostaClaude | Error)[];
-  expedienteNoEnvio?: boolean; ultima?: string | null; travar?: boolean; falharEnvio?: boolean } = {}) {
-  const log = { pedidos: [] as Record<string, unknown>[], salvos: [] as Salvar[], enviados: [] as { texto: string; formato: string }[],
+  expedienteNoEnvio?: boolean; ultima?: string | null; travar?: boolean; falharEnvio?: boolean; falharBotoes?: boolean } = {}) {
+  const log = { pedidos: [] as Record<string, unknown>[], salvos: [] as Salvar[], enviados: [] as { texto: string; formato: string; opcoes?: string[]; gravado?: string }[],
     avisos: [] as [string, unknown][], adiados: 0, avisouFalha: 0, liberou: 0, travou: 0 };
   const ctx: Contexto = {
     no_expediente: false, modo: "ligado", numeros_ensaio: [], max_respostas_noite: 40,
@@ -40,11 +40,14 @@ function montar(o: { ctx?: Partial<Contexto>; conversa?: Partial<Contexto["conve
     },
     async midiaBase64(caminho) { return "QUJD-" + caminho; },
     async salvar(_c, s) { log.salvos.push(structuredClone(s)); },
-    async situacaoCnpj() { return "ATIVA"; },
+    async dadosCnpj() { return { situacao: "ATIVA", endereco: "Rua Receita, 10, Centro, Cidade Zz/ZZ, CEP 00000-000" }; },
     async noExpediente() { return o.expedienteNoEnvio ?? false; },
     async ultimaDoCliente() { return o.ultima === undefined ? ctx.mensagens.filter((m) => m.autor === "cliente").at(-1)?.id ?? null : o.ultima; },
-    async enviar(_t, t) { if (o.falharEnvio) throw new Error("graph HTTP 400"); log.enviados.push({ texto: t, formato: "" }); return "wamid.out" + log.enviados.length; },
-    async registrarEnvio(_c, _w, t, formato) { const e = log.enviados.find((x) => x.texto === t && !x.formato); if (e) e.formato = formato; },
+    async enviar(_t, t, op) {
+      if (o.falharEnvio || (op && o.falharBotoes)) throw new Error("graph HTTP 400");
+      log.enviados.push({ texto: t, formato: "", ...(op ? { opcoes: op } : {}) }); return "wamid.out" + log.enviados.length;
+    },
+    async registrarEnvio(_c, _w, t, formato) { const e = log.enviados.find((x) => !x.formato); if (e) { e.formato = formato; if (t !== e.texto) e.gravado = t; } },
     async aviso(chave, valor) { log.avisos.push([chave, valor]); },
     ms: () => 0,
     log: () => {},
@@ -64,7 +67,7 @@ test("pedido: modelo, fallback, esforço, ferramentas e estado no fim", async ()
   assert.equal(p.thinking, undefined);
   assert.equal(p.tool_choice, undefined);
   assert.deepEqual(p.tools.map((t: { name: string }) => t.name), FERRAMENTAS.map((t) => t.name));
-  assert.deepEqual(p.tools.map((t: { name: string }) => t.name), ["salvar_ficha", "guardar_documento", "buscar_cep", "pedir_humano", "ficha_completa"]);
+  assert.deepEqual(p.tools.map((t: { name: string }) => t.name), ["salvar_ficha", "guardar_documento", "buscar_cep", "perguntar_opcoes", "pedir_humano", "ficha_completa"]);
   assert.equal(p.messages[0].role, "user");
   assert.equal(p.messages.at(-1).role, "system");
   assert.match(p.messages.at(-1).content, /segunda-feira a partir das 14h/);
@@ -142,7 +145,7 @@ test("ficha_completa: recusa se falta algo; marca pronto quando completa", async
   await atender("c1", a.d);
   assert.equal((a.log.pedidos[1] as Record<string, any>).messages.at(-1).content[0].is_error, true);
   assert.equal(a.log.salvos.length, 0);
-  const completa = { nome: "Zz Teste", cpf: "52998224725", cnpj: CNPJ, email: "zz@exemplo.com.br", telefone_contato: "00900000009", servicos: ["outro" as const], outro: "Zz quer TV" };
+  const completa = { nome: "Zz Teste", cpf: "52998224725", cnpj: CNPJ, email: "zz@exemplo.com.br", telefone_contato: "00900000009", servicos: ["outro" as const], outro: "Zz quer TV", endereco_receita: "Rua Zz, 1" };
   const b = montar({ conversa: { ficha: completa }, roteiro: [ferramenta("ficha_completa", {}), texto("Prontinho!")] });
   assert.equal(await atender("c1", b.d), "respondeu");
   assert.deepEqual(b.log.salvos, [{ estado: "pronto" }]);
@@ -313,4 +316,54 @@ test("§225 buscar_cep: devolve os CEPs da rua; entrada ruim é erro", async () 
   const b = montar({ roteiro: [ferramenta("buscar_cep", { uf: "São Paulo", cidade: "Zz", rua: "Zz" }), texto("Qual a cidade?")] });
   await atender("c1", b.d);
   assert.equal((b.log.pedidos[1] as Record<string, any>).messages.at(-1).content[0].is_error, true);
+});
+
+test("v19 perguntar_opcoes: botões saem como resposta inteira e o histórico grava as opções", async () => {
+  const op = ["600 Mega", "800 Mega", "1 Giga"];
+  const { d, log } = montar({ roteiro: [ferramenta("perguntar_opcoes", { texto: "Qual velocidade?", opcoes: op }), texto("")] });
+  assert.equal(await atender("c1", d), "respondeu");
+  assert.deepEqual(log.enviados, [{ texto: "Qual velocidade?", opcoes: op, formato: "texto", gravado: "Qual velocidade?\n[600 Mega] [800 Mega] [1 Giga]" }]);
+});
+
+test("v19 perguntar_opcoes: opção longa demais para botão volta como erro", async () => {
+  const { d, log } = montar({ roteiro: [ferramenta("perguntar_opcoes", { texto: "Qual?", opcoes: ["Uma opção comprida demais aqui", "Outra"] }), texto("Qual velocidade?")] });
+  assert.equal(await atender("c1", d), "respondeu");
+  const r = (log.pedidos[1] as Record<string, any>).messages.at(-1).content[0];
+  assert.equal(r.is_error, true);
+  assert.match(r.content, /máximo 20 letras/);
+  assert.deepEqual(log.enviados.map((e) => e.texto), ["Qual velocidade?"]);
+});
+
+test("v19 botões recusados pela Meta: manda as opções numeradas em texto", async () => {
+  const { d, log } = montar({ falharBotoes: true, roteiro: [ferramenta("perguntar_opcoes", { texto: "Pode receber lá?", opcoes: ["Pode ser", "Outro endereço"] }), texto("")] });
+  assert.equal(await atender("c1", d), "respondeu");
+  assert.deepEqual(log.enviados, [{ texto: "Pode receber lá?\n\n1. Pode ser\n2. Outro endereço", formato: "texto" }]);
+});
+
+test("v19 salvar_ficha com CNPJ: guarda o endereço da Receita e mostra ao agente", async () => {
+  const { d, log } = montar({ roteiro: [ferramenta("salvar_ficha", { campos: { cnpj: CNPJ } }), texto("ok")] });
+  await atender("c1", d);
+  assert.equal(log.salvos[0].ficha?.endereco_receita, "Rua Receita, 10, Centro, Cidade Zz/ZZ, CEP 00000-000");
+  assert.match((log.pedidos[1] as Record<string, any>).messages.at(-1).content[0].content, /Endereço do CNPJ na Receita: Rua Receita, 10/);
+});
+
+test("v19 corpoMensagem: texto, botões (até 3) e lista (4 a 10)", () => {
+  assert.deepEqual(corpoMensagem("55", "oi"), { messaging_product: "whatsapp", to: "55", type: "text", text: { body: "oi" } });
+  const b = corpoMensagem("55", "Qual?", ["A", "B"]) as Record<string, any>;
+  assert.equal(b.interactive.type, "button");
+  assert.deepEqual(b.interactive.action.buttons[1], { type: "reply", reply: { id: "op2", title: "B" } });
+  const l = corpoMensagem("55", "Qual?", ["A", "B", "C", "D"]) as Record<string, any>;
+  assert.equal(l.interactive.type, "list");
+  assert.equal(l.interactive.action.button, "Ver opções");
+  assert.equal(l.interactive.action.sections[0].rows.length, 4);
+});
+
+test("v19 CNPJ salvo antes (sem endereco_receita): busca o endereço antes de responder", async () => {
+  const { d, log } = montar({ conversa: { ficha: { cnpj: CNPJ, cnpj_situacao: "ATIVA" } } });
+  assert.equal(await atender("c1", d), "respondeu");
+  assert.equal(log.salvos[0].ficha?.endereco_receita, "Rua Receita, 10, Centro, Cidade Zz/ZZ, CEP 00000-000");
+  assert.match((log.pedidos[0] as Record<string, any>).messages.at(-1).content, /endereco_receita/);
+  const { d: d2, log: l2 } = montar({ conversa: { ficha: { cnpj: CNPJ, endereco_receita: "já tem" } } });
+  await atender("c1", d2);
+  assert.equal(l2.salvos.length, 0, "não busca de novo");
 });
