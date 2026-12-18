@@ -76,6 +76,9 @@ try{
     it({ tipo: 'biometria', chave: 'b|8', pedido: '8', cliente: 'Cliente B', motivo: 'Biometria parada', detalhe: null, linha: null, dias: 1 }),
     it({ tipo: 'devolvido', chave: 'd|7', pedido: '7', cliente: 'Cliente Camp', operacao: 'campinas', usuario_id: 9, consultor: 'Cons C', motivo: 'Pedido devolvido' }) ];
   window.__rpcRespostas.pendencias_listar = { data: { itens, claro_importado_em: '2026-12-08T12:00:00Z', claro_linhas: 47, hoje: '2026-12-08' }, error: null };
+  // §222: consultor do time de renovação também vê
+  currentUser = { id: 'u9', role: 'consultor', operacao: 'apex', equipe: 'renovacao', nome: 'Cons R' };
+  assert(pdPodeVer() && !pdGestor(), 'time de renovação pode ver Pendências');
   // consultor
   currentUser = { id: 'u1', role: 'consultor', operacao: 'apex', equipe: null, nome: 'Cons A' };
   pdEstado.avisou = false; try{ localStorage.clear(); }catch(e){}

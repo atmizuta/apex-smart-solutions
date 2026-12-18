@@ -6147,3 +6147,11 @@ Ajustes na §219, pedidos depois do primeiro uso:
 - **Banco:** `supabase/migrations/20261217180000_chamados_equipes.sql` (troca os checks de equipe por chave estrangeira para `chamado_equipes`; `chamado_tipos.equipe_padrao` → `destino`; `ch_abrir(p_tipo, p_dados, p_descricao)` no lugar da versão com origem/destino; `ch_equipe_salvar` nova). Rollback em `supabase/rollback/`. Conferência: `supabase/tests/chamados_check.sql` (25 verificações, desfaz tudo).
 - **Teste:** `test_chamados.js` atualizado.
 - **Status:** NO AR 17/12/2026 19:39 (SP): painel MD5 85f84f20 (antes 82449656, que já tinha a §220 de outra sessão — juntado, não sobrescrito; backup `~/deploy_backups/painel_clientes_apex.html.20261217_223914.antes221`). Banco aplicado antes; durante a suíte ficou um `ch_abrir` de 5 argumentos só de compatibilidade com o painel anterior, removido logo após a publicação. Conferência do banco: 25 verificações ok (desfeita). Suíte: nenhuma falha nova.
+
+## §222 Pendências visível para o time de renovação (18/12/2026, pedido do Rafael)
+
+- A aba **Pendências** (grupo Pedidos) agora aparece também para o consultor do time de renovação (`profiles.equipe = 'renovacao'`). Antes, `pdPodeVer()` escondia de quem só vê Renovação (§143.2). Junto com a aba, o time passa a ver o aviso de pendências abertas e o selo no menu.
+- **Banco:** nada mudou. A `pendencias_listar()` já devolve ao consultor só as pendências dos pedidos dele no NEO (vínculo `consultor_neo`). Por isso, quem do time não tem pedido no NEO vê a aba vazia.
+- As outras abas do grupo Pedidos (Portabilidade, Biometria e Devolvidos, Parados etc.) continuam como estavam. A faixa de seções mostra só as visíveis. `bdPodeVer()` (Biometria e Devolvidos) usava `pdPodeVer()`, por isso ganhou o próprio `!rnSoRenovacao()` para continuar escondida do time.
+- **Teste:** `test_pendencias.js` (o time de renovação pode ver).
+- **Status:** NO AR 18/12/2026 06:49 (SP): painel MD5 b5f2c436 (antes 85f84f20, igual à oficial; backup `~/deploy_backups/painel_clientes_apex.html.20261218_094930.antes222`). A suíte inteira não terminou (máquina sem memória). Até onde rodou, a única falha nova foi do `test_biodev`, corrigida com o ajuste do `bdPodeVer()`. O `test_consolidar_valores` (5 falhas) já falhava igual em 17/12. Publicado com os testes da parte mexida, por decisão do Rafael.

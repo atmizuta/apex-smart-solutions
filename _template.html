@@ -23558,7 +23558,7 @@ const PD_RESULTADOS = [['contatou', 'Falei com o cliente'], ['reenviou_sms', 'Re
 const PD_MOTIVOS = { 'SEM RESPOSTA DE SMS': 'Sem resposta ao SMS', 'CNPJS DIFERENTES': 'CNPJ diferente do titular da linha', 'CPFS DIFERENTES': 'CPF diferente do titular',
   'TIPO CLIENTE DIFERENTE': 'Tipo de cliente diferente (PF/PJ)', 'ASSINANTE NÃO ENCONTRADO OU CANCELADO': 'Assinante não encontrado ou cancelado' };
 const pdEstado = { itens: [], motivosVp: [], carregado: false, carregadoEm: 0, tipo: 'portabilidade', operacao: '', consultor: '', claroEm: null, claroLinhas: 0, pendente: null, aberto: null, geracao: 0, avisou: false };
-function pdPodeVer(){ return !!currentUser && !rnSoRenovacao(); }
+function pdPodeVer(){ return !!currentUser; } // §222: o time de renovação também vê
 function pdGestor(){ return rnGestor(); }
 function pdHoraSP(){ return Number(new Date().toLocaleString('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hour12: false })) % 24; }
 function pdOperacaoAtiva(){ return pdGestor() ? (pdEstado.operacao || minhaOperacao()) : 'todas'; }
@@ -23836,7 +23836,7 @@ document.getElementById('pdPrevia').addEventListener('click', async (ev) => {
 const BD_FILTROS = [['biometria', 'Biometria'], ['dev30', 'Devolvidos até 30 dias'], ['devvelhos', 'Devolvidos há mais de 30 dias']];
 const BD_STATUS = { mexeu: ['Mexeu no NEO depois', 'apto'], sem_acao: ['Sem ação em 24 h', 'naoapto'], aguardando: ['Dentro das 24 h', 'neutro'] };
 const bdEstado = { itens: [], gestor: false, filtro: 'biometria', regional: '', consultor: '', dias: 7, acomp: null, pessoa: '', geracao: 0, geracaoAc: 0 };
-function bdPodeVer(){ return pdPodeVer(); }
+function bdPodeVer(){ return pdPodeVer() && !rnSoRenovacao(); } // §222 abriu só Pendências
 function bdFiltroDe(i){ return i.tipo === 'biometria' ? 'biometria' : (Number(i.dias) > 30 ? 'devvelhos' : 'dev30'); }
 function bdQuando(v){ return v ? new Date(v).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—'; }
 function bdEtapa(e){ return String(e || '').replace(/\s*\(NEOCRM\)\s*$/i, '') || '—'; }
