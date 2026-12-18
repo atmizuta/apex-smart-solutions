@@ -2642,6 +2642,8 @@
         </div>
       </div>
       <div id="dcAvisos"></div>
+      <!-- §226: reciclar o mailing (botões + último resultado do robô) -->
+      <div id="dcReciclar"></div>
       <div id="dcVinculo"></div>
       <div id="dcConteudo"></div>
       <div id="dcDetalhe"></div>
@@ -26509,7 +26511,8 @@ function dcVinculoHtml(semVinculo, perfis){
 }
 function dcResetar(){
   dcEstado.geracao++; dcEstado.raiox = null; dcEstado.raioxGer++;
-  ['dcConteudo', 'dcVinculo', 'dcDetalhe', 'dcAvisos'].forEach(id => { const el = document.getElementById(id); if(el) el.innerHTML = ''; });
+  ['dcConteudo', 'dcVinculo', 'dcDetalhe', 'dcAvisos', 'dcReciclar'].forEach(id => { const el = document.getElementById(id); if(el) el.innerHTML = ''; });
+  clearTimeout(rcEstado.timer); rcEstado.geracao++;
   const st = document.getElementById('dcStatus'); if(st) st.textContent = '';
 }
 function dcAplicarPermissao(){
@@ -26581,6 +26584,77 @@ async function dcCarregar(){
     + `<div class="bmGrade bmG2">${card('Por operadora de origem', '', dcMailingHtml(dados(oper), 'Operadora'))}${card('Por cidade', '15 maiores com 300+ tentativas', dcMailingHtml(dados(cid), 'Cidade'))}</div>`;
   // §96: o Raio-X aberto acompanha o período/operação
   if(dcEstado.raiox) dcAbrirRaioX(dcEstado.raiox.agenteId, dcEstado.raiox.nome);
+  rcCarregar();
+}
+// §226: reciclar o mailing do discador. O robô confere sozinho a cada 15 min e recicla quando a campanha aparece
+// "Finalizado" no ProContact; o botão pede uma conferência agora. Admin vê as duas; supervisor só a da operação dele.
+const RC_CAMPANHAS = [['apex', 'São Paulo'], ['campinas', 'Campinas']];
+const RC_STATUS = {
+  pendente: 'Na fila do robô…', conferindo: 'Robô conferindo no ProContact…',
+  nao_finalizada: 'A campanha ainda está rodando: nada a reciclar.',
+  ja_ativa: 'Tem carga ligada e sem terminar: nada a reciclar.',
+  parada: 'A carga que estava rodando foi desligada sem terminar: o robô não mexe.',
+  sem_origem: 'Nenhuma carga terminada para reciclar.',
+  gerado: 'Reciclado.', retomado: 'Reciclado (ligou o sub que já tinha sido gerado).',
+  ensaio: 'Ensaio: não gerou.', erro: 'Erro.',
+};
+const rcEstado = { timer: null, geracao: 0, voltas: 0 };
+function rcCampanhasVisiveis(){
+  if(!canSeeDiscador()) return [];
+  return currentUser.role === 'admin' ? RC_CAMPANHAS : RC_CAMPANHAS.filter(([k]) => k === minhaOperacao());
+}
+function rcQuando(iso){
+  return iso ? new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+}
+function rcHtml(linhas, ativas){
+  const e = escapeHtml;
+  const blocos = rcCampanhasVisiveis().map(([k, rotulo]) => {
+    const u = linhas.find(l => l.campanha === k);
+    const a = ativas.find(x => x.campanha === k);
+    const fila = u && (u.status === 'pendente' || u.status === 'conferindo');
+    let ult = 'Nenhuma reciclagem registrada ainda.';
+    if(u){
+      const det = u.status === 'gerado' || u.status === 'retomado'
+        ? ` ${u.carga_nova || ''}${u.carga_origem ? ' (a partir de ' + u.carga_origem + ')' : ''}${u.contatos != null ? ' · ' + dcFmtNum(u.contatos) + ' contatos' : ''}`
+        : (u.status === 'erro' && u.erro ? ' ' + u.erro : (u.carga_origem && (u.status === 'ja_ativa' || u.status === 'parada') ? ' (' + u.carga_origem + ')' : ''));
+      ult = `${rcQuando(u.concluido_em || u.pedido_em)} · ${u.origem === 'botao' ? 'pedido no painel' : 'automático'} · ${RC_STATUS[u.status] || u.status}${det}`;
+    }
+    return `<div style="display:flex;gap:var(--space-3);align-items:center;flex-wrap:wrap;margin-top:var(--space-2)">`
+      + `<button type="button" class="btn btn-sm" data-rc-pedir="${e(k)}" style="width:auto"${fila ? ' disabled' : ''}>Reciclar ${e(rotulo)}</button>`
+      + `<span class="bmSub">${e(a ? 'Rodando: ' + a.carga + ' (visto ' + rcQuando(a.visto_em) + ')' : 'Carga rodando: o robô ainda não viu')}</span>`
+      + `<span class="bmSub">${e('Última: ' + ult)}</span></div>`;
+  }).join('');
+  return blocos ? `<div class="bmCard" style="margin-top:var(--space-3)"><h4>Reciclar mailing <small>o robô confere a cada 15 min e recicla quando a campanha aparece Finalizado</small></h4>${blocos}</div>` : '';
+}
+async function rcCarregar(){
+  const el = document.getElementById('dcReciclar');
+  if(!el || !canSeeDiscador() || !rcCampanhasVisiveis().length){ if(el) el.innerHTML = ''; return; }
+  clearTimeout(rcEstado.timer);
+  const ger = ++rcEstado.geracao;
+  const [rec, at] = await Promise.all([
+    ppSeguro(() => sb.from('discador_reciclagem').select('campanha,origem,status,pedido_em,concluido_em,carga_origem,carga_nova,contatos,erro').order('pedido_em', { ascending: false }).limit(20)),
+    ppSeguro(() => sb.from('discador_carga_ativa').select('campanha,carga,visto_em')),
+  ]);
+  if(ger !== rcEstado.geracao || !canSeeDiscador()) return;
+  if(rec && rec.error) console.error('discador_reciclagem:', rec.error);
+  const linhas = rec && !rec.error && Array.isArray(rec.data) ? rec.data : [];
+  el.innerHTML = rcHtml(linhas, at && !at.error && Array.isArray(at.data) ? at.data : []);
+  // pedido na fila: acompanha até o robô terminar (no máximo ~20 min)
+  const naFila = linhas.some(l => l.status === 'pendente' || l.status === 'conferindo');
+  if(naFila && rcEstado.voltas++ < 80) rcEstado.timer = setTimeout(rcCarregar, 15000);
+  if(!naFila) rcEstado.voltas = 0;
+}
+async function rcPedir(campanha){
+  const r = await ppSeguro(() => sb.rpc('discador_reciclar_pedir', { p_campanha: campanha }));
+  const d = r && !r.error ? r.data : null;
+  if(!d || !d.ok){
+    if(r && r.error) console.error('discador_reciclar_pedir:', r.error);
+    mostrarAviso(d && d.motivo === 'sem_permissao' ? 'Você não pode reciclar essa campanha.' : 'Não foi possível pedir a reciclagem. Tente de novo.', 'erro');
+    return;
+  }
+  mostrarAviso('Pedido enviado: o robô confere a campanha em alguns minutos e só recicla se ela estiver Finalizado.', 'ok');
+  rcEstado.voltas = 0;
+  rcCarregar();
 }
 async function dcAbrirRaioX(agenteId, nome){
   if(!canSeeDiscador()) return;
@@ -26635,6 +26709,12 @@ document.getElementById('dcDetalhe').addEventListener('click', function(ev){
   if(!ev.target.closest('[data-dc-fechar]')) return;
   dcEstado.raiox = null; dcEstado.raioxGer++;
   this.innerHTML = '';
+});
+document.getElementById('dcReciclar').addEventListener('click', function(ev){
+  const b = ev.target.closest('[data-rc-pedir]');
+  if(!b || b.disabled) return;
+  b.disabled = true; // evita clique duplo enquanto a RPC responde (a RPC também trava pedido repetido)
+  rcPedir(b.dataset.rcPedir);
 });
 document.getElementById('dcVinculo').addEventListener('click', function(ev){
   const b = ev.target.closest('[data-dc-vinc]');
