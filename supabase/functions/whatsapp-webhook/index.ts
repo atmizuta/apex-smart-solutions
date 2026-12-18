@@ -12,7 +12,7 @@ import { corpoModelo, ehDoChip, enviarTodos, lerResposta } from "./validacao.ts"
 import type { ItemValidacao } from "./validacao.ts";
 import type { Evento } from "./recebimento.ts";
 import { atender, corpoMensagem } from "./agente.ts";
-import { enderecoDaReceita } from "./ficha.ts";
+import { enderecoDaReceita, receitaIncompleta } from "./ficha.ts";
 import type { DepsAgente, RespostaClaude } from "./agente.ts";
 import { consultarFora } from "../verificar-cnpj/verificar.ts";
 
@@ -83,7 +83,7 @@ function depsAgente(): DepsAgente {
       let ultimo: unknown = null;
       const buscar = async (url: string, ms: number) => { const r = await buscarJson(url, ms); if (r.status === 200) ultimo = r.corpo; return r; };
       const r = await consultarFora(cnpj, { buscar, log: (m) => log(`cnpj: ${m}`) });
-      return r && r !== "invalido" ? { situacao: r.situacao, endereco: enderecoDaReceita(ultimo) } : null;
+      return r && r !== "invalido" ? { situacao: r.situacao, endereco: enderecoDaReceita(ultimo), incompleto: receitaIncompleta(ultimo) } : null;
     },
     enderecoCep: async (cep) => {   // §225: BrasilAPI e, se falhar, ViaCEP
       const b = await buscarJson(`https://brasilapi.com.br/api/cep/v2/${cep}`, 6000).catch(() => null);

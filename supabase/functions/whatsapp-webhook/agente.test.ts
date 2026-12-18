@@ -367,3 +367,16 @@ test("v19 CNPJ salvo antes (sem endereco_receita): busca o endereço antes de re
   await atender("c1", d2);
   assert.equal(l2.salvos.length, 0, "não busca de novo");
 });
+
+test("v21 Receita sem rua/número: marca na ficha, avisa o agente e grava o alerta", async () => {
+  const { d, log } = montar({ roteiro: [ferramenta("salvar_ficha", { campos: { cnpj: CNPJ } }), texto("ok")] });
+  d.dadosCnpj = async () => ({ situacao: "ATIVA", endereco: "ZZ BAIRRO, CIDADE ZZ/ZZ, CEP 00000-000", incompleto: true });
+  await atender("c1", d);
+  assert.equal(log.salvos[0].ficha?.receita_incompleta, true);
+  assert.match((log.pedidos[1] as Record<string, any>).messages.at(-1).content[0].content, /rua_receita e numero_receita/);
+  const { d: d2, log: l2 } = montar({ conversa: { ficha: { cnpj: CNPJ, entrega_receita: true } } });
+  d2.dadosCnpj = async () => ({ situacao: "ATIVA", endereco: "ZZ BAIRRO, CIDADE ZZ/ZZ, CEP 00000-000", incompleto: true });
+  await atender("c1", d2);
+  assert.equal(l2.salvos[0].ficha?.receita_incompleta, true);
+  assert.deepEqual(l2.salvos[0].alertas, ["Endereço da Receita sem rua/número: confirmar com o cliente"]);
+});
