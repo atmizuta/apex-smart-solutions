@@ -270,3 +270,9 @@ test("§225 CEP novo: busca o endereço, guarda na ficha e pede só o número", 
   assert.equal(a.log.salvos[0].ficha?.endereco, "Rua Zz, Centro, Cidade Zz/ZZ");
   assert.match((a.log.pedidos[1] as Record<string, any>).messages.at(-1).content[0].content, /Endereço do CEP: Rua Zz, Centro, Cidade Zz\/ZZ\. Confirme a rua/);
 });
+
+test("§225 CEP já na ficha sem endereço: busca antes de responder", async () => {
+  const a = montar({ conversa: { ficha: { cep: "00000000" } }, roteiro: [texto("É na Rua Zz, Centro?")] });
+  await atender("c1", a.d);
+  assert.equal(a.log.salvos[0].ficha?.endereco, "Rua Zz, Centro, Cidade Zz/ZZ");
+});

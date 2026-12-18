@@ -212,7 +212,7 @@ async function executar(u: Bloco, ctx: Contexto, d: DepsAgente, ficha: Ficha): P
       let cepTxt = "";
       for (const [campoCep, campoEnd, rotulo] of [["cep", "endereco", "do CEP"], ["cep_fibra", "endereco_fibra", "do CEP da fibra"]] as const) {
         const cep = r.ficha[campoCep];
-        if (!cep || cep === ficha[campoCep]) continue;
+        if (!cep || (cep === ficha[campoCep] && r.ficha[campoEnd])) continue;
         const e = await d.enderecoCep(cep).catch(() => null);
         if (e) { r.ficha[campoEnd] = e; cepTxt += ` Endereço ${rotulo}: ${e}. Confirme a rua e o bairro com o cliente e peça só o número.`; }
         else { delete r.ficha[campoEnd]; cepTxt += ` Não achei o endereço ${rotulo}; confirme o CEP com o cliente.`; }
@@ -254,6 +254,13 @@ async function rodar(ctx: Contexto, d: DepsAgente, ultimaId: string): Promise<st
   const midias = new Map<string, string>();
   for (const m of midiasDoLote(ctx)) {
     try { midias.set(m.id, await d.midiaBase64(m.caminho!)); } catch { d.log(`mídia ${m.id} não abriu`); }
+  }
+  // §225: CEP na ficha sem endereço (ex.: gravado antes da busca existir) → busca antes de responder
+  for (const [campoCep, campoEnd] of [["cep", "endereco"], ["cep_fibra", "endereco_fibra"]] as const) {
+    const cep = ficha[campoCep];
+    if (!cep || ficha[campoEnd]) continue;
+    const e = await d.enderecoCep(cep).catch(() => null);
+    if (e) { ficha = { ...ficha, [campoEnd]: e }; await d.salvar(conversa, { ficha }); }
   }
   const msgs: unknown[] = montarMensagens(ctx, midias);
   msgs.push({ role: "system", content: estadoTexto(ctx, ficha) });
