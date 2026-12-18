@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { atender, estadoTexto, FERRAMENTAS, MODELO } from "./agente.ts";
+import { atender, atrasadasNoFim, estadoTexto, FERRAMENTAS, MODELO } from "./agente.ts";
 import type { Contexto, DepsAgente, Msg, RespostaClaude, Salvar } from "./agente.ts";
 
 const CNPJ = "11222333000181";
@@ -26,6 +26,7 @@ function montar(o: { ctx?: Partial<Contexto>; conversa?: Partial<Contexto["conve
   const d: DepsAgente = {
     async contexto() { return ctx; },
     async enderecoCep() { return "Rua Zz, Centro, Cidade Zz/ZZ"; },
+    async cepDoEndereco(uf, cidade, rua) { return [{ cep: "00000-001", endereco: `${rua}, Centro, ${cidade}/${uf}` }]; },
     async travar() { log.travou++; return o.travar ?? true; },
     async liberar() { log.liberou++; },
     async adiar() { log.adiados++; },
@@ -63,7 +64,7 @@ test("pedido: modelo, fallback, esforço, ferramentas e estado no fim", async ()
   assert.equal(p.thinking, undefined);
   assert.equal(p.tool_choice, undefined);
   assert.deepEqual(p.tools.map((t: { name: string }) => t.name), FERRAMENTAS.map((t) => t.name));
-  assert.deepEqual(p.tools.map((t: { name: string }) => t.name), ["salvar_ficha", "guardar_documento", "pedir_humano", "ficha_completa"]);
+  assert.deepEqual(p.tools.map((t: { name: string }) => t.name), ["salvar_ficha", "guardar_documento", "buscar_cep", "pedir_humano", "ficha_completa"]);
   assert.equal(p.messages[0].role, "user");
   assert.equal(p.messages.at(-1).role, "system");
   assert.match(p.messages.at(-1).content, /segunda-feira a partir das 14h/);
@@ -275,4 +276,41 @@ test("§225 CEP já na ficha sem endereço: busca antes de responder", async () 
   const a = montar({ conversa: { ficha: { cep: "00000000" } }, roteiro: [texto("É na Rua Zz, Centro?")] });
   await atender("c1", a.d);
   assert.equal(a.log.salvos[0].ficha?.endereco, "Rua Zz, Centro, Cidade Zz/ZZ");
+});
+
+test("§225 atrasadasNoFim: mensagem do cliente gravada antes da resposta vai para depois dela", () => {
+  const ms = [msg("w1", "cliente", "a"), msg("w2", "cliente", "b"), msg("a1", "agente", "r")];
+  assert.deepEqual(atrasadasNoFim(ms, "w1").map((m) => m.id), ["w1", "a1", "w2"]);
+  assert.deepEqual(atrasadasNoFim(ms, "x").map((m) => m.id), ["w1", "w2", "a1"]);
+});
+
+test("§225 cliente escreve enquanto a resposta sai: responde também a segunda, depois da primeira resposta", async () => {
+  const { d, log, ctx } = montar({ roteiro: [texto("Anotei o 230."), texto("Vou buscar o CEP da fibra.")] });
+  const enviar = d.enviar, registrar = d.registrarEnvio;
+  d.enviar = async (t, x) => { if (!log.enviados.length) ctx.mensagens.push(msg("w2", "cliente", "a fibra é em outra rua")); return enviar(t, x); };
+  d.registrarEnvio = async (c, w, x, f) => { ctx.mensagens.push(msg(w, "agente", x)); return registrar(c, w, x, f); };
+  assert.equal(await atender("c1", d), "respondeu");
+  assert.deepEqual(log.enviados.map((e) => e.texto), ["Anotei o 230.", "Vou buscar o CEP da fibra."]);
+  const conv = (log.pedidos[1] as Record<string, any>).messages.filter((m: { role: string }) => m.role !== "system");
+  assert.equal(conv.at(-2).content, "Anotei o 230.");
+  assert.equal(conv.at(-1).content.at(-1).text, "a fibra é em outra rua");
+  assert.equal(log.travou, 1);
+  assert.equal(log.liberou, 1);
+});
+
+test("§225 mensagem nova enquanto pensava: não manda a resposta velha e responde a nova na sequência", async () => {
+  const { d, log, ctx } = montar({ roteiro: [texto("resposta velha"), texto("resposta nova")] });
+  const claude = d.claude;
+  d.claude = async (p) => { if (!log.pedidos.length) ctx.mensagens.push(msg("w2", "cliente", "outra coisa")); return claude(p); };
+  assert.equal(await atender("c1", d), "respondeu");
+  assert.deepEqual(log.enviados.map((e) => e.texto), ["resposta nova"]);
+});
+
+test("§225 buscar_cep: devolve os CEPs da rua; entrada ruim é erro", async () => {
+  const a = montar({ roteiro: [ferramenta("buscar_cep", { uf: "sp", cidade: "Cidade Zz", rua: "Rua Zz" }), texto("É no Centro?")] });
+  await atender("c1", a.d);
+  assert.match((a.log.pedidos[1] as Record<string, any>).messages.at(-1).content[0].content, /CEPs encontrados: 00000-001 \(Rua Zz, Centro, Cidade Zz\/SP\)/);
+  const b = montar({ roteiro: [ferramenta("buscar_cep", { uf: "São Paulo", cidade: "Zz", rua: "Zz" }), texto("Qual a cidade?")] });
+  await atender("c1", b.d);
+  assert.equal((b.log.pedidos[1] as Record<string, any>).messages.at(-1).content[0].is_error, true);
 });

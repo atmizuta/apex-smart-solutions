@@ -10,6 +10,8 @@ import { SISTEMA } from "./prompt.ts";
 export const MODELO = "claude-opus-5-5";
 export const MAX_VOLTAS = 5;
 export const PRAZO_MS = 120_000;   // a Edge Function tem limite de tempo; o tick tenta de novo depois
+export const RODADAS_EXTRAS = 2;         // §225: mensagens que chegaram enquanto o agente pensava
+const PRAZO_EXTRA_MS = 40_000;          // rodada extra só se sobrar tempo da Edge Function
 const MIDIA_OK = ["image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf"];
 const MAX_MIDIAS = 4;
 
@@ -38,6 +40,7 @@ export type DepsAgente = {
   salvar(conversa: string, s: Salvar): Promise<void>;
   situacaoCnpj(cnpj: string): Promise<string | null>;
   enderecoCep(cep: string): Promise<string | null>;   // §225: rua, bairro, cidade/UF; null se não achar
+  cepDoEndereco(uf: string, cidade: string, rua: string): Promise<{ cep: string; endereco: string }[]>;   // §225: rejeita se a busca falhar
   noExpediente(): Promise<boolean>;
   ultimaDoCliente(conversa: string): Promise<string | null>;
   enviar(telefone: string, texto: string): Promise<string>;
@@ -81,6 +84,8 @@ export const FERRAMENTAS = [
     input_schema: { type: "object", properties: { campos: CAMPOS_FICHA }, required: ["campos"] } },
   { name: "guardar_documento", description: "Anexa à ficha uma foto ou PDF que o cliente mandou, depois de você conferir que é o documento certo e que dá para ler.",
     input_schema: { type: "object", properties: { mensagem_id: { type: "string" }, tipo: { type: "string", enum: ["fatura", "comprovante_recarga", "cnh"] } }, required: ["mensagem_id", "tipo"] } },
+  { name: "buscar_cep", description: "Procura o CEP pela rua quando o cliente não sabe o CEP. Precisa da UF, da cidade e do nome da rua (sem o número). Devolve os CEPs encontrados; confirme com o cliente antes de salvar.",
+    input_schema: { type: "object", properties: { uf: { type: "string", description: "Sigla do estado, 2 letras" }, cidade: { type: "string" }, rua: { type: "string", description: "Nome da rua, sem número" } }, required: ["uf", "cidade", "rua"] } },
   { name: "pedir_humano", description: "Passa a conversa para um consultor no próximo atendimento (reclamação, cancelamento, problema técnico, irritação, pedido de pessoa ou assunto fora de vendas).",
     input_schema: { type: "object", properties: { motivo: { type: "string", description: "Uma frase curta, sem dados pessoais" } }, required: ["motivo"] } },
   { name: "ficha_completa", description: "Marca a ficha como pronta depois que o cliente confirmou o resumo. Recusa se faltar algo.",
@@ -95,6 +100,15 @@ export function pedido(mensagens: unknown[]): Record<string, unknown> {
     system: [{ type: "text", text: SISTEMA, cache_control: { type: "ephemeral" } }],
     tools: FERRAMENTAS, messages: mensagens,
   };
+}
+
+// §225: as mensagens do cliente gravadas depois da que foi respondida (chegaram enquanto o agente pensava) vão para o fim,
+// depois da resposta, para o modelo ver que ainda não foram respondidas.
+export function atrasadasNoFim(ms: Msg[], respondida: string): Msg[] {
+  const i = ms.findIndex((m) => m.id === respondida);
+  if (i < 0) return ms;
+  const depois = ms.slice(i + 1);
+  return [...ms.slice(0, i + 1), ...depois.filter((m) => m.autor !== "cliente"), ...depois.filter((m) => m.autor === "cliente")];
 }
 
 export function midiasDoLote(ctx: Contexto): Msg[] {
@@ -232,6 +246,15 @@ async function executar(u: Bloco, ctx: Contexto, d: DepsAgente, ficha: Ficha): P
       await d.salvar(conversa, { ficha: f, alertas: alertas(f) });
       return { ficha: f, conteudo: "Documento anexado. " + falta(f) };
     }
+    case "buscar_cep": {
+      const uf = String(inp.uf ?? "").trim().toUpperCase(), cidade = String(inp.cidade ?? "").trim(), rua = String(inp.rua ?? "").trim();
+      if (!/^[A-Z]{2}$/.test(uf) || cidade.length < 3 || rua.length < 3) return { ficha, conteudo: "Preciso da UF (2 letras), da cidade e do nome da rua (3 letras ou mais).", erro: true };
+      const l = await d.cepDoEndereco(uf, cidade, rua).catch(() => null);
+      if (!l) return { ficha, conteudo: "A busca de CEP não respondeu agora. Peça o CEP ao cliente (está na conta de luz ou de água).", erro: true };
+      if (!l.length) return { ficha, conteudo: "Não achei CEP para essa rua nessa cidade. Confirme com o cliente o nome da rua e a cidade." };
+      const mais = l.length > 6 ? ` Há ${l.length} resultados: pergunte o bairro para achar o certo.` : "";
+      return { ficha, conteudo: `CEPs encontrados: ${l.slice(0, 6).map((x) => `${x.cep} (${x.endereco})`).join("; ")}.${mais} Escolha pelo bairro e pela faixa de número, confirme a rua e o bairro com o cliente e salve o CEP com salvar_ficha.` };
+    }
     case "pedir_humano": {
       const motivo = String(inp.motivo ?? "").trim().slice(0, 200) || "pedido do cliente";
       await d.salvar(conversa, { estado: "precisa_humano", motivo });
@@ -320,7 +343,22 @@ export async function atender(conversa: string, d: DepsAgente, esperado?: string
       await enviarTexto(ctx, d, `Anotei tudo por aqui. Um consultor fala com você ${ctx.proximo_expediente}.`, "texto");
       return "limite";
     }
-    return await rodar(ctx, d, ultima.id);
+    const inicio = d.ms();
+    let alvo = ultima.id;
+    let r = await rodar(ctx, d, alvo);
+    // §225: o cliente escreveu enquanto o agente pensava. A mensagem dele foi gravada antes da resposta, então o wa_tick
+    // (que olha a última da conversa) não a veria: responde aqui, ainda com a conversa travada.
+    for (let i = 0; i < RODADAS_EXTRAS && (r === "respondeu" || r === "nova_mensagem") && d.ms() - inicio < PRAZO_EXTRA_MS; i++) {
+      const nova = await d.ultimaDoCliente(conversa);
+      if (!nova || nova === alvo) break;
+      const c2 = await d.contexto(conversa);
+      if (c2.no_expediente || c2.modo === "desligado" || c2.conversa.silenciosa || c2.conversa.respostas_noite >= c2.max_respostas_noite) break;
+      c2.mensagens = atrasadasNoFim(c2.mensagens, alvo);
+      if (c2.mensagens.filter((m) => m.formato !== "aviso").at(-1)?.id !== nova) break;
+      alvo = nova;
+      r = await rodar(c2, d, alvo);
+    }
+    return r;
   } catch (e) {
     d.log(`erro no atendimento: ${(e as Error).message}`);
     await d.adiar(conversa).catch(() => null);

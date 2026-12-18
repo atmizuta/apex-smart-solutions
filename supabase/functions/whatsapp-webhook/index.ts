@@ -91,6 +91,14 @@ function depsAgente(): DepsAgente {
       if (!w || w.erro) return null;
       return [w.logradouro, w.bairro, w.localidade && `${w.localidade}/${w.uf}`].filter(Boolean).join(", ") || null;
     },
+    cepDoEndereco: async (uf, cidade, rua) => {   // §225: busca por endereço do ViaCEP; a rua vai sem o tipo (Rua, Av.)
+      const nome = rua.replace(/^(rua|r\.|avenida|av\.?|travessa|tv\.?|alameda|al\.?|estrada|rodovia|praça|praca)\s+/i, "");
+      const v = await buscarJson(`https://viacep.com.br/ws/${uf}/${encodeURIComponent(cidade)}/${encodeURIComponent(nome)}/json/`, 6000);
+      if (v.status !== 200 || !Array.isArray(v.corpo)) throw new Error(`viacep HTTP ${v.status}`);
+      return (v.corpo as Record<string, string>[]).map((w) => ({
+        cep: w.cep, endereco: [w.logradouro, w.complemento, w.bairro, w.localidade && `${w.localidade}/${w.uf}`].filter(Boolean).join(", "),
+      }));
+    },
     noExpediente: () => rpc("wa_no_expediente"),
     ultimaDoCliente: (c) => rpc("wa_ultima_do_cliente", { p_conversa: c }),
     enviar: async (telefone, texto) => {

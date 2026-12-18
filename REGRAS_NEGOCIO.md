@@ -6175,5 +6175,7 @@ Ajustes na §219, pedidos depois do primeiro uso:
 - **Pedir humano não silencia mais:** o pedido fica registrado, mas se o cliente voltar a escrever o agente responde. Só o limite de respostas da noite silencia até o próximo expediente.
 - **Horário próprio do agente:** `wa_no_expediente_em` + config `wa_agente.expediente` (seg–sex 8h–13h e 14h–16h12, consultores até fevereiro). O agente atende fora disso, inclusive no almoço (13h–14h) e no fim de semana. A distribuição de leads (§146) continua no horário dela.
 - **No ar:** Edge Function `whatsapp-webhook` v16; migrations 20261207120000 (histórico), 20261218140000 (humano sem silêncio) e 20261218141000 (horário) aplicadas. Modo **ensaio** (números de teste); ligar para todos só com ok do Rafael.
-- **Teste:** `node --test supabase/functions/whatsapp-webhook/*.test.ts` (53).
+- **Mensagens seguidas (v18):** se o cliente escreve enquanto o agente pensa, a mensagem fica gravada antes da resposta e o `wa_tick` (que olha a última da conversa) não a veria. Depois de enviar, o `atender` confere se chegou mensagem nova e responde também (até 2 rodadas a mais, com a conversa ainda travada); a mensagem atrasada vai para depois da resposta no contexto do modelo (`atrasadasNoFim`).
+- **CEP pelo endereço (v18):** cliente que não sabe o CEP → ferramenta `buscar_cep` (ViaCEP por UF, cidade e rua); o agente confirma rua e bairro e salva o CEP.
+- **Teste:** `node --test supabase/functions/whatsapp-webhook/*.test.ts` (58).
 - **Falta:** mostrar e-mail, telefone e endereços na "Ficha do WhatsApp" do painel.
