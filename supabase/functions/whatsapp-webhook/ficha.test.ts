@@ -42,7 +42,7 @@ test("faltando: base", () => {
   assert.deepEqual(faltando({}), ["nome completo", "CNPJ", "CPF", "e-mail", "telefone de contato (confirme com o cliente)", "tipo de serviço"]);
 });
 
-const base: Ficha = { nome: "Zz Teste", cpf: CPF, cnpj: CNPJ, email: "zz@exemplo.com.br", telefone_contato: "00900000009" };
+const base: Ficha = { nome: "Zz Teste", cpf: CPF, cnpj: CNPJ, email: "zz@exemplo.com.br", telefone_contato: "00900000009", endereco_receita: "Rua Zz, 1, Centro, Cidade Zz/ZZ" };
 
 test("faltando: portabilidade pede números e fatura; linha nova pede endereço", () => {
   const f = aplicar(base, { servicos: ["moveis"], moveis_total: 3, partes: [{ modalidade: "portabilidade", quantidade: 2, numeros: ["00900000001"] }, { modalidade: "nova", quantidade: 1 }] }).ficha;
@@ -144,10 +144,17 @@ test("v21 Receita sem rua/número: endereço parcial, falta rua e número, alert
   assert.equal(receitaIncompleta({ municipio: "X" }), false);
   const p = adicionarDocumento(aplicar(base, { servicos: ["moveis"], moveis_total: 1, partes: [{ modalidade: "nova", quantidade: 1 }], entrega_receita: true }).ficha, { mensagem_id: "w1", tipo: "fatura" });
   const inc = { ...p, receita_incompleta: true };
-  assert.deepEqual(faltando(inc), ["rua e número do endereço da empresa (a Receita não tem)"]);
+  assert.deepEqual(faltando(inc), ["rua e número do endereço da empresa (a Receita não tem ou não respondeu)"]);
   assert.deepEqual(alertas(inc), ["Endereço da Receita sem rua/número: confirmar com o cliente"]);
   const ok = aplicar(inc, { rua_receita: "Rua Zz", numero_receita: "230" }).ficha;
   assert.deepEqual(faltando(ok), []);
   assert.deepEqual(alertas(ok), []);
   assert.equal(aplicar({}, { rua_receita: "x" }).erros.length, 1);
+});
+
+test("v22 entrega na Receita sem endereço conhecido: pede rua e número", () => {
+  const p = adicionarDocumento(aplicar({ ...base, endereco_receita: undefined }, { servicos: ["moveis"], moveis_total: 1, partes: [{ modalidade: "nova", quantidade: 1 }], entrega_receita: true }).ficha, { mensagem_id: "w1", tipo: "fatura" });
+  assert.deepEqual(faltando(p), ["rua e número do endereço da empresa (a Receita não tem ou não respondeu)"]);
+  assert.deepEqual(alertas(p), ["Endereço da Receita sem rua/número: confirmar com o cliente"]);
+  assert.deepEqual(faltando({ ...p, endereco_receita: "Rua Zz, 10, Centro, Cidade Zz/ZZ" }), []);
 });

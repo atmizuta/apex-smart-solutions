@@ -159,7 +159,7 @@ export function faltando(f: Ficha): string[] {
   // v19: os chips vão sempre para o endereço da Receita; outro endereço só com comprovante de residência
   if (entregaChip) {
     if (f.entrega_receita === undefined) m.push("confirmar se os chips podem ir para o endereço do CNPJ na Receita");
-    else if (f.entrega_receita && f.receita_incompleta && (!f.rua_receita || !f.numero_receita)) m.push("rua e número do endereço da empresa (a Receita não tem)");
+    else if (f.entrega_receita && (f.receita_incompleta || !f.endereco_receita) && (!f.rua_receita || !f.numero_receita)) m.push("rua e número do endereço da empresa (a Receita não tem ou não respondeu)");
     else if (!f.entrega_receita) {
       if (!f.cep || !f.numero_endereco) m.push("CEP e número do outro endereço de entrega dos chips");
       if (!tem("comprovante_residencia")) m.push("comprovante de residência do outro endereço de entrega (conta de luz, água, telefone)");
@@ -203,7 +203,7 @@ export function receitaIncompleta(corpo: unknown): boolean {
 
 export function alertas(f: Ficha): string[] {
   const a: string[] = [];
-  if (f.receita_incompleta && f.entrega_receita !== false && (!f.rua_receita || !f.numero_receita)) a.push("Endereço da Receita sem rua/número: confirmar com o cliente");
+  if ((f.receita_incompleta || (f.entrega_receita === true && !f.endereco_receita)) && f.entrega_receita !== false && (!f.rua_receita || !f.numero_receita)) a.push("Endereço da Receita sem rua/número: confirmar com o cliente");
   const temMigracao = (f.moveis?.partes ?? []).some((p) => p.modalidade === "migracao");
   if (f.sem_comprovante && temMigracao) a.push("Migração sem fatura nem comprovante de recarga");
   if (f.cnpj_situacao === "NAO_ENCONTRADO") a.push("CNPJ não encontrado na Receita");

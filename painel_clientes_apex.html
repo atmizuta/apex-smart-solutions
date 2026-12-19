@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="apex-build" content="79018e73a335">
+<meta name="apex-build" content="88530d9ace7c">
 <title>Painel de Clientes — APEX</title>
 <!-- 24/09/2026: favicon = triângulo do logo original da Apex (recortado de "Identidade Visual Apex Claro/assets/apex.png",
      192px, fundo transparente). Arquivo separado (public_html/favicon.png) em vez de embutido: o Chrome não mostrava
@@ -1954,15 +1954,23 @@
   .waTopo small{color:var(--muted);font-size:var(--fs-sm);}
   .waTopoAcoes{display:flex;gap:var(--space-2);align-items:center;flex-wrap:wrap;}
   .waAviso{margin:var(--space-2) var(--space-4) 0;padding:var(--space-2) var(--space-3);background:var(--c-papel);border-left:3px solid var(--c-sinal);font-size:var(--fs-sm);}
-  .waMsgs{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-4);background:var(--c-papel);}
-  .waBalao{max-width:72%;padding:8px 12px;border-radius:var(--radius-lg);background:var(--c-branco);font-size:var(--fs-sm);box-shadow:0 1px 0 var(--c-linha);align-self:flex-start;}
-  .waBalao.wa-agente,.waBalao.wa-consultor{align-self:flex-end;}
-  .waBalao.wa-agente{background:var(--c-rosa);}
-  .waBalao.wa-consultor{background:var(--st-andamento-bg);}
-  .waBalao.waHist{opacity:.75;border:1px dashed var(--c-cinza-claro);box-shadow:none;}
+  .waMsgs{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:var(--space-4) var(--space-5);background:var(--c-papel);}
+  /* §226.2: cada autor com cor e lado próprios — cliente à esquerda (branco), assistente à direita (rosa com faixa vermelha), consultor à direita (grafite) */
+  .waBalao{max-width:68%;padding:9px 13px 7px;border-radius:12px;background:var(--c-branco);font-size:var(--fs-base);line-height:1.45;align-self:flex-start;border:1px solid var(--c-linha);border-top-left-radius:3px;}
+  .waBalao.wa-agente,.waBalao.wa-consultor{align-self:flex-end;border-top-left-radius:12px;border-top-right-radius:3px;}
+  .waBalao.wa-agente{background:var(--c-rosa);border:0;border-left:4px solid var(--c-sinal);}
+  .waBalao.wa-consultor{background:var(--c-grafite);color:var(--c-branco);border:0;}
+  .waBalao.waHist{opacity:.7;border-style:dashed;}
   .waBalao p{margin:2px 0;word-break:break-word;}
-  .waRot{display:block;font-size:var(--fs-xs);font-weight:700;color:var(--muted);}
-  .waBalao time{display:block;text-align:right;font-size:var(--fs-xs);color:var(--muted);margin-top:2px;}
+  .waRot{display:block;font-size:var(--fs-xs);font-weight:700;letter-spacing:.02em;margin-bottom:2px;color:var(--muted);}
+  .wa-agente .waRot{color:var(--c-sinal);}
+  .wa-consultor .waRot,.wa-consultor time{color:var(--c-cinza-claro);}
+  .waBalao time{display:block;text-align:right;font-size:var(--fs-xs);color:var(--muted);margin-top:3px;}
+  .waDia{align-self:center;padding:3px 12px;border-radius:999px;background:var(--c-branco);color:var(--muted);font-size:var(--fs-xs);font-weight:600;border:1px solid var(--c-linha);}
+  .waEnviar{flex:none;display:flex;gap:var(--space-2);align-items:flex-end;padding:var(--space-3) var(--space-4);border-top:1px solid var(--c-linha);background:var(--c-branco);}
+  .waTopo,.waAviso,.waFicha{flex:none;}
+  .waEnviar textarea{flex:1;min-width:0;width:100%;height:46px;min-height:46px;max-height:140px;resize:vertical;font:inherit;padding:9px 12px;border:1px solid var(--c-linha);border-radius:var(--radius-lg);}
+  .waEnviar textarea:focus{outline:2px solid var(--c-sinal);outline-offset:-1px;}
   .waOpcoes{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 2px;}
   .waOpcao{padding:3px 10px;border:1px solid var(--c-sinal);border-radius:999px;color:var(--c-sinal);font-size:var(--fs-xs);font-weight:600;background:var(--c-branco);}
   .waFicha{border-top:1px solid var(--c-linha);padding:var(--space-2) var(--space-4);max-height:40%;overflow-y:auto;}
@@ -10360,6 +10368,7 @@ async function kbAbrirWaDoc(caminho){
 /* ============ §226: aba WhatsApp — conversas do 97617 (funções wa_painel_*) ============ */
 const waEstado = { geracao: 0, itens: [], filtro: 'todas', busca: '', sel: null, dados: null };
 const WA_AUTOR = { cliente: 'Cliente', agente: 'Assistente', consultor: 'Consultor' };
+const WA_ICONE = { cliente: '💬', agente: '🤖', consultor: '👤' };
 function waPodeVer(){ return !!currentUser && currentUser.role !== 'agencia'; }
 function waGestor(){ return !!currentUser && (currentUser.role === 'admin' || currentUser.role === 'supervisor'); }
 function waAplicarPermissao(){
@@ -10393,7 +10402,7 @@ function waItemHtml(c, sel){
 function waBalaoHtml(m){
   const autor = m.formato === 'aviso' ? 'agente' : (m.autor || 'cliente');
   const hist = m.origem === 'historico';
-  const rot = (hist ? 'Histórico do celular · ' : '') + (WA_AUTOR[autor] || autor);
+  const rot = (WA_ICONE[autor] ? WA_ICONE[autor] + ' ' : '') + (hist ? 'Histórico do celular · ' : '') + (WA_AUTOR[autor] || autor);
   let corpo = m.texto ? escapeHtml(m.texto) : '', opcoes = '';
   const bt = autor === 'agente' ? corpo.match(/\n((?:\[[^\]\n]+\] ?)+)$/) : null;   // botões gravados como "\n[A] [B]" (§225 v19)
   if(bt){ opcoes = bt[1].match(/\[[^\]\n]+\]/g).map(o => `<span class="waOpcao">${o.slice(1, -1)}</span>`).join(''); corpo = corpo.slice(0, bt.index); }
@@ -10411,13 +10420,26 @@ function waConversaHtml(d, item, gestor){
     c.pausada ? `Assistente pausado${c.pausada_por ? ' por ' + c.pausada_por : ''}${c.pausada_em ? ' em ' + waHora(c.pausada_em, true) : ''}: ele não responde esta conversa.` : '',
     !c.pausada && c.silencio_ate ? `Assistente em silêncio até ${waHora(c.silencio_ate, true)}: um consultor falou com o cliente.` : '',
     c.estado === 'precisa_humano' && c.motivo ? 'Precisa de humano: ' + c.motivo : ''].filter(Boolean);
-  const msgs = (d && Array.isArray(d.mensagens) ? d.mensagens : []).map(waBalaoHtml).join('');
+  const lista = d && Array.isArray(d.mensagens) ? d.mensagens : [];
+  let dia = '';
+  const msgs = lista.map(m => {
+    const dd = m.em ? new Date(m.em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
+    const sep = dd && dd !== dia ? `<div class="waDia">${escapeHtml(dd)}</div>` : '';
+    if(dd) dia = dd;
+    return sep + waBalaoHtml(m);
+  }).join('');
   const ficha = c.ficha && Object.keys(c.ficha).length ? kbWaFichaHtml({ estado: c.estado, ficha: c.ficha, documentos: c.documentos, alertas: c.alertas, motivo: null }) : '';
+  const ultCli = lista.filter(m => m.autor === 'cliente' && m.origem !== 'historico').map(m => Date.parse(m.em)).filter(n => !isNaN(n)).sort((a, b) => b - a)[0];
+  const janela = !!ultCli && Date.now() - ultCli < 24 * 3600 * 1000;   // regra da Meta: texto livre só até 24 h da última do cliente
+  const envio = !gestor ? '' : janela
+    ? `<form class="waEnviar" data-wa-enviar><textarea id="waTexto" rows="2" maxlength="4000" placeholder="Escreva para o cliente (sai pelo 97617 e aparece no celular)"></textarea><button type="submit" class="btn">Enviar</button></form>`
+    : '<p class="waAviso">Janela de 24 h fechada: o cliente não escreve há mais de 24 h. Pela regra da Meta, só dá para mandar modelo aprovado.</p>';
   return `<div class="waTopo"><div><b>${escapeHtml(nome)}</b><small>${escapeHtml(waTel(c.telefone))}${item.dono ? ' · consultor: ' + escapeHtml(item.dono) : ''}</small></div>`
     + `<div class="waTopoAcoes">${kbWaSeloHtml(c.estado)}${pausa}</div></div>`
     + avisos.map(a => `<p class="waAviso">${escapeHtml(a)}</p>`).join('')
     + `<div class="waMsgs" id="waMsgs">${msgs || '<p class="waVazio">Sem mensagens.</p>'}</div>`
-    + (ficha ? `<details class="waFicha"><summary>Ficha do pedido</summary><div class="kbFichaSecao">${ficha}</div></details>` : '');
+    + (ficha ? `<details class="waFicha"><summary>Ficha do pedido</summary><div class="kbFichaSecao">${ficha}</div></details>` : '')
+    + envio;
 }
 function waRenderLista(){
   const el = document.getElementById('waLista'); if(!el) return;
@@ -10447,9 +10469,14 @@ async function waCarregarConversa(id, rolar){
   const noFim = !antes || antes.scrollHeight - antes.scrollTop - antes.clientHeight < 40;   // só desce sozinho se já estava no fim
   const topo = antes ? antes.scrollTop : 0;
   const fichaAberta = !!(el.querySelector('.waFicha') && el.querySelector('.waFicha').open);
+  const txt = document.getElementById('waTexto');
+  const rascunho = txt ? txt.value : '', foco = !!txt && document.activeElement === txt;   // o recarregamento de 10 s não apaga o que se digita
   waEstado.dados = r.data;
   el.innerHTML = waConversaHtml(r.data, waEstado.itens.find(x => x.id === id), waGestor());
   if(fichaAberta){ const f = el.querySelector('.waFicha'); if(f) f.open = true; }
+  const txt2 = document.getElementById('waTexto');
+  if(txt2 && rascunho){ txt2.value = rascunho; }
+  if(txt2 && foco){ txt2.focus(); }
   const box = document.getElementById('waMsgs');
   if(box) box.scrollTop = (rolar || noFim) ? box.scrollHeight : topo;
 }
@@ -10457,6 +10484,22 @@ function waSelecionar(id){
   waEstado.sel = id; waRenderLista();
   const el = document.getElementById('waConversa'); if(el) el.innerHTML = '<p class="waVazio">Carregando...</p>';
   return waCarregarConversa(id, true);
+}
+async function waEnviar(form){
+  const id = waEstado.sel, tx = form.querySelector('textarea'), bt = form.querySelector('button');
+  const texto = (tx.value || '').trim();
+  if(!id || !texto || !waGestor()) return;
+  bt.disabled = true; bt.textContent = 'Enviando...';
+  const r = await ppSeguro(() => sb.functions.invoke('wa-enviar', { body: { conversa: id, texto } }));
+  bt.disabled = false; bt.textContent = 'Enviar';
+  if(!r || r.error || !r.data || !r.data.ok){
+    const cod = r && r.data && r.data.erro;
+    mostrarAviso(cod === 'janela_fechada' ? 'Janela de 24 h fechada: só modelo aprovado.' : cod === 'sem_permissao' ? 'Só admin e supervisor enviam pelo painel.' : 'Não foi possível enviar. Tente de novo.', 'erro');
+    return;
+  }
+  tx.value = '';
+  mostrarAviso('Mensagem enviada. O assistente fica 30 min sem responder esta conversa.', 'ok');
+  await waCarregarConversa(id, true); waCarregarLista();
 }
 async function waAbrir(){ waLigarAtualizacao(); await waCarregarLista(); if(waEstado.sel) await waCarregarConversa(waEstado.sel); }
 async function waPausar(pausar){
@@ -10475,6 +10518,8 @@ async function waPausar(pausar){
     const pz = e.target.closest('[data-wa-pausar]'); if(pz){ waPausar(pz.dataset.waPausar === '1'); return; }
     const doc = e.target.closest('[data-kb-wa-doc]'); if(doc){ kbAbrirWaDoc(doc.dataset.kbWaDoc); return; }
   });
+  p.addEventListener('submit', (e) => { const f = e.target.closest('[data-wa-enviar]'); if(f){ e.preventDefault(); waEnviar(f); } });
+  p.addEventListener('keydown', (e) => { if(e.key === 'Enter' && !e.shiftKey && e.target.id === 'waTexto'){ e.preventDefault(); const f = e.target.closest('form'); if(f) waEnviar(f); } });
   const bu = document.getElementById('waBusca');
   if(bu) bu.addEventListener('input', () => { waEstado.busca = bu.value; waRenderLista(); });
 })();

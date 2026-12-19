@@ -12,6 +12,7 @@ const jsCode = scriptMatch[1];
 const dom = new JSDOM(htmlNoScript, { runScripts: 'outside-only', url: 'http://localhost/' });
 const { window } = dom;
 window.__rpcCalls = [];
+window.__invokes = [];
 window.__rpcRespostas = {};
 window.__tabelas = {};
 function builder(tabela){
@@ -27,7 +28,7 @@ function builder(tabela){
 window.supabase = { createClient: comRange(() => ({
   auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange: () => {}, signInWithPassword: async () => ({ data: {}, error: null }), signOut: async () => ({}) },
   from: (t) => builder(t),
-  functions: { invoke: async () => ({ data: {}, error: null }) },
+  functions: { invoke: async (n, o) => { window.__invokes.push([n, o && o.body]); return window.__invokeResp || { data: { ok: true }, error: null }; } },
   storage: { from: (b) => ({ createSignedUrl: async (c, s) => { window.__assinados.push([b, c, s]); return { data: { signedUrl: 'https://zz.invalid/doc' }, error: null }; } }) },
   rpc: (nome, args) => {
     window.__rpcCalls.push({ nome, args });
@@ -143,6 +144,19 @@ try{
   await espera(40);
   const pz = window.__rpcCalls.filter(c => c.nome === 'wa_painel_pausar');
   eq(pz.length ? pz[pz.length - 1].args : null, { p_conversa: 'b', p_pausar: false }, 'retomar chama o banco com a conversa');
+
+  // ==== §226.2: responder pelo painel ====
+  const form = p.querySelector('[data-wa-enviar]');
+  assert(form, 'gestor vê o campo de envio (cliente escreveu há pouco)');
+  assert(p.querySelectorAll('.waDia').length >= 1 && p.querySelector('.waBalao .waRot').textContent.includes('💬'), 'separador de dia e ícone no balão');
+  p.querySelector('#waTexto').value = '  Oi, tudo bem?  ';
+  form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+  await espera(40);
+  eq(window.__invokes[window.__invokes.length - 1], ['wa-enviar', { conversa: 'b', texto: 'Oi, tudo bem?' }], 'envia pela função com a conversa e o texto');
+  const velha = new Date(Date.now() - 30 * 3600 * 1000).toISOString();
+  const fechada = waConversaHtml({ conversa: { id: 'b', estado: 'em_andamento', ficha: {} }, mensagens: [{ autor: 'cliente', formato: 'texto', texto: 'oi', em: velha, origem: 'conversa' }] }, L[1], true);
+  assert(!fechada.includes('data-wa-enviar') && fechada.includes('Janela de 24 h fechada'), 'janela de 24 h fechada: sem campo, com aviso');
+  assert(!waConversaHtml(D, L[1], false).includes('data-wa-enviar'), 'consultor não vê o campo de envio');
 
   // ==== erro no banco não quebra a tela ====
   waAplicarPermissao();
