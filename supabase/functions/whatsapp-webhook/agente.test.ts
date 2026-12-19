@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { atender, atrasadasNoFim, corpoMensagem, estadoTexto, FERRAMENTAS, MODELO } from "./agente.ts";
+import { atender, atrasadasNoFim, avisoRetomada, corpoMensagem, estadoTexto, FERRAMENTAS, MODELO, seguir } from "./agente.ts";
 import type { Contexto, DepsAgente, Msg, RespostaClaude, Salvar } from "./agente.ts";
 
 const CNPJ = "11222333000181";
@@ -379,4 +379,54 @@ test("v21 Receita sem rua/número: marca na ficha, avisa o agente e grava o aler
   await atender("c1", d2);
   assert.equal(l2.salvos[0].ficha?.receita_incompleta, true);
   assert.deepEqual(l2.salvos[0].alertas, ["Endereço da Receita sem rua/número: confirmar com o cliente"]);
+});
+
+// §228: follow-up
+const parada = () => [msg("w1", "cliente", "Oi, quero portar 2 linhas"), msg("a1", "agente", "Qual o CNPJ da empresa?")];
+
+test("retomada: pergunta pelo mesmo caminho, com o aviso no fim e o estado depois", async () => {
+  const { d, log } = montar({ ctx: { mensagens: parada() }, roteiro: [texto("Conseguiu ver? Se quiser, seguimos com o CNPJ.")] });
+  assert.equal(await seguir("c1", d, 1), "retomou");
+  const m = (log.pedidos[0] as Record<string, any>).messages;
+  assert.equal(m.at(-2).role, "user");
+  assert.match(m.at(-2).content[0].text, /Aviso do sistema, não é mensagem do cliente/);
+  assert.match(m.at(-2).content[0].text, /primeira retomada/);
+  assert.equal(m.at(-1).role, "system");
+  assert.deepEqual(log.enviados, [{ texto: "Conseguiu ver? Se quiser, seguimos com o CNPJ.", formato: "texto" }]);
+  assert.equal(log.liberou, 1);
+});
+
+test("retomada: a segunda deixa a porta aberta", () => {
+  assert.match(avisoRetomada(2), /última retomada/);
+  assert.doesNotMatch(avisoRetomada(1), /última retomada/);
+});
+
+test("retomada: não manda quando o cliente, o consultor ou o estado mudaram", async () => {
+  const casos: [Parameters<typeof montar>[0], string][] = [
+    [{ ctx: { mensagens: [...parada(), msg("w2", "cliente", "oi")] } }, "nao_e_nossa"],
+    [{ ctx: { mensagens: [...parada(), msg("k1", "consultor", "Oi, aqui é o Caio")] } }, "nao_e_nossa"],
+    [{ ctx: { mensagens: parada() }, conversa: { estado: "precisa_humano" } }, "estado"],
+    [{ ctx: { mensagens: parada() }, conversa: { estado: "pronto" } }, "estado"],
+    [{ ctx: { mensagens: parada() }, conversa: { silenciosa: true } }, "silencio"],
+    [{ ctx: { mensagens: parada(), no_expediente: true } }, "expediente"],
+    [{ ctx: { mensagens: parada(), modo: "ensaio" } }, "nao_ligado"],
+    [{ ctx: { mensagens: parada() }, travar: false }, "travada"],
+  ];
+  for (const [o, esperado] of casos) {
+    const { d, log } = montar(o);
+    assert.equal(await seguir("c1", d, 1), esperado, esperado);
+    assert.equal(log.enviados.length, 0);
+  }
+});
+
+test("retomada: cliente escreveu enquanto pensava → não manda (o tick responde)", async () => {
+  const { d, log } = montar({ ctx: { mensagens: parada() }, ultima: "w9", roteiro: [texto("Conseguiu ver?")] });
+  assert.equal(await seguir("c1", d, 1), "nova_mensagem");
+  assert.equal(log.enviados.length, 0);
+});
+
+test("retomada: erro do modelo fica quieto (sem o aviso de falha ao cliente)", async () => {
+  const { d, log } = montar({ ctx: { mensagens: parada() }, roteiro: [new Error("500"), new Error("500")] });
+  assert.equal(await seguir("c1", d, 1), "falha");
+  assert.equal(log.enviados.length, 0);
 });

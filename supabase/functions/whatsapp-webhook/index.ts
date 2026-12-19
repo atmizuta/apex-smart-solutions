@@ -11,7 +11,7 @@ import { assinaturaValida, lerHistorico, lerPayload, lerStatus, verificacao } fr
 import { corpoModelo, ehDoChip, enviarTodos, lerResposta } from "./validacao.ts";
 import type { ItemValidacao } from "./validacao.ts";
 import type { Evento } from "./recebimento.ts";
-import { atender, corpoMensagem } from "./agente.ts";
+import { atender, corpoMensagem, seguir } from "./agente.ts";
 import { enderecoDaReceita, receitaIncompleta } from "./ficha.ts";
 import type { DepsAgente, RespostaClaude } from "./agente.ts";
 import { consultarFora } from "../verificar-cnpj/verificar.ts";
@@ -146,7 +146,14 @@ async function tick() {
     await Promise.all((t.pendentes ?? []).map((c) => atenderSeguro(c)));   // em paralelo: 5 em série estourariam o limite de tempo da função
   })().catch((e) => log(`tick agente: ${(e as Error).message}`));
   const validacao = enviarValidacoes().catch((e) => log(`tick validação: ${(e as Error).message}`));
-  await Promise.all([agente, validacao]);
+  const retomadas = (async () => {   // §228: follow-up de quem parou de responder (o banco limita a 3 por tick)
+    const itens = await rpc<{ id: string; n: number }[]>("wa_followup_pendentes");
+    await Promise.all((itens ?? []).map(async (it) => {
+      try { log(`retomada ${it.id} (${it.n}): ${await seguir(it.id, depsAgente(), it.n)}`); }
+      catch (e) { log(`retomada ${it.id} falhou: ${(e as Error).message}`); }
+    }));
+  })().catch((e) => log(`tick retomada: ${(e as Error).message}`));
+  await Promise.all([agente, validacao, retomadas]);
 }
 
 async function limpar() {

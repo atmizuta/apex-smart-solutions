@@ -322,7 +322,7 @@ async function executar(u: Bloco, ctx: Contexto, d: DepsAgente, ficha: Ficha): P
   }
 }
 
-async function rodar(ctx: Contexto, d: DepsAgente, ultimaId: string): Promise<string> {
+async function rodar(ctx: Contexto, d: DepsAgente, ultimaId: string, extra?: string): Promise<string> {
   const conversa = ctx.conversa.id;
   let ficha: Ficha = ctx.conversa.ficha ?? {};
   const midias = new Map<string, string>();
@@ -345,6 +345,7 @@ async function rodar(ctx: Contexto, d: DepsAgente, ultimaId: string): Promise<st
     }
   }
   const msgs: unknown[] = montarMensagens(ctx, midias);
+  if (extra) msgs.push({ role: "user", content: [{ type: "text", text: extra }] });   // §228: retomada (o histórico não pode fechar com assistant)
   msgs.push({ role: "system", content: estadoTexto(ctx, ficha) });
   const inicio = d.ms();
   let texto = "";
@@ -424,6 +425,46 @@ export async function atender(conversa: string, d: DepsAgente, esperado?: string
   } catch (e) {
     d.log(`erro no atendimento: ${(e as Error).message}`);
     await d.adiar(conversa).catch(() => null);
+    return "erro";
+  } finally {
+    await d.liberar(conversa);
+  }
+}
+
+// §228 (19/12, pedido do Rafael): follow-up. O cliente parou de responder no meio: o agente retoma perguntando, sem cobrar.
+// O banco escolhe quem (wa_followup_pendentes: em andamento, última mensagem nossa, dentro da janela de 24 h da Meta, de dia)
+// e já conta a retomada; aqui só confere de novo e responde pelo mesmo caminho do atendimento.
+export const MAX_RETOMADAS = 2;
+export function avisoRetomada(n: number): string {
+  return [
+    "[Aviso do sistema, não é mensagem do cliente] O cliente não responde desde a sua última mensagem, faz algumas horas.",
+    "Mande agora UMA mensagem curta de retomada (1 a 2 frases): pergunte com leveza se ele conseguiu ver, se ficou alguma dúvida ou se podem continuar de onde pararam, lembrando em poucas palavras o próximo passo.",
+    "Não cobre, não pressione, não diga que ele sumiu ou demorou e não repita a mensagem anterior. Se ajudar, use perguntar_opcoes (ex.: Vamos continuar / Tenho uma dúvida / Agora não).",
+    n >= MAX_RETOMADAS
+      ? "Esta é a última retomada: deixe a porta aberta, dizendo que fica à disposição quando ele quiser continuar."
+      : "Esta é a primeira retomada.",
+  ].join(" ");
+}
+
+export async function seguir(conversa: string, d: DepsAgente, n: number): Promise<string> {
+  const ctx = await d.contexto(conversa);
+  const c = ctx.conversa;
+  if (ctx.no_expediente) return "expediente";
+  if (ctx.modo !== "ligado") return "nao_ligado";
+  if (c.silenciosa) return "silencio";
+  if (c.estado !== "em_andamento") return "estado";
+  if (c.respostas_noite >= ctx.max_respostas_noite) return "limite";
+  const conversaReal = ctx.mensagens.filter((m) => m.formato !== "aviso");
+  if (conversaReal.at(-1)?.autor !== "agente") return "nao_e_nossa";   // o cliente ou o consultor falou: não é retomada
+  const doCliente = conversaReal.filter((m) => m.autor === "cliente").at(-1);
+  if (!doCliente) return "sem_cliente";
+  if (!(await d.travar(conversa))) return "travada";
+  try {
+    c.avisou_falha = true;   // se der erro, fica quieto: o aviso de falha ("sua mensagem está anotada") não serve para retomada
+    const r = await rodar(ctx, d, doCliente.id, avisoRetomada(n));
+    return r === "respondeu" ? "retomou" : r;
+  } catch (e) {
+    d.log(`erro na retomada: ${(e as Error).message}`);
     return "erro";
   } finally {
     await d.liberar(conversa);
