@@ -1977,6 +1977,49 @@
   .waFicha{border-top:1px solid var(--c-linha);padding:var(--space-2) var(--space-4);max-height:40%;overflow-y:auto;}
   .waFicha summary{cursor:pointer;font-weight:600;font-size:var(--fs-sm);}
   @media (max-width: 900px){ .waArea{grid-template-columns:1fr;height:auto;} .waLista{max-height:45vh;} .waMsgs{max-height:60vh;} .waBalao{max-width:90%;} }
+  .waVoltar{display:none;}
+</style>
+<style id="celularStyles">
+  /* §227 (19/12/2026, pedido do Rafael: "arrume todo o layout para o painel ficar acessível no celular"). Só tela estreita;
+     o computador não muda. Medido abrindo cada aba a 390 px: o que estragava era coisa mais larga que a tela empurrando a
+     página para o lado (faixas de sub-abas, tabelas e a lista do WhatsApp). */
+  @media (max-width:768px){
+    /* faixas de sub-abas (Meus leads, Renovação, Pedidos, BKO…): uma linha que rola para o lado, sem espremer o texto */
+    .kbSeg{display:flex;max-width:100%;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
+    .kbSeg::-webkit-scrollbar{display:none;}
+    .kbSeg button{flex:none;white-space:nowrap;}
+    /* tabela larga rola dentro dela mesma, a página fica parada */
+    table.tbl,table.bmCalor{display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;}
+    /* campo com 16 px: o iPhone não dá zoom na página ao tocar no campo */
+    input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:16px;max-width:100%;}
+    main canvas,main img{max-width:100%;}
+    .panel{min-width:0;}
+    /* botões flutuantes menores e sem tampar o fim da página */
+    main{padding-bottom:150px;}
+    .vdFab{right:var(--space-4);bottom:84px;padding:10px 16px;}
+    #apexMindBubble,#cdBotao{right:var(--space-4);bottom:var(--space-4);width:52px;height:52px;}
+    #apexToasts{left:var(--space-4);right:var(--space-4);max-width:none;}
+    .auBanner{left:var(--space-4);right:var(--space-4);max-width:none;}
+    /* modal quase tela cheia */
+    .overlay{padding:var(--space-2);}
+    .modal{max-height:94vh;}
+    /* WhatsApp: no celular é a lista OU a conversa, como no próprio app; "‹" volta para a lista */
+    .waArea{grid-template-columns:minmax(0,1fr);}
+    .waLado{min-width:0;box-shadow:none;}
+    .waArea.waAberta .waLado,.waArea:not(.waAberta) .waConversa{display:none;}
+    .waLista{max-height:none;}
+    .waMsgs{max-height:none;height:58vh;padding:var(--space-3);}
+    .waTopo{padding:var(--space-2) var(--space-3);gap:var(--space-2);}
+    .waTopo > div:first-of-type{min-width:0;flex:1;}
+    .waTopo small{display:block;}
+    .waTopoAcoes{flex-basis:100%;}
+    /* com a conversa aberta, os botões flutuantes sairiam por cima do campo de resposta */
+    body:has(#panel-whatsapp.active .waAberta) :is(.vdFab,#cdBotao,#apexMindBubble){display:none !important;}
+    .waVoltar{display:inline-flex;flex:none;align-items:center;justify-content:center;width:36px;height:36px;border:0;border-radius:var(--radius);background:var(--c-papel);color:var(--c-grafite);font-size:22px;line-height:1;cursor:pointer;}
+    .waEnviar{padding:var(--space-2) var(--space-3);}
+    .waEnviar textarea{min-width:0;}
+    .waEnviar .btn{min-width:80px;}
+  }
 </style>
 </head>
 <body>
@@ -10374,6 +10417,7 @@ function waPodeVer(){ return !!currentUser && currentUser.role !== 'agencia'; }
 function waGestor(){ return !!currentUser && (currentUser.role === 'admin' || currentUser.role === 'supervisor'); }
 function waAplicarPermissao(){
   waEstado.geracao++; waEstado.itens = []; waEstado.sel = null; waEstado.dados = null;
+  const a = document.querySelector('#panel-whatsapp .waArea'); if(a) a.classList.remove('waAberta');
   const b = document.getElementById('tabBtnWhatsapp'); if(b) b.style.display = waPodeVer() ? 'inline-block' : 'none';
 }
 function waTel(t){
@@ -10435,7 +10479,7 @@ function waConversaHtml(d, item, gestor){
   const envio = !gestor ? '' : janela
     ? `<form class="waEnviar" data-wa-enviar><textarea id="waTexto" rows="2" maxlength="4000" placeholder="Escreva para o cliente (sai pelo 97617 e aparece no celular)"></textarea><button type="submit" class="btn">Enviar</button></form>`
     : '<p class="waAviso">Janela de 24 h fechada: o cliente não escreve há mais de 24 h. Pela regra da Meta, só dá para mandar modelo aprovado.</p>';
-  return `<div class="waTopo"><div><b>${escapeHtml(nome)}</b><small>${escapeHtml(waTel(c.telefone))}${item.dono ? ' · consultor: ' + escapeHtml(item.dono) : ''}</small></div>`
+  return `<div class="waTopo"><button type="button" class="waVoltar" data-wa-voltar aria-label="Voltar para as conversas">‹</button><div><b>${escapeHtml(nome)}</b><small>${escapeHtml(waTel(c.telefone))}${item.dono ? ' · consultor: ' + escapeHtml(item.dono) : ''}</small></div>`
     + `<div class="waTopoAcoes">${kbWaSeloHtml(c.estado)}${pausa}</div></div>`
     + avisos.map(a => `<p class="waAviso">${escapeHtml(a)}</p>`).join('')
     + `<div class="waMsgs" id="waMsgs">${msgs || '<p class="waVazio">Sem mensagens.</p>'}</div>`
@@ -10483,7 +10527,10 @@ async function waCarregarConversa(id, rolar){
 }
 function waSelecionar(id){
   waEstado.sel = id; waRenderLista();
-  const el = document.getElementById('waConversa'); if(el) el.innerHTML = '<p class="waVazio">Carregando...</p>';
+  const area = document.querySelector('#panel-whatsapp .waArea'); if(area) area.classList.toggle('waAberta', !!id);   // §227: no celular troca lista por conversa
+  const el = document.getElementById('waConversa');
+  if(!id){ if(el) el.innerHTML = '<p class="waVazio">Escolha uma conversa à esquerda.</p>'; return; }
+  if(el) el.innerHTML = '<p class="waVazio">Carregando...</p>';
   return waCarregarConversa(id, true);
 }
 async function waEnviar(form){
@@ -10514,6 +10561,7 @@ async function waPausar(pausar){
   const p = document.getElementById('panel-whatsapp'); if(!p) return;
   p.addEventListener('click', (e) => {
     const it = e.target.closest('[data-wa-conv]'); if(it){ waSelecionar(it.dataset.waConv); return; }
+    if(e.target.closest('[data-wa-voltar]')){ waSelecionar(null); return; }
     const f = e.target.closest('[data-wa-filtro]');
     if(f){ waEstado.filtro = f.dataset.waFiltro; p.querySelectorAll('[data-wa-filtro]').forEach(b => b.classList.toggle('active', b === f)); waRenderLista(); return; }
     const pz = e.target.closest('[data-wa-pausar]'); if(pz){ waPausar(pz.dataset.waPausar === '1'); return; }
