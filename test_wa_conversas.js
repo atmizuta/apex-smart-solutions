@@ -158,6 +158,48 @@ try{
   assert(!fechada.includes('data-wa-enviar') && fechada.includes('Janela de 24 h fechada'), 'janela de 24 h fechada: sem campo, com aviso');
   assert(!waConversaHtml(D, L[1], false).includes('data-wa-enviar'), 'consultor não vê o campo de envio');
 
+  // ==== §229: celular igual ao app (avatar, voltar pelo histórico, menu ⋮, ficha em painel de baixo, botão com ícone) ====
+  eq(waIniciais('Zz Beta Silva'), 'ZS', 'iniciais: primeira e última palavra');
+  eq(waIniciais('ágata'), 'A', 'iniciais: acento e uma palavra');
+  eq(waIniciais(''), '#', 'sem nome: #');
+  assert(waItemHtml(L[0], false).includes('class="waAv"'), 'item da lista tem avatar');
+  const sd = waBalaoHtml({ autor: 'consultor', formato: 'aviso', texto: 'Olá, seja bem vindo', em: agora });
+  assert(sd.includes('Saudação automática') && !sd.includes('Assistente'), 'saudação automática do celular com rótulo próprio (não "Assistente")');
+  assert(waBalaoHtml({ autor: 'agente', formato: 'aviso', texto: 'Tive um problema', em: agora }).includes('Assistente'), 'aviso de falha do agente segue como Assistente');
+  eq(p.querySelector('[data-wa-enviar] .waEnviarTxt') && p.querySelector('[data-wa-enviar] .waEnviarTxt').textContent, 'Enviar', 'botão volta a "Enviar" (texto do celular preservado com o ícone)');
+  assert(p.querySelector('[data-wa-enviar] .waEnviarIco'), 'botão de enviar tem o ícone de seta');
+  waSelecionar(null);
+  window.matchMedia = () => ({ matches: true });   // finge celular
+  window.history.replaceState(null, '');
+  const hist0 = window.history.length;
+  p.querySelector('[data-wa-conv="b"]').click();
+  await espera(40);
+  assert(window.history.state && window.history.state.wa, 'celular: abrir a conversa empilha o histórico');
+  assert(p.querySelector('.waArea').classList.contains('waAberta'), 'celular: conversa em tela cheia');
+  await waCarregarConversa('b');
+  p.querySelector('[data-wa-conv="a"]').click();
+  await espera(40);
+  eq(window.history.length, hist0 + 1, 'atualização de 10 s e troca de conversa não empilham de novo');
+  p.querySelector('[data-wa-menu]').click();
+  assert(p.querySelector('.waTopo').classList.contains('waMenuAberto'), 'menu ⋮ abre');
+  await waCarregarConversa('a');
+  assert(p.querySelector('.waTopo').classList.contains('waMenuAberto'), 'menu ⋮ continua aberto depois da atualização');
+  p.querySelector('[data-wa-ver-ficha]').click();
+  assert(p.querySelector('.waFicha').open && !p.querySelector('.waTopo').classList.contains('waMenuAberto'), '"Ver ficha" abre a ficha e fecha o menu');
+  p.querySelector('[data-wa-ficha-fechar]').click();
+  assert(!p.querySelector('.waFicha').open, 'toque fora fecha a ficha');
+  p.querySelector('[data-wa-voltar]').click();
+  await espera(60);
+  eq(waEstado.sel, null, '‹ volta pelo histórico: conversa fechada');
+  assert(!p.querySelector('.waArea').classList.contains('waAberta'), '‹ volta para a lista');
+  window.matchMedia = () => ({ matches: false });   // computador: não mexe no histórico
+  const hist1 = window.history.length;
+  p.querySelector('[data-wa-conv="b"]').click();
+  await espera(40);
+  eq(window.history.length, hist1, 'computador: abrir conversa não mexe no histórico');
+  p.querySelector('[data-wa-voltar]').click();
+  eq(waEstado.sel, null, 'computador: ‹ fecha direto');
+
   // ==== erro no banco não quebra a tela ====
   waAplicarPermissao();
   window.__rpcRespostas.wa_painel_conversas = { data: null, error: { message: 'x' } };
