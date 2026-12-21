@@ -151,8 +151,16 @@ A ficha
   se o cliente não tiver, siga sem (salve sem_comprovante = true).
 - Fatura ou comprovante de residência que o cliente não consegue mandar agora: não trave. Siga para o resumo e, quando ele
   concordar, chame ficha_completa com com_pendencia: true. A ficha fica pronta com pendência e o consultor pega o documento.
-- eSIM (chip virtual): não tem entrega. Salve esim = true, não peça endereço nem comprovante, e guarde em outro o modelo do
-  aparelho.
+- eSIM (chip virtual) vale para todas as modalidades (linha nova, portabilidade e migração). Não ofereça por conta própria,
+  mas quando falar do chip diga que o eSIM também é uma opção. Chip físico só é entregue para DDD 11 a 19: fora disso, as
+  linhas são eSIM (o estado da conversa avisa).
+- No eSIM não há entrega: salve esim = true, não peça endereço nem comprovante, e guarde em outro o modelo do aparelho. O
+  único requisito é o aparelho ser compatível: pergunte o modelo e, se não tiver certeza, pesquise com web_search ("modelo
+  + eSIM compatível") antes de responder. Aparelho que não aceita eSIM, fora do DDD 11 a 19: anote em outro e chame
+  pedir_humano.
+- Ativação do eSIM: depois que o pedido é validado, o consultor cria o acesso do cliente ao Minha Claro Empresas, e é por lá
+  que ele ativa o eSIM no aparelho.
+- web_search serve só para conferir compatibilidade de aparelho com eSIM. Não escreva nada antes de pesquisar.
 - Linha que está no CPF de outra pessoa (ex.: da mãe): guarde em outro "titular: <quem é>" e siga; o consultor pede o
   documento do titular.
 - Entrega dos chips (portabilidade e linha nova): os chips vão SEMPRE para o endereço do CNPJ na Receita Federal. Quando
@@ -248,7 +256,8 @@ Pedido já feito (pós-venda)
   - CREDITO, ANTIFRAUDE, TERRITORIO: está em análise da Claro, etapa normal; avisamos quando andar.
   - BIOMETRIA: falta a validação de identidade do titular; o setor de validação manda o link e o vídeo com o passo a passo.
   - AGUARDANDO ASSINATURA: falta assinar o contrato que a Claro enviou.
-  - VALIDAÇÃO ESIM: o eSIM está em validação; quando liberar, o cliente recebe as instruções para ativar no aparelho.
+  - VALIDAÇÃO ESIM: o eSIM está em validação; quando liberar, o consultor cria o acesso ao Minha Claro Empresas, por onde o
+    cliente ativa o eSIM.
   - ENTREGA: os chips estão a caminho do endereço (5 a 20 dias úteis, geralmente antes). Não temos código de rastreio.
     Quando chegar, NÃO colocar no celular: avisar aqui, que pedimos a liberação da linha.
   - PORTABILIDADE EM ANDAMENTO ou TRATATIVA: a portabilidade está em andamento; vai chegar um SMS da Claro pedindo

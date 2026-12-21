@@ -67,8 +67,9 @@ test("pedido: modelo, fallback, esforço, ferramentas e estado no fim", async ()
   assert.deepEqual(p.output_config, { effort: "medium" });
   assert.equal(p.thinking, undefined);
   assert.equal(p.tool_choice, undefined);
-  assert.deepEqual(p.tools.map((t: { name: string }) => t.name), FERRAMENTAS.map((t) => t.name));
-  assert.deepEqual(p.tools.map((t: { name: string }) => t.name), ["salvar_ficha", "guardar_documento", "buscar_cep", "perguntar_opcoes", "pedir_humano", "ficha_completa", "consultar_pedido", "encerrar", "nao_responder"]);
+  assert.deepEqual(p.tools.map((t: { name: string }) => t.name), [...FERRAMENTAS.map((t) => t.name), "web_search"]);
+  assert.equal(p.tools.at(-1).type, "web_search_20260209");
+  assert.deepEqual(FERRAMENTAS.map((t) => t.name), ["salvar_ficha", "guardar_documento", "buscar_cep", "perguntar_opcoes", "pedir_humano", "ficha_completa", "consultar_pedido", "encerrar", "nao_responder"]);
   assert.equal(p.messages[0].role, "user");
   assert.equal(p.messages.at(-1).role, "system");
   assert.match(p.messages.at(-1).content, /segunda-feira a partir das 14h/);
@@ -517,4 +518,21 @@ test("§232 consultar_pedido: devolve a situação; sem CNPJ pede o CNPJ; sem pe
   e.d.statusPedido = async () => { throw new Error("rpc"); };
   await atender("c1", e.d);
   assert.equal((e.log.pedidos[1] as Record<string, any>).messages.at(-1).content[0].is_error, true);
+});
+
+test("§233 eSIM: fora do DDD 11 a 19 o estado avisa que é eSIM; dentro não", () => {
+  const base = { no_expediente: false, modo: "ligado", numeros_ensaio: [], max_respostas_noite: 40, agora_texto: "x", proximo_expediente: "y",
+    lead: null, mensagens: [] } as unknown as Contexto;
+  const fora = estadoTexto({ ...base, conversa: { telefone: "5521900000001", estado: "em_andamento", respostas_noite: 0 } } as unknown as Contexto, {});
+  assert.match(fora, /Chip físico só é entregue para DDD 11 a 19: com DDD 21/);
+  const dentro = estadoTexto({ ...base, conversa: { telefone: "5511900000001", estado: "em_andamento", respostas_noite: 0 } } as unknown as Contexto, {});
+  assert.doesNotMatch(dentro, /Chip físico só é entregue/);
+});
+
+test("§233 pause_turn da busca na internet: reenvia e responde", async () => {
+  const pausa: RespostaClaude = { stop_reason: "pause_turn", content: [{ type: "server_tool_use", id: "s1", name: "web_search", input: { query: "Zz eSIM" } }] };
+  const { d, log } = montar({ roteiro: [pausa, texto("Esse aparelho aceita eSIM.")] });
+  assert.equal(await atender("c1", d), "respondeu");
+  assert.equal(log.pedidos.length, 2);
+  assert.equal(log.enviados[0].texto, "Esse aparelho aceita eSIM.");
 });

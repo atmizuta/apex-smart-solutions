@@ -109,13 +109,17 @@ export const FERRAMENTAS = [
     input_schema: { type: "object", properties: { motivo: { type: "string", description: "Uma frase curta" } }, required: ["motivo"] } },
 ];
 
+// §233: busca na internet do próprio servidor da Anthropic (Opus 5.5: web_search_20260209), para conferir se o aparelho do
+// cliente aceita eSIM. No máximo 2 buscas por resposta.
+export const BUSCA_WEB = { type: "web_search_20260209", name: "web_search", max_uses: 2 };
+
 export function pedido(mensagens: unknown[]): Record<string, unknown> {
   return {
     model: MODELO, max_tokens: 16000,
     betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
     output_config: { effort: "medium" },
     system: [{ type: "text", text: SISTEMA, cache_control: { type: "ephemeral" } }],
-    tools: FERRAMENTAS, messages: mensagens,
+    tools: [...FERRAMENTAS, BUSCA_WEB], messages: mensagens,
   };
 }
 
@@ -183,6 +187,7 @@ export function estadoTexto(ctx: Contexto, ficha: Ficha): string {
   return [
     `Estado da conversa (sistema). Agora: ${ctx.agora_texto}.`,
     ddd ? `DDD do WhatsApp do cliente: ${ddd}${Number(ddd) >= 12 && Number(ddd) <= 19 ? " (tem oferta regional, DDD 12 a 19)" : " (sem oferta regional)"}.` : "DDD do cliente: desconhecido.",
+    ddd && (Number(ddd) < 11 || Number(ddd) > 19) ? `Chip físico só é entregue para DDD 11 a 19: com DDD ${ddd}, as linhas são eSIM (salve esim = true e confira se o aparelho é compatível).` : "",
     `Próximo atendimento dos consultores: ${ctx.proximo_expediente}.`,
     l ? `O cliente já está no nosso cadastro${dono ? `; consultor responsável: ${dono}` : "; ainda sem consultor responsável"}.`
       : ant.length ? "Cliente sem cadastro no painel, mas já conversou com a Apex por este WhatsApp." : "Cliente novo.",
@@ -191,7 +196,7 @@ export function estadoTexto(ctx: Contexto, ficha: Ficha): string {
     `Ficha até agora: ${JSON.stringify(ficha)}.`,
     `Falta: ${f.length ? f.join("; ") : "nada"}.`,
     `Situação da ficha: ${ctx.conversa.estado}.`,
-  ].join("\n");
+  ].filter(Boolean).join("\n");
 }
 
 export type Pergunta = { texto: string; opcoes: string[] };
@@ -395,6 +400,7 @@ async function rodar(ctx: Contexto, d: DepsAgente, ultimaId: string, extra?: str
     }
     if (r.stop_reason === "max_tokens") return await falhar(ctx, d, "max_tokens");
     msgs.push({ role: "assistant", content: r.content });   // conteúdo inteiro, sem editar (thinking preservado)
+    if (r.stop_reason === "pause_turn") continue;   // §233: a busca na internet do servidor pausou; reenviar continua de onde parou
     const usos = r.content.filter((b) => b.type === "tool_use");
     if (!usos.length) {
       texto = r.content.filter((b) => b.type === "text").map((b) => String(b.text ?? "").trim()).filter(Boolean).join("\n\n");
