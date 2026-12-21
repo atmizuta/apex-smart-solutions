@@ -116,6 +116,7 @@ function depsAgente(): DepsAgente {
     },
     registrarEnvio: async (c, wamid, texto, formato) => { await rpc("wa_registrar_envio", { p_conversa: c, p_wamid: wamid, p_texto: texto, p_formato: formato }); },
     aviso: async (chave, valor) => { await rpc("wa_aviso", { p_chave: chave, p_valor: valor }); },
+    statusPedido: (c) => rpc("wa_status_pedido", { p_conversa: c }),   // §232
     ms: () => Date.now(),
     log,
   };

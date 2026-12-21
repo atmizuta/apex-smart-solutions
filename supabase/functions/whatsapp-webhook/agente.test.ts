@@ -49,6 +49,7 @@ function montar(o: { ctx?: Partial<Contexto>; conversa?: Partial<Contexto["conve
     },
     async registrarEnvio(_c, _w, t, formato) { const e = log.enviados.find((x) => !x.formato); if (e) { e.formato = formato; if (t !== e.texto) e.gravado = t; } },
     async aviso(chave, valor) { log.avisos.push([chave, valor]); },
+    async statusPedido() { return { cnpj_conhecido: true, pedidos: [{ etapa: "ENTREGA (NEOCRM)", produtos: "80GB x1" }], bko: [], portabilidade: null }; },
     ms: () => 0,
     log: () => {},
   };
@@ -67,7 +68,7 @@ test("pedido: modelo, fallback, esforço, ferramentas e estado no fim", async ()
   assert.equal(p.thinking, undefined);
   assert.equal(p.tool_choice, undefined);
   assert.deepEqual(p.tools.map((t: { name: string }) => t.name), FERRAMENTAS.map((t) => t.name));
-  assert.deepEqual(p.tools.map((t: { name: string }) => t.name), ["salvar_ficha", "guardar_documento", "buscar_cep", "perguntar_opcoes", "pedir_humano", "ficha_completa", "encerrar", "nao_responder"]);
+  assert.deepEqual(p.tools.map((t: { name: string }) => t.name), ["salvar_ficha", "guardar_documento", "buscar_cep", "perguntar_opcoes", "pedir_humano", "ficha_completa", "consultar_pedido", "encerrar", "nao_responder"]);
   assert.equal(p.messages[0].role, "user");
   assert.equal(p.messages.at(-1).role, "system");
   assert.match(p.messages.at(-1).content, /segunda-feira a partir das 14h/);
@@ -498,4 +499,22 @@ test("v24 2ª retomada só para ficha a 1 ou 2 itens do pronto", async () => {
   const perto = montar({ ctx: { mensagens: parada() }, conversa: { ficha: { ...COMPLETA_PORT, cpf: undefined } }, roteiro: [texto("Falta só o CPF e a fatura.")] });
   assert.equal(await seguir("c1", perto.d, 2), "retomou");
   assert.match((perto.log.pedidos[0] as Record<string, any>).messages.at(-2).content[0].text, /última retomada/);
+});
+
+test("§232 consultar_pedido: devolve a situação; sem CNPJ pede o CNPJ; sem pedido manda confirmar", async () => {
+  const a = montar({ roteiro: [ferramenta("consultar_pedido", {}), texto("Seus chips estão a caminho.")] });
+  assert.equal(await atender("c1", a.d), "respondeu");
+  assert.match((a.log.pedidos[1] as Record<string, any>).messages.at(-1).content[0].content, /ENTREGA/);
+  const b = montar({ roteiro: [ferramenta("consultar_pedido", {}), texto("Qual o CNPJ?")] });
+  b.d.statusPedido = async () => ({ cnpj_conhecido: false });
+  await atender("c1", b.d);
+  assert.match((b.log.pedidos[1] as Record<string, any>).messages.at(-1).content[0].content, /Peça o CNPJ/);
+  const c = montar({ roteiro: [ferramenta("consultar_pedido", {}), texto("ok")] });
+  c.d.statusPedido = async () => ({ cnpj_conhecido: true, pedidos: [] });
+  await atender("c1", c.d);
+  assert.match((c.log.pedidos[1] as Record<string, any>).messages.at(-1).content[0].content, /Nenhum pedido/);
+  const e = montar({ roteiro: [ferramenta("consultar_pedido", {}), texto("ok")] });
+  e.d.statusPedido = async () => { throw new Error("rpc"); };
+  await atender("c1", e.d);
+  assert.equal((e.log.pedidos[1] as Record<string, any>).messages.at(-1).content[0].is_error, true);
 });

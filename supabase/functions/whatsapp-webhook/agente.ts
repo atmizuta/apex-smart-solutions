@@ -46,6 +46,7 @@ export type DepsAgente = {
   enviar(telefone: string, texto: string, opcoes?: string[]): Promise<string>;   // v19: opcoes = botões (até 3) ou lista (até 10)
   registrarEnvio(conversa: string, wamid: string, texto: string, formato: "texto" | "aviso" | "silencio"): Promise<void>;   // v24: silencio = decidiu não responder (não sai nada)
   aviso(chave: string, valor: unknown): Promise<void>;
+  statusPedido(conversa: string): Promise<unknown>;   // §232: andamento do pedido pelo CNPJ da conversa (só leitura)
   ms(): number;
   log(msg: string): void;
 };
@@ -100,6 +101,8 @@ export const FERRAMENTAS = [
     input_schema: { type: "object", properties: { motivo: { type: "string", description: "Uma frase curta, sem dados pessoais" } }, required: ["motivo"] } },
   { name: "ficha_completa", description: "Marca a ficha como pronta depois que o cliente confirmou o resumo. Recusa se faltar algo. Se só faltar a fatura ou o comprovante de residência e o cliente não conseguir mandar agora, use com_pendencia: true (fica pronta com pendência para o consultor).",
     input_schema: { type: "object", properties: { com_pendencia: { type: "boolean", description: "true só quando falta apenas fatura ou comprovante de residência e o cliente não consegue mandar agora" } } } },
+  { name: "consultar_pedido", description: "Consulta o andamento do pedido que o cliente JÁ fez (etapa no sistema, produtos, datas, portabilidade, devolução). Use quando o cliente perguntar do pedido, do chip, da portabilidade, da instalação ou da validação. Usa o CNPJ da ficha ou do cadastro.",
+    input_schema: { type: "object", properties: {} } },
   { name: "encerrar", description: "Encerra a conversa de venda: o cliente recusou ('agora não', 'não tenho interesse'), não é venda (pessoa física sem CNPJ, CNPJ baixado, mensagem por engano) ou se despediu. Depois, despeça-se numa frase curta, sem pergunta. Não haverá retomada automática.",
     input_schema: { type: "object", properties: { motivo: { type: "string", description: "Uma frase curta, sem dados pessoais" } }, required: ["motivo"] } },
   { name: "nao_responder", description: "Não manda mensagem nenhuma desta vez: resposta automática do cliente ('no momento não estou disponível'), ou só 'ok', 'obrigado', 'blz' depois que a ficha ficou pronta ou depois que você já se despediu. Depois de chamar, não escreva nada.",
@@ -326,6 +329,13 @@ async function executar(u: Bloco, ctx: Contexto, d: DepsAgente, ficha: Ficha): P
       await d.salvar(conversa, { ficha: f, alertas: alertas(f), estado: "pronto" });
       const pend = docs.length ? ` Diga também que o consultor vai pedir ${docs.join(" e ")} para subir o pedido.` : "";
       return { ficha: f, conteudo: `Ficha pronta. Diga numa frase que o consultor chama ${ctx.proximo_expediente} para confirmar os valores e finalizar.${pend} Não repita isso depois.` };
+    }
+    case "consultar_pedido": {
+      const s = await d.statusPedido(conversa).catch(() => null) as { cnpj_conhecido?: boolean; pedidos?: unknown[] } | null;
+      if (!s) return { ficha, conteudo: "A consulta do pedido não respondeu agora. Diga que vai deixar anotado para o consultor e chame pedir_humano.", erro: true };
+      if (!s.cnpj_conhecido) return { ficha, conteudo: "Não sei o CNPJ deste cliente. Peça o CNPJ da empresa, salve com salvar_ficha e consulte de novo." };
+      if (!s.pedidos?.length) return { ficha, conteudo: "Nenhum pedido encontrado para esse CNPJ nos últimos 6 meses. Confirme o CNPJ com o cliente; se estiver certo, chame pedir_humano." };
+      return { ficha, conteudo: `Situação (dados internos, explique em palavras simples, sem citar nomes de sistema): ${JSON.stringify(s)}` };
     }
     case "encerrar": {
       await d.salvar(conversa, { estado: "encerrada" });
