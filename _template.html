@@ -10558,6 +10558,8 @@ function waAjustarTexto(tx){
   tx.style.overflowY = tx.scrollHeight > max ? 'auto' : 'hidden';   // seta de rolagem só depois do limite
 }
 function waBalaoHtml(m){
+  // §231: o agente decidiu não responder (resposta automática, "ok" depois do pronto): nada saiu, só uma nota na conversa
+  if(m.formato === 'silencio') return `<div class="waDia">🤫 Assistente não respondeu: ${escapeHtml(String(m.texto || '').replace(/^\(sem resposta: |\)$/g, ''))}</div>`;
   const saudacao = m.formato === 'aviso' && m.autor === 'consultor';   // §226.3: saudação automática do WhatsApp Business do celular
   const autor = m.formato === 'aviso' && !saudacao ? 'agente' : (m.autor || 'cliente');
   const hist = m.origem === 'historico';

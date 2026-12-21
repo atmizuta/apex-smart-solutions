@@ -22,6 +22,8 @@ export type Ficha = {
   rua_receita?: string; numero_receita?: string;   // v21: rua e número da empresa, quando a Receita não tem
   plano?: string;   // §167.2: plano/combo escolhido, com quantidade e valor; o consultor confirma
   sem_comprovante?: boolean;
+  esim?: boolean;            // v24: todas as linhas em eSIM (chip virtual): não há entrega de chip
+  com_pendencia?: boolean;   // v24: ficou pronta faltando documento (fatura/comprovante); o servidor marca no ficha_completa
   documentos?: Documento[];
 };
 
@@ -124,6 +126,7 @@ export function aplicar(atual: Ficha, campos: unknown): { ficha: Ficha; erros: s
       case "numero_receita": { const s = texto(v, 1, 10); if (s) f.numero_receita = s; else erros.push("numero_receita: de 1 a 10 caracteres"); break; }
       case "entrega_receita": { if (typeof v === "boolean") f.entrega_receita = v; else erros.push("entrega_receita: true ou false"); break; }
       case "sem_comprovante": { if (typeof v === "boolean") f.sem_comprovante = v; else erros.push("sem_comprovante: true ou false"); break; }
+      case "esim": { if (typeof v === "boolean") f.esim = v; else erros.push("esim: true ou false"); break; }
       default: erros.push(`campo desconhecido: ${k}`);
     }
   }
@@ -155,7 +158,7 @@ export function faltando(f: Ficha): string[] {
     }
   }
   // §225: chip vai pelo correio na portabilidade e na linha nova; com fibra também, só confirma se a instalação é no mesmo endereço
-  const entregaChip = s.includes("moveis") && partes.some((p) => p.modalidade === "portabilidade" || p.modalidade === "nova");
+  const entregaChip = temEntregaChip(f);
   // v19: os chips vão sempre para o endereço da Receita; outro endereço só com comprovante de residência
   if (entregaChip) {
     if (f.entrega_receita === undefined) m.push("confirmar se os chips podem ir para o endereço do CNPJ na Receita");
@@ -201,14 +204,42 @@ export function receitaIncompleta(corpo: unknown): boolean {
   return !String(e.logradouro ?? "").trim() || !num || num === "SN" || /^0+$/.test(num);
 }
 
+// §225/v24: há chip para entregar pelo correio (portabilidade ou linha nova, sem ser eSIM)
+export function temEntregaChip(f: Ficha): boolean {
+  return (f.servicos ?? []).includes("moveis") && !f.esim
+    && (f.moveis?.partes ?? []).some((p) => p.modalidade === "portabilidade" || p.modalidade === "nova");
+}
+
+// v24 (decisão do Rafael, 21/12): fatura e comprovante de residência podem ficar como pendência se o cliente não conseguir
+// mandar na hora; a ficha vai para "pronto com pendência" e o consultor pega o documento. O resto continua obrigatório.
+export const ePendenciaDoc = (item: string) => /^(fatura|comprovante de residência)/.test(item);
+
 export function alertas(f: Ficha): string[] {
   const a: string[] = [];
-  if ((f.receita_incompleta || (f.entrega_receita === true && !f.endereco_receita)) && f.entrega_receita !== false && (!f.rua_receita || !f.numero_receita)) a.push("Endereço da Receita sem rua/número: confirmar com o cliente");
+  const entregaChip = temEntregaChip(f);
+  // v24: só avisa do endereço quando há chip para entregar (migração não entrega: era alerta falso)
+  if (entregaChip && (f.receita_incompleta || (f.entrega_receita === true && !f.endereco_receita)) && f.entrega_receita !== false && (!f.rua_receita || !f.numero_receita)) a.push("Endereço da Receita sem rua/número: confirmar com o cliente");
+  else if (entregaChip && f.entrega_receita === true && !f.endereco_receita) a.push("A Receita não respondeu: conferir o endereço de entrega no CNPJ antes de subir");
   const temMigracao = (f.moveis?.partes ?? []).some((p) => p.modalidade === "migracao");
   if (f.sem_comprovante && temMigracao) a.push("Migração sem fatura nem comprovante de recarga");
   if (f.cnpj_situacao === "NAO_ENCONTRADO") a.push("CNPJ não encontrado na Receita");
-  else if (f.cnpj_situacao && f.cnpj_situacao !== "ATIVA") a.push(`CNPJ ${f.cnpj_situacao} na Receita`);
+  else if (f.cnpj_situacao && f.cnpj_situacao !== "ATIVA") a.push(`CNPJ ${f.cnpj_situacao} na Receita: regularizar antes de subir`);
+  if (f.esim) a.push("eSIM: conferir se o aparelho aceita (modelo em outro)");
+  if (/titular/i.test(f.outro ?? "")) a.push("Linha em nome de outra pessoa: pedir o documento do titular (troca de titularidade)");
+  if (f.com_pendencia) for (const p of faltando(f).filter(ePendenciaDoc)) a.push(`Pendência: ${p}`);
   return a;
+}
+
+// v24: na hora do pronto, tira da ficha o que sobrou de caminhos abandonados (fibra cancelada, outro endereço desistido)
+export function limpar(f: Ficha): Ficha {
+  const g: Ficha = structuredClone(f);
+  const s = g.servicos ?? [];
+  const entregaChip = temEntregaChip(g);
+  if (!s.includes("fibra")) for (const k of ["velocidade", "fibra_mesmo_endereco", "cep_fibra", "numero_fibra", "endereco_fibra"] as const) delete g[k];
+  else if (g.fibra_mesmo_endereco) for (const k of ["cep_fibra", "numero_fibra", "endereco_fibra"] as const) delete g[k];
+  const usaCep = (entregaChip && g.entrega_receita === false) || (!entregaChip && s.includes("fibra"));
+  if (!usaCep) for (const k of ["cep", "numero_endereco", "endereco"] as const) delete g[k];
+  return g;
 }
 
 export function adicionarDocumento(f: Ficha, d: Documento): Ficha {

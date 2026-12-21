@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="apex-build" content="eb17fe50a581">
+<meta name="apex-build" content="0e5ae67d6199">
 <title>Painel de Clientes — APEX</title>
 <!-- 24/09/2026: favicon = triângulo do logo original da Apex (recortado de "Identidade Visual Apex Claro/assets/apex.png",
      192px, fundo transparente). Arquivo separado (public_html/favicon.png) em vez de embutido: o Chrome não mostrava
@@ -10558,6 +10558,8 @@ function waAjustarTexto(tx){
   tx.style.overflowY = tx.scrollHeight > max ? 'auto' : 'hidden';   // seta de rolagem só depois do limite
 }
 function waBalaoHtml(m){
+  // §231: o agente decidiu não responder (resposta automática, "ok" depois do pronto): nada saiu, só uma nota na conversa
+  if(m.formato === 'silencio') return `<div class="waDia">🤫 Assistente não respondeu: ${escapeHtml(String(m.texto || '').replace(/^\(sem resposta: |\)$/g, ''))}</div>`;
   const saudacao = m.formato === 'aviso' && m.autor === 'consultor';   // §226.3: saudação automática do WhatsApp Business do celular
   const autor = m.formato === 'aviso' && !saudacao ? 'agente' : (m.autor || 'cliente');
   const hist = m.origem === 'historico';

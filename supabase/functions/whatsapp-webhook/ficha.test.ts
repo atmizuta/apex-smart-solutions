@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { adicionarDocumento, alertas, aplicar, cnpjValido, cpfValido, enderecoDaReceita, faltando, receitaIncompleta } from "./ficha.ts";
+import { adicionarDocumento, alertas, aplicar, cnpjValido, cpfValido, enderecoDaReceita, faltando, limpar, receitaIncompleta, temEntregaChip } from "./ficha.ts";
 import type { Ficha } from "./ficha.ts";
 
 const CNPJ = "11222333000181", CPF = "52998224725";
@@ -75,7 +75,7 @@ test("fibra: velocidade, endereço e CNH obrigatória", () => {
 
 test("outro interesse pede descrição; alertas de CNPJ", () => {
   assert.deepEqual(faltando({ ...base, servicos: ["outro"] }), ["descrição do interesse"]);
-  assert.deepEqual(alertas({ ...base, cnpj_situacao: "BAIXADA" }), ["CNPJ BAIXADA na Receita"]);
+  assert.deepEqual(alertas({ ...base, cnpj_situacao: "BAIXADA" }), ["CNPJ BAIXADA na Receita: regularizar antes de subir"]);
   assert.deepEqual(alertas({ ...base, cnpj_situacao: "NAO_ENCONTRADO" }), ["CNPJ não encontrado na Receita"]);
   assert.deepEqual(alertas({ ...base, cnpj_situacao: "ATIVA" }), []);
 });
@@ -157,4 +157,27 @@ test("v22 entrega na Receita sem endereço conhecido: pede rua e número", () =>
   assert.deepEqual(faltando(p), ["rua e número do endereço da empresa (a Receita não tem ou não respondeu)"]);
   assert.deepEqual(alertas(p), ["Endereço da Receita sem rua/número: confirmar com o cliente"]);
   assert.deepEqual(faltando({ ...p, endereco_receita: "Rua Zz, 10, Centro, Cidade Zz/ZZ" }), []);
+});
+
+test("v24 eSIM: sem entrega de chip nem endereço; alerta para conferir o aparelho", () => {
+  const f: Ficha = { servicos: ["moveis"], moveis: { total: 1, partes: [{ modalidade: "nova", quantidade: 1 }] }, esim: true };
+  assert.equal(temEntregaChip(f), false);
+  assert.ok(!faltando(f).some((x) => /endereço|Receita/.test(x)));
+  assert.ok(alertas(f).includes("eSIM: conferir se o aparelho aceita (modelo em outro)"));
+  assert.equal(aplicar({}, { esim: "sim" }).erros.length, 1);
+});
+
+test("v24 alertas: migração não avisa endereço; Receita não consultada avisa; titular de outra pessoa", () => {
+  const mig: Ficha = { servicos: ["moveis"], moveis: { total: 1, partes: [{ modalidade: "migracao", quantidade: 1 }] }, receita_incompleta: true };
+  assert.deepEqual(alertas(mig), []);
+  const nova: Ficha = { servicos: ["moveis"], moveis: { total: 1, partes: [{ modalidade: "nova", quantidade: 1 }] }, entrega_receita: true, rua_receita: "Rua Zz", numero_receita: "1" };
+  assert.ok(alertas(nova).includes("A Receita não respondeu: conferir o endereço de entrega no CNPJ antes de subir"));
+  assert.ok(alertas({ outro: "linha no CPF do titular, a mãe" }).some((x) => /titularidade/.test(x)));
+});
+
+test("v24 limpar: tira fibra cancelada e CEP de entrega quando vai para a Receita", () => {
+  const f = limpar({ servicos: ["moveis"], moveis: { total: 1, partes: [{ modalidade: "nova", quantidade: 1 }] }, entrega_receita: true, velocidade: "800", cep: "00000001", numero_endereco: "1", cep_fibra: "00000002" });
+  assert.equal(f.velocidade, undefined); assert.equal(f.cep, undefined); assert.equal(f.cep_fibra, undefined); assert.equal(f.entrega_receita, true);
+  const g = limpar({ servicos: ["fibra"], velocidade: "800", cep: "00000001", numero_endereco: "1" });
+  assert.equal(g.cep, "00000001");
 });
