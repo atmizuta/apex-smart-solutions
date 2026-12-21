@@ -200,6 +200,22 @@ try{
   p.querySelector('[data-wa-voltar]').click();
   eq(waEstado.sel, null, 'computador: ‹ fecha direto');
 
+  // ==== §230: computador com cara de WhatsApp Web (estado vazio, ficha lateral, caixa que cresce) ====
+  assert(document.getElementById('waConversa').querySelector('.waEscolha'), 'sem conversa: estado vazio "Escolha uma conversa"');
+  p.querySelector('[data-wa-conv="b"]').click();
+  await espera(40);
+  p.querySelector('[data-wa-ver-ficha]').click();
+  assert(p.querySelector('.waFicha').open, 'computador: botão Ficha abre o painel lateral');
+  await waCarregarConversa('b');
+  assert(p.querySelector('.waFicha').open, 'ficha lateral continua aberta depois da atualização de 10 s');
+  p.querySelector('[data-wa-ver-ficha]').click();
+  assert(!p.querySelector('.waFicha').open, 'computador: botão Ficha fecha o painel');
+  const tx = p.querySelector('#waTexto');
+  Object.defineProperty(tx, 'scrollHeight', { configurable: true, get: () => 300 }); waAjustarTexto(tx);
+  eq([tx.style.height, tx.style.overflowY], ['156px', 'auto'], 'computador: caixa cresce até ~6 linhas e depois rola');
+  Object.defineProperty(tx, 'scrollHeight', { configurable: true, get: () => 70 }); waAjustarTexto(tx);
+  eq([tx.style.height, tx.style.overflowY], ['70px', 'hidden'], 'computador: caixa acompanha o texto');
+
   // ==== erro no banco não quebra a tela ====
   waAplicarPermissao();
   window.__rpcRespostas.wa_painel_conversas = { data: null, error: { message: 'x' } };
