@@ -152,7 +152,7 @@ try{
   assert(vh.includes('data-dc-vinc="189"') && vh.includes('value="p1"') && vh.includes('Ana &lt;Teste&gt;'), 'vínculo: seletor com perfis escapados');
   eq(dcVinculoHtml([], []), '', 'sem pendências: nada');
 
-  // ==== §231: reciclar o mailing ====
+  // ==== §234: reciclar o mailing ====
   const rcLinhas = [
     { campanha: 'apex', origem: 'auto', status: 'gerado', pedido_em: '2026-12-18T14:00:00Z', concluido_em: '2026-12-18T14:03:00Z', carga_origem: 'CARGA-A (3)', carga_nova: 'CARGA-A <4>', contatos: 27090, erro: null },
     { campanha: 'campinas', origem: 'botao', status: 'conferindo', pedido_em: '2026-12-18T15:00:00Z', concluido_em: null, carga_origem: null, carga_nova: null, contatos: null, erro: null },
@@ -160,16 +160,16 @@ try{
   const rcAtivas = [{ campanha: 'apex', carga: 'CARGA-A <4>', visto_em: '2026-12-18T14:07:00Z' }];
   currentUser = { id: 'a1', nome: 'Admin Teste', username: 'adm', role: 'admin', operacao: 'apex' };
   const rcA = rcHtml(rcLinhas, rcAtivas);
-  assert(rcA.includes('data-rc-pedir="apex"') && rcA.includes('data-rc-pedir="campinas"'), '§231 admin vê os dois botões');
-  assert(rcA.includes('CARGA-A &lt;4&gt;') && !rcA.includes('CARGA-A <4>'), '§231 nome da carga escapado');
-  assert(rcA.includes('27.090 contatos') && rcA.includes('a partir de CARGA-A (3)') && rcA.includes('automático'), '§231 último resultado com origem, contatos e quem pediu');
-  assert(/data-rc-pedir="campinas"[^>]*disabled/.test(rcA) && !/data-rc-pedir="apex"[^>]*disabled/.test(rcA), '§231 botão travado só enquanto a campanha tem pedido na fila');
-  assert(rcA.includes('o robô ainda não viu'), '§231 campanha sem memória avisa');
+  assert(rcA.includes('data-rc-pedir="apex"') && rcA.includes('data-rc-pedir="campinas"'), '§234 admin vê os dois botões');
+  assert(rcA.includes('CARGA-A &lt;4&gt;') && !rcA.includes('CARGA-A <4>'), '§234 nome da carga escapado');
+  assert(rcA.includes('27.090 contatos') && rcA.includes('a partir de CARGA-A (3)') && rcA.includes('automático'), '§234 último resultado com origem, contatos e quem pediu');
+  assert(/data-rc-pedir="campinas"[^>]*disabled/.test(rcA) && !/data-rc-pedir="apex"[^>]*disabled/.test(rcA), '§234 botão travado só enquanto a campanha tem pedido na fila');
+  assert(rcA.includes('o robô ainda não viu'), '§234 campanha sem memória avisa');
   currentUser = { id: 'sc', nome: 'Supervisor Campinas Teste', username: 'supc', role: 'supervisor', operacao: 'campinas' };
   const rcS = rcHtml(rcLinhas, rcAtivas);
-  assert(rcS.includes('data-rc-pedir="campinas"') && !rcS.includes('data-rc-pedir="apex"'), '§231 supervisor só vê a própria operação');
+  assert(rcS.includes('data-rc-pedir="campinas"') && !rcS.includes('data-rc-pedir="apex"'), '§234 supervisor só vê a própria operação');
   currentUser = { id: 'c1', nome: 'Consultor Teste', username: 'cons', role: 'consultor' };
-  eq(rcHtml(rcLinhas, rcAtivas), '', '§231 consultor não vê o cartão de reciclagem');
+  eq(rcHtml(rcLinhas, rcAtivas), '', '§234 consultor não vê o cartão de reciclagem');
 
   // ==== TASK 3: permissão, carga e eventos ====
   const respostasOk = () => {

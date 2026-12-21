@@ -2,7 +2,7 @@
 // Spec: docs/superpowers/specs/2026-11-24-whatsapp-agente-noturno-design.md (seções 4 e 6).
 // Claude Opus 5.5: thinking sempre adaptativo (não mandar "thinking"), tool_choice forçado dá 400 (fica auto),
 // sem prefill; conferir stop_reason antes de usar content. Fallback do servidor para recusa: fallbacks "default".
-import { adicionarDocumento, alertas, aplicar, faltando } from "./ficha.ts";
+import { adicionarDocumento, alertas, aplicar, ePendenciaDoc, faltando, limpar } from "./ficha.ts";
 import type { Ficha, TipoDoc } from "./ficha.ts";
 import { chaveTelefone } from "./telefone.ts";
 import { SISTEMA } from "./prompt.ts";
@@ -44,8 +44,9 @@ export type DepsAgente = {
   noExpediente(): Promise<boolean>;
   ultimaDoCliente(conversa: string): Promise<string | null>;
   enviar(telefone: string, texto: string, opcoes?: string[]): Promise<string>;   // v19: opcoes = botões (até 3) ou lista (até 10)
-  registrarEnvio(conversa: string, wamid: string, texto: string, formato: "texto" | "aviso"): Promise<void>;
+  registrarEnvio(conversa: string, wamid: string, texto: string, formato: "texto" | "aviso" | "silencio"): Promise<void>;   // v24: silencio = decidiu não responder (não sai nada)
   aviso(chave: string, valor: unknown): Promise<void>;
+  statusPedido(conversa: string): Promise<unknown>;   // §232: andamento do pedido pelo CNPJ da conversa (só leitura)
   ms(): number;
   log(msg: string): void;
 };
@@ -79,6 +80,7 @@ const CAMPOS_FICHA = {
     outro: { type: "string", description: "Descrição do outro interesse" },
     plano: { type: "string", description: "Plano ou combo que o cliente escolheu, com quantidade e valor" },
     sem_comprovante: { type: "boolean", description: "true quando o cliente da migração não tem fatura nem comprovante de recarga" },
+    esim: { type: "boolean", description: "true quando todas as linhas serão eSIM (chip virtual): não há entrega de chip, nem endereço nem comprovante" },
   },
 };
 
@@ -97,9 +99,19 @@ export const FERRAMENTAS = [
     input_schema: { type: "object", properties: { texto: { type: "string", description: "A mensagem inteira, terminando na pergunta" }, opcoes: { type: "array", items: { type: "string" }, description: "De 2 a 10 opções curtas" } }, required: ["texto", "opcoes"] } },
   { name: "pedir_humano", description: "Passa a conversa para um consultor no próximo atendimento (reclamação, cancelamento, problema técnico, irritação, pedido de pessoa ou assunto fora de vendas).",
     input_schema: { type: "object", properties: { motivo: { type: "string", description: "Uma frase curta, sem dados pessoais" } }, required: ["motivo"] } },
-  { name: "ficha_completa", description: "Marca a ficha como pronta depois que o cliente confirmou o resumo. Recusa se faltar algo.",
+  { name: "ficha_completa", description: "Marca a ficha como pronta depois que o cliente confirmou o resumo. Recusa se faltar algo. Se só faltar a fatura ou o comprovante de residência e o cliente não conseguir mandar agora, use com_pendencia: true (fica pronta com pendência para o consultor).",
+    input_schema: { type: "object", properties: { com_pendencia: { type: "boolean", description: "true só quando falta apenas fatura ou comprovante de residência e o cliente não consegue mandar agora" } } } },
+  { name: "consultar_pedido", description: "Consulta o andamento do pedido que o cliente JÁ fez (etapa no sistema, produtos, datas, portabilidade, devolução). Use quando o cliente perguntar do pedido, do chip, da portabilidade, da instalação ou da validação. Usa o CNPJ da ficha ou do cadastro.",
     input_schema: { type: "object", properties: {} } },
+  { name: "encerrar", description: "Encerra a conversa de venda: o cliente recusou ('agora não', 'não tenho interesse'), não é venda (pessoa física sem CNPJ, CNPJ baixado, mensagem por engano) ou se despediu. Depois, despeça-se numa frase curta, sem pergunta. Não haverá retomada automática.",
+    input_schema: { type: "object", properties: { motivo: { type: "string", description: "Uma frase curta, sem dados pessoais" } }, required: ["motivo"] } },
+  { name: "nao_responder", description: "Não manda mensagem nenhuma desta vez: resposta automática do cliente ('no momento não estou disponível'), ou só 'ok', 'obrigado', 'blz' depois que a ficha ficou pronta ou depois que você já se despediu. Depois de chamar, não escreva nada.",
+    input_schema: { type: "object", properties: { motivo: { type: "string", description: "Uma frase curta" } }, required: ["motivo"] } },
 ];
+
+// §233: busca na internet do próprio servidor da Anthropic (Opus 5.5: web_search_20260209), para conferir se o aparelho do
+// cliente aceita eSIM. No máximo 2 buscas por resposta.
+export const BUSCA_WEB = { type: "web_search_20260209", name: "web_search", max_uses: 2 };
 
 export function pedido(mensagens: unknown[]): Record<string, unknown> {
   return {
@@ -107,7 +119,7 @@ export function pedido(mensagens: unknown[]): Record<string, unknown> {
     betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
     output_config: { effort: "medium" },
     system: [{ type: "text", text: SISTEMA, cache_control: { type: "ephemeral" } }],
-    tools: FERRAMENTAS, messages: mensagens,
+    tools: [...FERRAMENTAS, BUSCA_WEB], messages: mensagens,
   };
 }
 
@@ -142,7 +154,7 @@ function textoCliente(m: Msg, anexada: boolean): string {
 export function montarMensagens(ctx: Contexto, midias: Map<string, string>): { role: string; content: unknown }[] {
   const out: { role: string; content: unknown }[] = [];
   for (const m of ctx.mensagens) {
-    if (m.formato === "aviso") continue;   // aviso fixo de falha: não é conversa (e não pode fechar o histórico com assistant)
+    if (m.formato === "aviso" || m.formato === "silencio") continue;   // aviso fixo de falha e "não respondi": não são conversa
     if (m.autor === "cliente") {
       const partes: unknown[] = [];
       const b64 = midias.get(m.id);
@@ -175,6 +187,7 @@ export function estadoTexto(ctx: Contexto, ficha: Ficha): string {
   return [
     `Estado da conversa (sistema). Agora: ${ctx.agora_texto}.`,
     ddd ? `DDD do WhatsApp do cliente: ${ddd}${Number(ddd) >= 12 && Number(ddd) <= 19 ? " (tem oferta regional, DDD 12 a 19)" : " (sem oferta regional)"}.` : "DDD do cliente: desconhecido.",
+    ddd && (Number(ddd) < 11 || Number(ddd) > 19) ? `Chip físico só é entregue para DDD 11 a 19: com DDD ${ddd}, as linhas são eSIM (salve esim = true e confira se o aparelho é compatível).` : "",
     `Próximo atendimento dos consultores: ${ctx.proximo_expediente}.`,
     l ? `O cliente já está no nosso cadastro${dono ? `; consultor responsável: ${dono}` : "; ainda sem consultor responsável"}.`
       : ant.length ? "Cliente sem cadastro no painel, mas já conversou com a Apex por este WhatsApp." : "Cliente novo.",
@@ -183,7 +196,7 @@ export function estadoTexto(ctx: Contexto, ficha: Ficha): string {
     `Ficha até agora: ${JSON.stringify(ficha)}.`,
     `Falta: ${f.length ? f.join("; ") : "nada"}.`,
     `Situação da ficha: ${ctx.conversa.estado}.`,
-  ].join("\n");
+  ].filter(Boolean).join("\n");
 }
 
 export type Pergunta = { texto: string; opcoes: string[] };
@@ -199,7 +212,7 @@ export function corpoMensagem(telefone: string, texto: string, opcoes?: string[]
   return { ...base, type: "interactive", interactive: { type: opcoes.length <= 3 ? "button" : "list", body: { text: texto }, action } };
 }
 
-async function enviarTexto(ctx: Contexto, d: DepsAgente, texto: string, formato: "texto" | "aviso", opcoes?: string[]): Promise<boolean> {
+async function enviarTexto(ctx: Contexto, d: DepsAgente, texto: string, formato: "texto" | "aviso" | "silencio", opcoes?: string[]): Promise<boolean> {
   if (await d.noExpediente()) return false;   // abriu o expediente enquanto pensava: o consultor assume
   try {
     let wamid: string, gravado = texto;
@@ -238,7 +251,7 @@ async function falhar(ctx: Contexto, d: DepsAgente, motivo: string): Promise<str
   return "falha";
 }
 
-type Saida = { ficha: Ficha; conteudo: string; erro?: boolean; pergunta?: Pergunta };
+type Saida = { ficha: Ficha; conteudo: string; erro?: boolean; pergunta?: Pergunta; silencio?: string };
 
 async function executar(u: Bloco, ctx: Contexto, d: DepsAgente, ficha: Ficha): Promise<Saida> {
   const conversa = ctx.conversa.id;
@@ -313,9 +326,29 @@ async function executar(u: Bloco, ctx: Contexto, d: DepsAgente, ficha: Ficha): P
     }
     case "ficha_completa": {
       const l = faltando(ficha);
-      if (l.length) return { ficha, conteudo: `Ainda não: falta ${l.join("; ")}.`, erro: true };
-      await d.salvar(conversa, { estado: "pronto" });
-      return { ficha, conteudo: `Ficha pronta. Diga que o consultor chama ${ctx.proximo_expediente} para confirmar os valores e finalizar.` };
+      const duro = l.filter((x) => !ePendenciaDoc(x)), docs = l.filter(ePendenciaDoc);
+      if (duro.length) return { ficha, conteudo: `Ainda não: falta ${l.join("; ")}.`, erro: true };
+      // v24: falta só documento (fatura/comprovante): pede primeiro; se o cliente não conseguir, fica pronta com pendência
+      if (docs.length && inp.com_pendencia !== true) return { ficha, conteudo: `Falta ${docs.join("; ")}. Peça ao cliente; se ele não conseguir mandar agora, chame ficha_completa com com_pendencia: true.`, erro: true };
+      const f = limpar(docs.length ? { ...ficha, com_pendencia: true } : ficha);
+      await d.salvar(conversa, { ficha: f, alertas: alertas(f), estado: "pronto" });
+      const pend = docs.length ? ` Diga também que o consultor vai pedir ${docs.join(" e ")} para subir o pedido.` : "";
+      return { ficha: f, conteudo: `Ficha pronta. Diga numa frase que o consultor chama ${ctx.proximo_expediente} para confirmar os valores e finalizar.${pend} Não repita isso depois.` };
+    }
+    case "consultar_pedido": {
+      const s = await d.statusPedido(conversa).catch(() => null) as { cnpj_conhecido?: boolean; pedidos?: unknown[] } | null;
+      if (!s) return { ficha, conteudo: "A consulta do pedido não respondeu agora. Diga que vai deixar anotado para o consultor e chame pedir_humano.", erro: true };
+      if (!s.cnpj_conhecido) return { ficha, conteudo: "Não sei o CNPJ deste cliente. Peça o CNPJ da empresa, salve com salvar_ficha e consulte de novo." };
+      if (!s.pedidos?.length) return { ficha, conteudo: "Nenhum pedido encontrado para esse CNPJ nos últimos 6 meses. Confirme o CNPJ com o cliente; se estiver certo, chame pedir_humano." };
+      return { ficha, conteudo: `Situação (dados internos, explique em palavras simples, sem citar nomes de sistema): ${JSON.stringify(s)}` };
+    }
+    case "encerrar": {
+      await d.salvar(conversa, { estado: "encerrada" });
+      return { ficha, conteudo: "Encerrada. Se ainda não se despediu, despeça-se numa frase curta, sem pergunta; se já se despediu, chame nao_responder." };
+    }
+    case "nao_responder": {
+      const motivo = String(inp.motivo ?? "").replace(/[?[\]]/g, "").trim().slice(0, 120) || "nada a responder";
+      return { ficha, conteudo: "Ok, nada sai desta vez.", silencio: motivo };
     }
     default:
       return { ficha, conteudo: `ferramenta desconhecida: ${u.name}`, erro: true };
@@ -350,6 +383,7 @@ async function rodar(ctx: Contexto, d: DepsAgente, ultimaId: string, extra?: str
   const inicio = d.ms();
   let texto = "";
   let pergunta: Pergunta | undefined;
+  let silencio: string | undefined;
   for (let volta = 0; ; volta++) {
     if (volta >= MAX_VOLTAS || d.ms() - inicio > PRAZO_MS) return await falhar(ctx, d, "voltas");
     let r: RespostaClaude;
@@ -366,19 +400,31 @@ async function rodar(ctx: Contexto, d: DepsAgente, ultimaId: string, extra?: str
     }
     if (r.stop_reason === "max_tokens") return await falhar(ctx, d, "max_tokens");
     msgs.push({ role: "assistant", content: r.content });   // conteúdo inteiro, sem editar (thinking preservado)
+    if (r.stop_reason === "pause_turn") continue;   // §233: a busca na internet do servidor pausou; reenviar continua de onde parou
     const usos = r.content.filter((b) => b.type === "tool_use");
     if (!usos.length) {
       texto = r.content.filter((b) => b.type === "text").map((b) => String(b.text ?? "").trim()).filter(Boolean).join("\n\n");
       break;
     }
     const resultados: unknown[] = [];
+    let erroNaVolta = false;
     for (const u of usos) {
       const s = await executar(u, ctx, d, ficha);
       ficha = s.ficha;
       if (s.pergunta) pergunta = s.pergunta;
+      if (s.silencio) silencio = s.silencio;
+      if (s.erro) erroNaVolta = true;
       resultados.push({ type: "tool_result", tool_use_id: u.id, content: s.conteudo, ...(s.erro ? { is_error: true } : {}) });
     }
+    // v24 (custo): a mensagem com botões ou o silêncio já decidem a resposta; outra volta do modelo só serviria para ele
+    // "não escrever mais nada". Com erro em alguma ferramenta, o modelo precisa ver o erro: segue o laço.
+    if ((pergunta || silencio) && !erroNaVolta) break;
     msgs.push({ role: "user", content: resultados });   // todos os resultados numa mensagem só
+  }
+  if (silencio && !pergunta) {   // v24: nada sai; grava o "não respondi" para o tick não voltar à mesma mensagem
+    if ((await d.ultimaDoCliente(conversa)) !== ultimaId) return "nova_mensagem";
+    await d.registrarEnvio(conversa, `sem-envio-${conversa}-${d.ms()}`, `(sem resposta: ${silencio})`, "silencio");
+    return "silencio";
   }
   if (pergunta) texto = pergunta.texto;   // v19: a mensagem com opções é a resposta inteira
   if (!texto) { await d.adiar(conversa); return "sem_texto"; }
@@ -401,6 +447,7 @@ export async function atender(conversa: string, d: DepsAgente, esperado?: string
   if (esperado && ultima.id !== esperado) return "nova_mensagem";
   if (!(await d.travar(conversa))) return "travada";
   try {
+    if (c.estado === "encerrada") { await d.salvar(conversa, { estado: "em_andamento" }); c.estado = "em_andamento"; }   // v24: o cliente voltou
     if (c.respostas_noite >= ctx.max_respostas_noite) {
       await d.salvar(conversa, { estado: "precisa_humano", motivo: "limite de respostas da noite" });
       await enviarTexto(ctx, d, `Anotei tudo por aqui. Um consultor fala com você ${ctx.proximo_expediente}.`, "texto");
@@ -435,13 +482,15 @@ export async function atender(conversa: string, d: DepsAgente, esperado?: string
 // O banco escolhe quem (wa_followup_pendentes: em andamento, última mensagem nossa, dentro da janela de 24 h da Meta, de dia)
 // e já conta a retomada; aqui só confere de novo e responde pelo mesmo caminho do atendimento.
 export const MAX_RETOMADAS = 2;
+export const MAX_FALTA_2A_RETOMADA = 2;   // v24: a 2ª retomada (manhã seguinte) só sai para ficha a 1 ou 2 itens do pronto
 export function avisoRetomada(n: number): string {
   return [
-    "[Aviso do sistema, não é mensagem do cliente] O cliente não responde desde a sua última mensagem, faz algumas horas.",
-    "Mande agora UMA mensagem curta de retomada (1 a 2 frases): pergunte com leveza se ele conseguiu ver, se ficou alguma dúvida ou se podem continuar de onde pararam, lembrando em poucas palavras o próximo passo.",
-    "Não cobre, não pressione, não diga que ele sumiu ou demorou e não repita a mensagem anterior. Se ajudar, use perguntar_opcoes (ex.: Vamos continuar / Tenho uma dúvida / Agora não).",
+    "[Aviso do sistema, não é mensagem do cliente] O cliente não respondeu à sua última pergunta faz algumas horas.",
+    "Mande UMA mensagem curta (1 a 2 frases) que repita a pergunta que ficou sem resposta, com as mesmas opções em perguntar_opcoes se havia opções, e traga um dado concreto que ajude a decidir (o valor do plano em conversa, ou o que falta para a ficha ficar pronta).",
+    "Não use 'Conseguiu ver?' nem 'Vamos continuar' sozinhos. Não cobre, não pressione, não diga que ele sumiu ou demorou.",
+    "Se o cliente já tinha recusado, se despedido, ou a última mensagem dele foi resposta automática, chame nao_responder.",
     n >= MAX_RETOMADAS
-      ? "Esta é a última retomada: deixe a porta aberta, dizendo que fica à disposição quando ele quiser continuar."
+      ? "Esta é a última retomada: diga o que falta para a ficha ficar pronta e deixe a porta aberta."
       : "Esta é a primeira retomada.",
   ].join(" ");
 }
@@ -454,7 +503,8 @@ export async function seguir(conversa: string, d: DepsAgente, n: number): Promis
   if (c.silenciosa) return "silencio";
   if (c.estado !== "em_andamento") return "estado";
   if (c.respostas_noite >= ctx.max_respostas_noite) return "limite";
-  const conversaReal = ctx.mensagens.filter((m) => m.formato !== "aviso");
+  if (n >= MAX_RETOMADAS && faltando(c.ficha ?? {}).length > MAX_FALTA_2A_RETOMADA) return "longe_do_pronto";
+  const conversaReal = ctx.mensagens.filter((m) => m.formato !== "aviso" && m.formato !== "silencio");
   if (conversaReal.at(-1)?.autor !== "agente") return "nao_e_nossa";   // o cliente ou o consultor falou: não é retomada
   const doCliente = conversaReal.filter((m) => m.autor === "cliente").at(-1);
   if (!doCliente) return "sem_cliente";

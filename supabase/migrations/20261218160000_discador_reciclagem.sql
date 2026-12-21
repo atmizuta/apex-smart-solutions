@@ -1,4 +1,4 @@
--- §231 (18/12/2026, pedido do Rafael): reciclar o mailing do discador (Campinas e São Paulo) quando a campanha
+-- §234 (18/12/2026, pedido do Rafael): reciclar o mailing do discador (Campinas e São Paulo) quando a campanha
 -- aparece "Finalizado" no ProContact — botões na aba Discador + conferência automática do robô a cada 15 min.
 -- O robô (apex-robo-procontact, src/reciclar*.js) fala com o banco pela Edge ingest-reciclagem (token do discador).
 begin;

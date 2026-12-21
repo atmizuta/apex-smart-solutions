@@ -166,6 +166,8 @@ try{
   const sd = waBalaoHtml({ autor: 'consultor', formato: 'aviso', texto: 'Olá, seja bem vindo', em: agora });
   assert(sd.includes('Saudação automática') && !sd.includes('Assistente'), 'saudação automática do celular com rótulo próprio (não "Assistente")');
   assert(waBalaoHtml({ autor: 'agente', formato: 'aviso', texto: 'Tive um problema', em: agora }).includes('Assistente'), 'aviso de falha do agente segue como Assistente');
+  const naoResp = waBalaoHtml({ autor: 'agente', formato: 'silencio', texto: '(sem resposta: resposta automática)', em: agora });
+  assert(naoResp.includes('Assistente não respondeu: resposta automática') && !naoResp.includes('waBalao'), '§231: "não respondi" vira nota, não balão');
   eq(p.querySelector('[data-wa-enviar] .waEnviarTxt') && p.querySelector('[data-wa-enviar] .waEnviarTxt').textContent, 'Enviar', 'botão volta a "Enviar" (texto do celular preservado com o ícone)');
   assert(p.querySelector('[data-wa-enviar] .waEnviarIco'), 'botão de enviar tem o ícone de seta');
   waSelecionar(null);

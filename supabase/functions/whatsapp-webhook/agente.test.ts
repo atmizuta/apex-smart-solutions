@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { atender, atrasadasNoFim, avisoRetomada, corpoMensagem, estadoTexto, FERRAMENTAS, MODELO, seguir } from "./agente.ts";
+import { atender, atrasadasNoFim, avisoRetomada, corpoMensagem, estadoTexto, FERRAMENTAS, montarMensagens, MODELO, seguir } from "./agente.ts";
 import type { Contexto, DepsAgente, Msg, RespostaClaude, Salvar } from "./agente.ts";
 
 const CNPJ = "11222333000181";
@@ -49,6 +49,7 @@ function montar(o: { ctx?: Partial<Contexto>; conversa?: Partial<Contexto["conve
     },
     async registrarEnvio(_c, _w, t, formato) { const e = log.enviados.find((x) => !x.formato); if (e) { e.formato = formato; if (t !== e.texto) e.gravado = t; } },
     async aviso(chave, valor) { log.avisos.push([chave, valor]); },
+    async statusPedido() { return { cnpj_conhecido: true, pedidos: [{ etapa: "ENTREGA (NEOCRM)", produtos: "80GB x1" }], bko: [], portabilidade: null }; },
     ms: () => 0,
     log: () => {},
   };
@@ -66,8 +67,9 @@ test("pedido: modelo, fallback, esforço, ferramentas e estado no fim", async ()
   assert.deepEqual(p.output_config, { effort: "medium" });
   assert.equal(p.thinking, undefined);
   assert.equal(p.tool_choice, undefined);
-  assert.deepEqual(p.tools.map((t: { name: string }) => t.name), FERRAMENTAS.map((t) => t.name));
-  assert.deepEqual(p.tools.map((t: { name: string }) => t.name), ["salvar_ficha", "guardar_documento", "buscar_cep", "perguntar_opcoes", "pedir_humano", "ficha_completa"]);
+  assert.deepEqual(p.tools.map((t: { name: string }) => t.name), [...FERRAMENTAS.map((t) => t.name), "web_search"]);
+  assert.equal(p.tools.at(-1).type, "web_search_20260209");
+  assert.deepEqual(FERRAMENTAS.map((t) => t.name), ["salvar_ficha", "guardar_documento", "buscar_cep", "perguntar_opcoes", "pedir_humano", "ficha_completa", "consultar_pedido", "encerrar", "nao_responder"]);
   assert.equal(p.messages[0].role, "user");
   assert.equal(p.messages.at(-1).role, "system");
   assert.match(p.messages.at(-1).content, /segunda-feira a partir das 14h/);
@@ -148,7 +150,7 @@ test("ficha_completa: recusa se falta algo; marca pronto quando completa", async
   const completa = { nome: "Zz Teste", cpf: "52998224725", cnpj: CNPJ, email: "zz@exemplo.com.br", telefone_contato: "00900000009", servicos: ["outro" as const], outro: "Zz quer TV", endereco_receita: "Rua Zz, 1" };
   const b = montar({ conversa: { ficha: completa }, roteiro: [ferramenta("ficha_completa", {}), texto("Prontinho!")] });
   assert.equal(await atender("c1", b.d), "respondeu");
-  assert.deepEqual(b.log.salvos, [{ estado: "pronto" }]);
+  assert.deepEqual(b.log.salvos, [{ ficha: completa, alertas: [], estado: "pronto" }]);
 });
 
 test("guardar_documento: só foto/PDF desta conversa", async () => {
@@ -374,7 +376,7 @@ test("v21 Receita sem rua/número: marca na ficha, avisa o agente e grava o aler
   await atender("c1", d);
   assert.equal(log.salvos[0].ficha?.receita_incompleta, true);
   assert.match((log.pedidos[1] as Record<string, any>).messages.at(-1).content[0].content, /rua_receita e numero_receita/);
-  const { d: d2, log: l2 } = montar({ conversa: { ficha: { cnpj: CNPJ, entrega_receita: true } } });
+  const { d: d2, log: l2 } = montar({ conversa: { ficha: { cnpj: CNPJ, entrega_receita: true, servicos: ["moveis"], moveis: { total: 1, partes: [{ modalidade: "nova", quantidade: 1 }] } } } });
   d2.dadosCnpj = async () => ({ situacao: "ATIVA", endereco: "ZZ BAIRRO, CIDADE ZZ/ZZ, CEP 00000-000", incompleto: true });
   await atender("c1", d2);
   assert.equal(l2.salvos[0].ficha?.receita_incompleta, true);
@@ -429,4 +431,108 @@ test("retomada: erro do modelo fica quieto (sem o aviso de falha ao cliente)", a
   const { d, log } = montar({ ctx: { mensagens: parada() }, roteiro: [new Error("500"), new Error("500")] });
   assert.equal(await seguir("c1", d, 1), "falha");
   assert.equal(log.enviados.length, 0);
+});
+
+// v24: pronta com pendência, encerrar, não responder, botões sem segunda volta, ficha limpa, 2ª retomada só perto do pronto
+const COMPLETA_PORT = { nome: "Zz Teste", cpf: "52998224725", cnpj: CNPJ, email: "zz@exemplo.com.br", telefone_contato: "00900000009",
+  servicos: ["moveis" as const], moveis: { total: 1, partes: [{ modalidade: "portabilidade" as const, quantidade: 1, numeros: ["00900000001"] }] },
+  entrega_receita: true, endereco_receita: "Rua Zz, 1, Centro, Cidade Zz/ZZ" };
+
+test("v24 ficha_completa: só falta a fatura → pede primeiro; com_pendencia → pronta com alerta de pendência", async () => {
+  const a = montar({ conversa: { ficha: COMPLETA_PORT }, roteiro: [ferramenta("ficha_completa", {}), texto("Consegue mandar a fatura?")] });
+  await atender("c1", a.d);
+  assert.match((a.log.pedidos[1] as Record<string, any>).messages.at(-1).content[0].content, /com_pendencia/);
+  assert.equal(a.log.salvos.length, 0);
+  const b = montar({ conversa: { ficha: COMPLETA_PORT }, roteiro: [ferramenta("ficha_completa", { com_pendencia: true }), texto("Pronto!")] });
+  assert.equal(await atender("c1", b.d), "respondeu");
+  assert.equal(b.log.salvos[0].estado, "pronto");
+  assert.equal(b.log.salvos[0].ficha?.com_pendencia, true);
+  assert.deepEqual(b.log.salvos[0].alertas, ["Pendência: fatura das linhas da portabilidade"]);
+  const c = montar({ conversa: { ficha: { ...COMPLETA_PORT, cpf: undefined } }, roteiro: [ferramenta("ficha_completa", { com_pendencia: true }), texto("Falta o CPF.")] });
+  await atender("c1", c.d);
+  assert.equal(c.log.salvos.length, 0, "com_pendencia não libera o que não é documento");
+});
+
+test("v24 ficha_completa limpa o que sobrou (fibra cancelada, CEP de endereço desistido)", async () => {
+  const ficha = { ...COMPLETA_PORT, servicos: ["moveis" as const], velocidade: "600" as const, cep_fibra: "00000001", cep: "00000002", numero_endereco: "9",
+    documentos: [{ mensagem_id: "d1", tipo: "fatura" as const }] };
+  const b = montar({ conversa: { ficha }, roteiro: [ferramenta("ficha_completa", {}), texto("Pronto!")] });
+  await atender("c1", b.d);
+  const f = b.log.salvos.find((s) => s.estado === "pronto")!.ficha!;   // antes, o CEP sem endereço é completado e gravado
+  assert.equal(f.velocidade, undefined); assert.equal(f.cep_fibra, undefined); assert.equal(f.cep, undefined); assert.equal(f.numero_endereco, undefined);
+});
+
+test("v24 encerrar: estado encerrada; cliente volta a escrever → em_andamento", async () => {
+  const a = montar({ roteiro: [ferramenta("encerrar", { motivo: "não tem interesse" }), texto("Tudo bem, obrigado!")] });
+  await atender("c1", a.d);
+  assert.deepEqual(a.log.salvos[0], { estado: "encerrada" });
+  const b = montar({ conversa: { estado: "encerrada" } });
+  await atender("c1", b.d);
+  assert.deepEqual(b.log.salvos[0], { estado: "em_andamento" });
+});
+
+test("v24 nao_responder: nada sai, grava o silêncio e não chama o modelo de novo", async () => {
+  const { d, log } = montar({ roteiro: [ferramenta("nao_responder", { motivo: "resposta automática?" })] });
+  const gravados: [string, string][] = [];
+  d.registrarEnvio = async (_c, _w, t, formato) => { gravados.push([t, formato]); };
+  assert.equal(await atender("c1", d), "silencio");
+  assert.equal(log.pedidos.length, 1);
+  assert.equal(log.enviados.length, 0);
+  assert.deepEqual(gravados, [["(sem resposta: resposta automática)", "silencio"]]);
+});
+
+test("v24 botões: a mensagem sai sem uma segunda chamada ao modelo", async () => {
+  const { d, log } = montar({ roteiro: [ferramenta("perguntar_opcoes", { texto: "Vai trazer seu número?", opcoes: ["Trazer meu número", "Linha nova"] })] });
+  assert.equal(await atender("c1", d), "respondeu");
+  assert.equal(log.pedidos.length, 1);
+  assert.equal(log.enviados[0].texto, "Vai trazer seu número?");
+});
+
+test("v24 silêncio gravado não vai para o modelo como fala do assistente", () => {
+  const ctx = { mensagens: [msg("w1", "cliente", "oi"), msg("s1", "agente", "(sem resposta: x)", { formato: "silencio" }), msg("w2", "cliente", "voltei")] } as unknown as Contexto;
+  const m = montarMensagens(ctx, new Map());
+  assert.equal(m.filter((x) => x.role === "assistant").length, 0);
+});
+
+test("v24 2ª retomada só para ficha a 1 ou 2 itens do pronto", async () => {
+  const longe = montar({ ctx: { mensagens: parada() } });
+  assert.equal(await seguir("c1", longe.d, 2), "longe_do_pronto");
+  const perto = montar({ ctx: { mensagens: parada() }, conversa: { ficha: { ...COMPLETA_PORT, cpf: undefined } }, roteiro: [texto("Falta só o CPF e a fatura.")] });
+  assert.equal(await seguir("c1", perto.d, 2), "retomou");
+  assert.match((perto.log.pedidos[0] as Record<string, any>).messages.at(-2).content[0].text, /última retomada/);
+});
+
+test("§232 consultar_pedido: devolve a situação; sem CNPJ pede o CNPJ; sem pedido manda confirmar", async () => {
+  const a = montar({ roteiro: [ferramenta("consultar_pedido", {}), texto("Seus chips estão a caminho.")] });
+  assert.equal(await atender("c1", a.d), "respondeu");
+  assert.match((a.log.pedidos[1] as Record<string, any>).messages.at(-1).content[0].content, /ENTREGA/);
+  const b = montar({ roteiro: [ferramenta("consultar_pedido", {}), texto("Qual o CNPJ?")] });
+  b.d.statusPedido = async () => ({ cnpj_conhecido: false });
+  await atender("c1", b.d);
+  assert.match((b.log.pedidos[1] as Record<string, any>).messages.at(-1).content[0].content, /Peça o CNPJ/);
+  const c = montar({ roteiro: [ferramenta("consultar_pedido", {}), texto("ok")] });
+  c.d.statusPedido = async () => ({ cnpj_conhecido: true, pedidos: [] });
+  await atender("c1", c.d);
+  assert.match((c.log.pedidos[1] as Record<string, any>).messages.at(-1).content[0].content, /Nenhum pedido/);
+  const e = montar({ roteiro: [ferramenta("consultar_pedido", {}), texto("ok")] });
+  e.d.statusPedido = async () => { throw new Error("rpc"); };
+  await atender("c1", e.d);
+  assert.equal((e.log.pedidos[1] as Record<string, any>).messages.at(-1).content[0].is_error, true);
+});
+
+test("§233 eSIM: fora do DDD 11 a 19 o estado avisa que é eSIM; dentro não", () => {
+  const base = { no_expediente: false, modo: "ligado", numeros_ensaio: [], max_respostas_noite: 40, agora_texto: "x", proximo_expediente: "y",
+    lead: null, mensagens: [] } as unknown as Contexto;
+  const fora = estadoTexto({ ...base, conversa: { telefone: "5521900000001", estado: "em_andamento", respostas_noite: 0 } } as unknown as Contexto, {});
+  assert.match(fora, /Chip físico só é entregue para DDD 11 a 19: com DDD 21/);
+  const dentro = estadoTexto({ ...base, conversa: { telefone: "5511900000001", estado: "em_andamento", respostas_noite: 0 } } as unknown as Contexto, {});
+  assert.doesNotMatch(dentro, /Chip físico só é entregue/);
+});
+
+test("§233 pause_turn da busca na internet: reenvia e responde", async () => {
+  const pausa: RespostaClaude = { stop_reason: "pause_turn", content: [{ type: "server_tool_use", id: "s1", name: "web_search", input: { query: "Zz eSIM" } }] };
+  const { d, log } = montar({ roteiro: [pausa, texto("Esse aparelho aceita eSIM.")] });
+  assert.equal(await atender("c1", d), "respondeu");
+  assert.equal(log.pedidos.length, 2);
+  assert.equal(log.enviados[0].texto, "Esse aparelho aceita eSIM.");
 });

@@ -20,7 +20,7 @@ declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
 const GRAPH = "https://graph.facebook.com/v23.0";   // confirmar a versão na etapa 0
 const BUCKET = "wa-documentos";
 const MAX_MIDIA = 10 * 1024 * 1024;
-const ESPERA_RAJADA_MS = 8000;
+const ESPERA_RAJADA_MS = 15000;   // v24: era 8 s; quem manda 2 mensagens seguidas recebia 2 respostas
 const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "application/pdf": "pdf", "audio/ogg": "ogg" };
 
 const env = (k: string) => Deno.env.get(k) ?? "";
@@ -116,6 +116,7 @@ function depsAgente(): DepsAgente {
     },
     registrarEnvio: async (c, wamid, texto, formato) => { await rpc("wa_registrar_envio", { p_conversa: c, p_wamid: wamid, p_texto: texto, p_formato: formato }); },
     aviso: async (chave, valor) => { await rpc("wa_aviso", { p_chave: chave, p_valor: valor }); },
+    statusPedido: (c) => rpc("wa_status_pedido", { p_conversa: c }),   // §232
     ms: () => Date.now(),
     log,
   };
