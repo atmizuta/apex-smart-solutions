@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="apex-build" content="a69abbade8f1">
+<meta name="apex-build" content="5c5dc31c4259">
 <title>Painel de Clientes — APEX</title>
 <!-- 24/09/2026: favicon = triângulo do logo original da Apex (recortado de "Identidade Visual Apex Claro/assets/apex.png",
      192px, fundo transparente). Arquivo separado (public_html/favicon.png) em vez de embutido: o Chrome não mostrava
@@ -1931,6 +1931,194 @@
   .chModal .chChecks input{width:auto;}
   @media (max-width:640px){ .chModal .chGrade{grid-template-columns:1fr;} }
 </style>
+<style id="waStyles">
+  /* §226: aba WhatsApp — conversas do 97617 (lista à esquerda, conversa à direita). Só tokens. */
+  .waArea{display:grid;grid-template-columns:360px minmax(0,1fr);background:var(--c-branco);border-radius:var(--radius-lg);overflow:hidden;height:calc(100vh - 220px);min-height:440px;box-shadow:inset 0 0 0 1px var(--c-linha);}
+  .waLado{display:flex;flex-direction:column;min-height:0;background:var(--c-papel);box-shadow:inset -1px 0 0 var(--c-linha);}
+  .waBusca{margin:var(--space-3) var(--space-3) var(--space-2);width:auto;}
+  #waFiltros{margin:0 var(--space-3) var(--space-2);flex-wrap:wrap;}
+  .waLista{flex:1;min-height:0;overflow-y:auto;padding:0 8px var(--space-3);}
+  .waItem{position:relative;display:block;width:100%;padding:9px 10px;border:0;border-radius:var(--radius-lg);background:none;font:inherit;text-align:left;color:var(--c-grafite);cursor:pointer;}
+  .waItem:hover,.waItem.sel{background:var(--c-branco);}
+  .waItem.sel::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:3px;background:var(--c-sinal);}
+  .waItemTopo{display:flex;gap:var(--space-2);align-items:baseline;justify-content:space-between;}
+  .waItemTopo b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .waItemTopo time{flex:none;font-size:var(--fs-xs);color:var(--muted);font-variant-numeric:tabular-nums;}
+  .waItem small{display:block;font-size:var(--fs-sm);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .waItem.waAguarda time{color:var(--c-sinal);font-weight:700;}
+  .waSelos{display:flex;gap:4px;margin-top:4px;}
+  .waVazio{margin:var(--space-6) auto;color:var(--muted);font-size:var(--fs-sm);text-align:center;}
+  .waConversa{display:flex;flex-direction:column;min-height:0;min-width:0;}
+  .waTopo{display:flex;gap:var(--space-3);align-items:center;justify-content:space-between;flex-wrap:wrap;padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--c-linha);}
+  .waTopo b{display:block;font-size:var(--fs-md);}
+  .waTopo small{color:var(--muted);font-size:var(--fs-sm);}
+  .waTopoAcoes{display:flex;gap:var(--space-2);align-items:center;flex-wrap:wrap;}
+  .waAviso{margin:var(--space-2) var(--space-4) 0;padding:var(--space-2) var(--space-3);background:var(--c-papel);border-left:3px solid var(--c-sinal);font-size:var(--fs-sm);}
+  .waMsgs{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:var(--space-4) var(--space-5);background:var(--c-papel);}
+  /* §226.2: cada autor com cor e lado próprios — cliente à esquerda (branco), assistente à direita (rosa com faixa vermelha), consultor à direita (grafite) */
+  .waBalao{max-width:68%;padding:9px 13px 7px;border-radius:12px;background:var(--c-branco);font-size:var(--fs-base);line-height:1.45;align-self:flex-start;border:1px solid var(--c-linha);border-top-left-radius:3px;}
+  .waBalao.wa-agente,.waBalao.wa-consultor{align-self:flex-end;border-top-left-radius:12px;border-top-right-radius:3px;}
+  .waBalao.wa-agente{background:var(--c-rosa);border:0;border-left:4px solid var(--c-sinal);}
+  .waBalao.wa-consultor{background:var(--c-grafite);color:var(--c-branco);border:0;}
+  .waBalao.waHist{opacity:.7;border-style:dashed;}
+  .waBalao p{margin:2px 0;word-break:break-word;}
+  .waRot{display:block;font-size:var(--fs-xs);font-weight:700;letter-spacing:.02em;margin-bottom:2px;color:var(--muted);}
+  .wa-agente .waRot{color:var(--c-sinal);}
+  .wa-consultor .waRot,.wa-consultor time{color:var(--c-cinza-claro);}
+  .waBalao time{display:block;text-align:right;font-size:var(--fs-xs);color:var(--muted);margin-top:3px;}
+  .waDia{align-self:center;padding:3px 12px;border-radius:999px;background:var(--c-branco);color:var(--muted);font-size:var(--fs-xs);font-weight:600;border:1px solid var(--c-linha);}
+  .waEnviar{flex:none;display:flex;gap:var(--space-2);align-items:flex-end;padding:var(--space-3) var(--space-4);border-top:1px solid var(--c-linha);background:var(--c-branco);}
+  .waTopo,.waAviso,.waFicha{flex:none;}
+  .waEnviar .btn{flex:none;width:auto;min-width:96px;height:46px;}
+  .waEnviar textarea{flex:1 1 auto;min-width:200px;width:100%;height:46px;min-height:46px;max-height:140px;resize:vertical;font:inherit;padding:9px 12px;border:1px solid var(--c-linha);border-radius:var(--radius-lg);}
+  .waEnviar textarea:focus{outline:2px solid var(--c-sinal);outline-offset:-1px;}
+  .waOpcoes{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 2px;}
+  .waOpcao{padding:3px 10px;border:1px solid var(--c-sinal);border-radius:999px;color:var(--c-sinal);font-size:var(--fs-xs);font-weight:600;background:var(--c-branco);}
+  .waFicha{border-top:1px solid var(--c-linha);padding:var(--space-2) var(--space-4);max-height:40%;overflow-y:auto;}
+  .waFicha summary{cursor:pointer;font-weight:600;font-size:var(--fs-sm);}
+  @media (max-width: 768px){ .waArea{grid-template-columns:1fr;height:auto;} .waLista{max-height:45vh;} .waMsgs{max-height:60vh;} .waBalao{max-width:90%;} }
+  .waVoltar{display:none;}
+  /* §229: peças só do celular (avatar, menu ⋮, ficha em painel de baixo, ícone de enviar); no computador ficam escondidas */
+  .waAv,.waMais,.waVerFicha,.waFichaFundo,.waEnviarIco,.waTopo.waSoCel{display:none;}
+  .waItemTxt{display:block;min-width:0;}
+  /* §230 (21/12, pedido do Rafael): no computador, cara de WhatsApp Web e uma rolagem só. A página para de rolar nesta aba:
+     .appBody vira uma coluna de 100vh e a área de conversas fica com o espaço que sobra (flex, sem calc chutado); só a lista
+     e as mensagens rolam. O celular (≤ 768 px, §229) não muda. */
+  @media (min-width:769px){
+    body:has(#panel-whatsapp.active) .appBody{height:100vh;min-height:0;display:flex;flex-direction:column;}
+    body:has(#panel-whatsapp.active) .pageHead{flex:none;display:flex;align-items:baseline;gap:var(--space-4);flex-wrap:wrap;padding:var(--space-4) var(--space-8) var(--space-3);}
+    body:has(#panel-whatsapp.active) .pageHead .pageKicker{display:none;}
+    body:has(#panel-whatsapp.active) .pageHead h1{font-size:var(--fs-xl);}
+    body:has(#panel-whatsapp.active) .pageHead p{margin:0;font-size:var(--fs-sm);}
+    body:has(#panel-whatsapp.active) #appMain{flex:1;min-height:0;display:flex;flex-direction:column;padding-top:var(--space-4);padding-bottom:var(--space-5);}
+    body:has(#panel-whatsapp.active) #pdBanner{display:none !important;}   /* as pendências seguem no menu e nas outras abas */
+    body:has(#panel-whatsapp.active) .footNote{display:none;}   /* a nota de rodapé fica fora da coluna de 100vh e fazia a página rolar */
+    body:has(#panel-whatsapp.active) :is(.vdFab,#cdBotao,#apexMindBubble){display:none !important;}   /* tampavam a barra de digitar */
+    #panel-whatsapp.active{flex:1;min-height:0;display:flex;flex-direction:column;}
+    .waArea{flex:1;height:auto;min-height:0;grid-template-columns:clamp(250px,30%,380px) minmax(0,1fr);box-shadow:var(--shadow-sm),inset 0 0 0 1px var(--c-linha);}
+    /* lista */
+    .waLado{background:var(--c-branco);}
+    .waBusca{flex:none;margin:var(--space-3);padding:10px 16px 10px 42px;border:0;border-radius:999px;font-size:var(--fs-base);background:var(--c-papel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23666' stroke-width='1.5' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E") no-repeat 15px center / 17px;}
+    .waBusca:focus{outline:2px solid var(--c-sinal);outline-offset:-2px;}
+    #waFiltros{flex:none;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0;padding:0 var(--space-3) var(--space-3);}
+    #waFiltros::-webkit-scrollbar{display:none;}
+    #waFiltros .filterPill{flex:none;white-space:nowrap;}
+    .waLista{padding:0;border-top:1px solid var(--c-linha);}
+    .waItem{display:flex;gap:var(--space-3);align-items:center;padding:10px var(--space-4);border-radius:0;border-bottom:1px solid var(--c-linha);}
+    .waItem:hover{background:var(--c-papel);}
+    .waItem.sel{background:var(--c-rosa);}
+    .waItem.sel::before{top:0;bottom:0;border-radius:0;}
+    .waAv{display:flex;flex:none;align-items:center;justify-content:center;width:46px;height:46px;border-radius:50%;background:var(--c-rosa);color:var(--c-carmim);font-weight:700;font-size:var(--fs-md);text-transform:uppercase;}
+    .waItem.sel .waAv{background:var(--c-branco);}
+    .waItemTxt{flex:1;}
+    /* conversa */
+    .waConversa{position:relative;background:var(--c-papel);}
+    .waConversa > .waVazio{margin:auto;font-size:var(--fs-md);}
+    .waConversa > .waEscolha::before{content:"💬";display:block;font-size:52px;margin-bottom:var(--space-3);}
+    .waTopo{flex-wrap:nowrap;justify-content:flex-start;gap:var(--space-3);padding:10px var(--space-4);background:var(--c-branco);}
+    .waTopo .waAv{width:40px;height:40px;font-size:var(--fs-sm);}
+    .waTopoNome{flex:1;min-width:0;}
+    .waTopoNome b,.waTopoNome small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .waTopoAcoes{flex:none;flex-wrap:nowrap;}
+    .waVerFicha{display:inline-flex;}
+    .waAviso{margin:0;padding:6px var(--space-4);border-left:0;border-bottom:1px solid var(--c-linha);background:var(--c-rosa);font-size:var(--fs-sm);}
+    .waMsgs{padding:var(--space-4) clamp(var(--space-4),4%,var(--space-10));}
+    .waBalao{max-width:65%;}
+    /* barra de digitar como a do WhatsApp Web: caixa arredondada que cresce e botão redondo */
+    .waEnviar{align-items:flex-end;padding:var(--space-3) var(--space-4);background:var(--c-papel);}
+    .waEnviar textarea{min-width:0;height:46px;min-height:46px;max-height:156px;resize:none;overflow-y:hidden;border:0;border-radius:23px;padding:12px 18px;line-height:22px;background:var(--c-branco);box-shadow:var(--shadow-sm);}
+    .waEnviar .btn{width:46px;min-width:46px;height:46px;padding:0;border-radius:50%;}
+    .waEnviarTxt{display:none;}
+    .waEnviarIco{display:block;width:20px;height:20px;}
+    /* ficha do pedido: painel à direita (como os dados do contato do WhatsApp Web); a conversa encolhe e continua visível */
+    .waFicha{border:0;padding:0;max-height:none;}
+    .waFicha:not([open]){display:none;}
+    .waFicha[open]{position:absolute;top:65px;right:0;bottom:0;width:360px;z-index:2;overflow-y:auto;padding:0 var(--space-4) var(--space-4);background:var(--c-branco);border-left:1px solid var(--c-linha);}
+    .waFicha > summary{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;margin:0 calc(-1 * var(--space-4)) var(--space-3);padding:var(--space-3) var(--space-4);background:var(--c-branco);border-bottom:1px solid var(--c-linha);font-size:var(--fs-md);list-style:none;}
+    .waFicha > summary::-webkit-details-marker{display:none;}
+    .waFicha > summary::after{content:"×";font-size:24px;line-height:1;color:var(--muted);}
+    /* com a ficha aberta: o cabeçalho segue com a largura toda (a ficha começa abaixo dele, ~65 px), o resto da conversa
+       abre espaço para ela e a lista estreita um pouco para sobrar conversa */
+    .waConversa:has(.waFicha[open]) > :not(.waTopo):not(.waFicha){margin-right:360px;}
+    .waArea:has(.waFicha[open]){grid-template-columns:clamp(220px,22%,300px) minmax(0,1fr);}
+  }
+  @media (min-width:769px) and (max-width:1100px){ .waConversa:has(.waFicha[open]) > :not(.waTopo):not(.waFicha){margin-right:0;} .waFicha[open]{box-shadow:var(--shadow-lg);} }   /* tela estreita: a ficha passa por cima */
+</style>
+<style id="celularStyles">
+  /* §227 (19/12/2026, pedido do Rafael: "arrume todo o layout para o painel ficar acessível no celular"). Só tela estreita;
+     o computador não muda. Medido abrindo cada aba a 390 px: o que estragava era coisa mais larga que a tela empurrando a
+     página para o lado (faixas de sub-abas, tabelas e a lista do WhatsApp). */
+  @media (max-width:768px){
+    /* faixas de sub-abas (Meus leads, Renovação, Pedidos, BKO…): uma linha que rola para o lado, sem espremer o texto */
+    .kbSeg{display:flex;max-width:100%;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
+    .kbSeg::-webkit-scrollbar{display:none;}
+    .kbSeg button{flex:none;white-space:nowrap;}
+    /* tabela larga rola dentro dela mesma, a página fica parada */
+    table.tbl,table.bmCalor{display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;}
+    /* campo com 16 px: o iPhone não dá zoom na página ao tocar no campo */
+    input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:16px;max-width:100%;}
+    main canvas,main img{max-width:100%;}
+    .panel{min-width:0;}
+    /* botões flutuantes menores e sem tampar o fim da página */
+    main{padding-bottom:150px;}
+    .vdFab{right:var(--space-4);bottom:84px;padding:10px 16px;}
+    #apexMindBubble,#cdBotao{right:var(--space-4);bottom:var(--space-4);width:52px;height:52px;}
+    #apexToasts{left:var(--space-4);right:var(--space-4);max-width:none;}
+    .auBanner{left:var(--space-4);right:var(--space-4);max-width:none;}
+    /* modal quase tela cheia */
+    .overlay{padding:var(--space-2);}
+    .modal{max-height:94vh;}
+    /* §229 WhatsApp igual ao app: a lista ocupa a tela abaixo da barra do topo e só ela rola; a conversa abre em tela
+       cheia por cima de tudo, com cabeçalho e barra de digitar presos e só as mensagens rolando. */
+    #panel-whatsapp.panel.apxPage{animation-fill-mode:backwards;}   /* sem transform no fim da animação: o position:fixed vale para a tela */
+    body:has(#panel-whatsapp.active) #pdBanner{display:none;}
+    body:has(#panel-whatsapp.active) main{padding:0;}
+    body:has(#panel-whatsapp.active){overflow:hidden;}   /* só a lista (ou a conversa) rola, a página fica parada */
+    #panel-whatsapp .waArea{position:fixed;top:var(--wa-topo,60px);left:0;right:0;bottom:0;z-index:30;display:block;height:auto;min-height:0;border-radius:0;box-shadow:none;}
+    .waLado{height:100%;min-width:0;box-shadow:none;background:var(--c-branco);}
+    .waBusca{flex:none;margin:var(--space-2) var(--space-3);padding:10px 16px;border:0;border-radius:999px;background:var(--c-papel);}
+    #waFiltros{flex:none;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0;padding:0 var(--space-3) var(--space-2);}
+    #waFiltros::-webkit-scrollbar{display:none;}
+    #waFiltros .filterPill{flex:none;white-space:nowrap;}
+    .waLista{max-height:none;padding:0;overscroll-behavior:contain;border-top:1px solid var(--c-linha);}
+    .waItem{display:flex;gap:var(--space-3);align-items:center;padding:10px var(--space-4);border-radius:0;border-bottom:1px solid var(--c-linha);}
+    .waItem.sel::before{display:none;}
+    .waAv{display:flex;flex:none;align-items:center;justify-content:center;width:48px;height:48px;border-radius:50%;background:var(--c-rosa);color:var(--c-carmim);font-weight:700;font-size:var(--fs-md);text-transform:uppercase;}
+    .waItemTxt{flex:1;}
+    .waItemTopo b{font-size:var(--fs-md);}
+    .waArea:not(.waAberta) .waConversa{display:none;}
+    .waArea.waAberta .waConversa{position:fixed;top:0;left:0;right:0;height:100dvh;z-index:44;display:flex;flex-direction:column;background:var(--c-papel);}
+    body:has(#panel-whatsapp.active .waAberta){overflow:hidden;}
+    body:has(#panel-whatsapp.active .waAberta) .mobileTopbar{display:none;}
+    /* com a conversa aberta, os botões flutuantes sairiam por cima do campo de resposta */
+    body:has(#panel-whatsapp.active .waAberta) :is(.vdFab,#cdBotao,#apexMindBubble){display:none !important;}
+    .waTopo,.waTopo.waSoCel{display:flex;flex:none;flex-wrap:nowrap;align-items:center;gap:var(--space-2);position:relative;padding:calc(var(--space-2) + env(safe-area-inset-top,0px)) var(--space-2) var(--space-2);background:var(--c-bordo);color:var(--c-branco);border:0;}
+    .waTopoNome{flex:1;min-width:0;}
+    .waTopoNome b,.waTopoNome small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .waTopo small{color:var(--c-cinza-claro);font-size:var(--fs-xs);}
+    .waTopo .waAv{width:38px;height:38px;font-size:var(--fs-sm);}
+    .waVoltar,.waMais{display:inline-flex;flex:none;align-items:center;justify-content:center;width:38px;height:38px;border:0;border-radius:50%;background:none;color:var(--c-branco);font-size:28px;line-height:1;cursor:pointer;}
+    .waMais{font-size:22px;}
+    .waTopoAcoes{display:none;position:absolute;right:var(--space-2);top:calc(100% - 4px);z-index:3;flex-direction:column;align-items:stretch;gap:var(--space-2);min-width:230px;padding:var(--space-3);background:var(--c-branco);color:var(--c-grafite);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);}
+    .waTopo.waMenuAberto .waTopoAcoes{display:flex;}
+    .waTopoAcoes .btn{width:100%;}
+    .waVerFicha{display:inline-flex;}
+    .waAviso{flex:none;margin:0;padding:6px var(--space-3);border-left:0;border-bottom:1px solid var(--c-linha);background:var(--c-rosa);font-size:var(--fs-xs);line-height:1.35;}
+    .waMsgs{flex:1;min-height:0;max-height:none;height:auto;padding:var(--space-3);overscroll-behavior:contain;}
+    .waBalao{max-width:86%;}
+    /* ficha do pedido: painel que sobe de baixo; toque fora fecha */
+    .waFicha{border:0;padding:0;max-height:none;}
+    .waFicha > summary{display:none;}
+    .waFicha[open]{position:fixed;left:0;right:0;bottom:0;z-index:46;max-height:78dvh;overflow-y:auto;background:var(--c-branco);border-radius:16px 16px 0 0;padding:var(--space-4) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom,0px));box-shadow:var(--shadow-lg);}
+    .waConversa:has(.waFicha[open]) .waFichaFundo{display:block;position:fixed;inset:0;z-index:45;background:rgba(20,10,10,.45);}
+    /* barra de digitar presa embaixo, como no app */
+    .waEnviar{flex:none;align-items:flex-end;gap:var(--space-2);padding:var(--space-2) var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom,0px));background:var(--c-papel);border-top:0;}
+    .waEnviar textarea{flex:1 1 auto;min-width:0;height:46px;min-height:46px;max-height:132px;resize:none;overflow-y:hidden;border:0;border-radius:23px;padding:12px 16px;line-height:22px;background:var(--c-branco);box-shadow:var(--shadow-sm);}
+    .waEnviar .btn{flex:none;width:46px;min-width:46px;height:46px;padding:0;border-radius:50%;}
+    .waEnviarTxt{display:none;}
+    .waEnviarIco{display:block;width:20px;height:20px;}
+  }
+</style>
 </head>
 <body>
 
@@ -2093,6 +2281,8 @@
       <button data-tab="biometria" id="tabBtnBiometria" data-sub="Biometria facial do cliente"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12h.01"/><path d="M15 12h.01"/><path d="M10 15.5c.6.4 1.3.6 2 .6s1.4-.2 2-.6"/><path d="M12 3a9 9 0 0 0-9 9v6.5A2.5 2.5 0 0 0 5.5 21h0A2.5 2.5 0 0 0 8 18.5v-1a4 4 0 0 1 8 0v1a2.5 2.5 0 0 0 2.5 2.5h0a2.5 2.5 0 0 0 2.5-2.5V12a9 9 0 0 0-9-9z"/></svg><span class="sbLabel">Biometria</span></button>
       <!-- §219: Chamados internos entre equipes (substitui a aba Troca de chip da §218: a troca de chip virou um tipo de chamado) -->
       <button data-tab="chamados" id="tabBtnChamados" data-sub="Chamados entre as equipes: troca de chip, dúvidas e mais"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8"/><path d="M8 13h5"/></svg><span class="sbLabel">Chamados</span></button>
+      <!-- §226: conversas do WhatsApp (97617): o que o assistente e a equipe falaram -->
+      <button data-tab="whatsapp" id="tabBtnWhatsapp" style="display:none" data-sub="Conversas do WhatsApp: o que o assistente e a equipe falaram"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-12.9 7.1L3 20l1.4-4.9A8.4 8.4 0 1 1 21 11.5z"/><path d="M9 10h6"/><path d="M9 13.5h4"/></svg><span class="sbLabel">WhatsApp</span></button>
       <div class="navGroupLabel">Consultas</div>
       <button type="button" class="navPai" data-nav-grupo="clientes" data-sub="Base de clientes, sócios, proposta e funil" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="sbLabel">Buscar clientes</span></button>
       <button data-tab="aparelhos" id="tabBtnAparelhos" data-sub="Preço do aparelho por plano, em 12x e 24x"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg><span class="sbLabel">Aparelhos</span></button>
@@ -2642,7 +2832,7 @@
         </div>
       </div>
       <div id="dcAvisos"></div>
-      <!-- §226: reciclar o mailing (botões + último resultado do robô) -->
+      <!-- §231: reciclar o mailing (botões + último resultado do robô) -->
       <div id="dcReciclar"></div>
       <div id="dcVinculo"></div>
       <div id="dcConteudo"></div>
@@ -3705,6 +3895,23 @@
           <div class="field chChecks" id="chEqAtivoLinha"><label><input type="checkbox" id="chEqAtivo" checked> Ativa (recebe chamados)</label></div>
           <div class="chAcoes"><button type="submit" class="btn">Salvar</button><button type="button" class="btn btn-outline" data-ch-fechar>Cancelar</button></div>
         </form></div></div></div>
+    </section>
+
+    <!-- WHATSAPP (18/12/2026, §226): conversas do 97617. Leitura só pelas funções wa_painel_* (tabelas wa_* fechadas). -->
+    <section class="panel" id="panel-whatsapp">
+      <div class="waArea">
+        <div class="waLado">
+          <input type="search" class="waBusca" id="waBusca" placeholder="Buscar nome ou telefone" aria-label="Buscar conversa" autocomplete="off">
+          <div class="filterPills" id="waFiltros" role="group" aria-label="Filtrar conversas">
+            <button type="button" class="filterPill active" data-wa-filtro="todas">Todas</button>
+            <button type="button" class="filterPill" data-wa-filtro="agente">Assistente respondeu</button>
+            <button type="button" class="filterPill" data-wa-filtro="humano">Precisa de humano</button>
+            <button type="button" class="filterPill" data-wa-filtro="pausadas">Pausadas</button>
+          </div>
+          <div class="waLista" id="waLista" aria-live="polite"></div>
+        </div>
+        <div class="waConversa" id="waConversa"><p class="waVazio waEscolha">Escolha uma conversa à esquerda.</p></div>
+      </div>
     </section>
 
     <!-- APARELHOS (03/12/2026, §182): tabela de preços por marca, modelo e plano, com 12x e 24x -->
@@ -5150,6 +5357,7 @@ document.getElementById('tabsNav').addEventListener('click', function(e){
   if(btn.dataset.tab === 'anotacoes') loadAnotacoes();
   if(btn.dataset.tab === 'aparelhos'){ if(apEstado.carregado) apRender(); else apCarregar(); }
   if(btn.dataset.tab === 'chamados') chAbrir();   // §219
+  if(btn.dataset.tab === 'whatsapp') waAbrir();   // §226
   if(btn.dataset.tab === 'pendencias') pdCarregar();
   if(btn.dataset.tab === 'biodev') bdEntrar();   // §215
   if(btn.dataset.tab === 'ajuda') ajAbrir();
@@ -5332,6 +5540,7 @@ function rnAplicarPermissao(){
   pdAplicarPermissao();
   bdAplicarPermissao();   // §215
   chAplicarPermissao();   // §219
+  waAplicarPermissao();   // §226
   document.getElementById('tabBtnRenovacao').style.display = rnPodeVer() ? 'inline-block' : 'none';
   const abaAtv = document.getElementById('rnAbaAtividade'); if(abaAtv) abaAtv.style.display = rnGestor() ? '' : 'none';   // §165: só admin/supervisor
   // §143.2: o time de renovação trabalha só pela aba Renovação (Busca e Agenda saem do menu dele)
@@ -10248,7 +10457,7 @@ const KB_URG_TITULO = { late: 'Retorno atrasado', hoje: 'Retorno hoje', fut: 'Re
 const WA_SELO = { pronto: ['apto', 'Pronto para subir'], em_andamento: ['', 'Em andamento'], precisa_humano: ['naoapto', 'Precisa de humano'] };
 const WA_SERVICO = { moveis: 'Linhas móveis', fibra: 'Internet fixa', outro: 'Outro interesse' };
 const WA_MODALIDADE = { portabilidade: 'Portabilidade', migracao: 'Migração', nova: 'Linha nova' };
-const WA_DOC = { fatura: 'Fatura', comprovante_recarga: 'Comprovante de recarga', cnh: 'CNH' };
+const WA_DOC = { fatura: 'Fatura', comprovante_recarga: 'Comprovante de recarga', cnh: 'CNH', comprovante_residencia: 'Comprovante de residência' };
 function kbWaSeloHtml(estado){
   const s = WA_SELO[estado];
   return s ? `<span class="badge${s[0] ? ' ' + s[0] : ''}" title="Atendido pelo assistente do WhatsApp fora do expediente">📱 ${s[1]}</span>` : '';
@@ -10261,9 +10470,16 @@ function kbWaFichaHtml(w){
   const partes = mv ? mv.partes.map(p => `${p.quantidade} ${WA_MODALIDADE[p.modalidade] || p.modalidade}${p.numeros && p.numeros.length ? ' (' + p.numeros.join(', ') + ')' : ''}`).join(' · ') : '';
   const vel = f.velocidade === 'mais' ? 'acima de 1 Giga' : f.velocidade === '1000' ? '1 Giga' : f.velocidade ? f.velocidade + ' Mega' : '';
   const linhas = [linha('Nome', f.nome), linha('CPF', f.cpf), linha('CNPJ', f.cnpj), linha('Serviço', (f.servicos || []).map(s => WA_SERVICO[s] || s).join(', '))];
+  if(f.email) linhas.push(linha('E-mail', f.email));
+  if(f.telefone_contato) linhas.push(linha('Telefone', f.telefone_contato));
   if(mv) linhas.push(linha('Linhas móveis', `${mv.total || '?'} no total${partes ? ': ' + partes : ''}`));
   if(vel) linhas.push(linha('Internet fixa', vel));
-  if(f.cep || f.numero_endereco) linhas.push(linha('Endereço', `CEP ${f.cep || '?'}, nº ${f.numero_endereco || '?'}`));
+  // §226: chips vão para o endereço da Receita; outro endereço só com comprovante. Fibra em qualquer endereço.
+  if(f.entrega_receita === true) linhas.push(linha('Entrega dos chips', 'Endereço da Receita' + (f.endereco_receita ? ': ' + f.endereco_receita : '')
+    + (f.rua_receita || f.numero_receita ? ` — rua e nº informados pelo cliente: ${f.rua_receita || '?'}, ${f.numero_receita || '?'}` : '')));
+  if(f.cep || f.numero_endereco) linhas.push(linha(f.entrega_receita === false ? 'Outro endereço' : 'Endereço', `CEP ${f.cep || '?'}, nº ${f.numero_endereco || '?'}${f.endereco ? ' — ' + f.endereco : ''}`));
+  if(f.fibra_mesmo_endereco === true) linhas.push(linha('Fibra', 'No mesmo endereço da entrega'));
+  else if(f.cep_fibra || f.numero_fibra) linhas.push(linha('Fibra', `CEP ${f.cep_fibra || '?'}, nº ${f.numero_fibra || '?'}${f.endereco_fibra ? ' — ' + f.endereco_fibra : ''}`));
   if(f.outro) linhas.push(linha('Interesse', f.outro));
   if(f.plano) linhas.push(linha('Plano escolhido', f.plano));
   const docs = (w.documentos || []).map(d => `<button type="button" class="btn btn-sm btn-outline" data-kb-wa-doc="${escapeHtml(d.caminho)}">${escapeHtml(WA_DOC[d.tipo] || 'Documento')}</button>`).join(' ');
@@ -10291,6 +10507,229 @@ async function kbAbrirWaDoc(caminho){
   const r = await sb.storage.from('wa-documentos').createSignedUrl(caminho, 300);
   if(r.error || !r.data){ mostrarAviso('Não foi possível abrir o documento.', 'erro'); return; }
   window.open(r.data.signedUrl, '_blank', 'noopener');
+}
+
+/* ============ §226: aba WhatsApp — conversas do 97617 (funções wa_painel_*) ============ */
+const waEstado = { geracao: 0, itens: [], filtro: 'todas', busca: '', sel: null, dados: null };
+const WA_AUTOR = { cliente: 'Cliente', agente: 'Assistente', consultor: 'Consultor' };
+const WA_ICONE = { cliente: '💬', agente: '🤖', consultor: '👤' };
+function waPodeVer(){ return !!currentUser && currentUser.role !== 'agencia'; }
+function waGestor(){ return !!currentUser && (currentUser.role === 'admin' || currentUser.role === 'supervisor'); }
+function waAplicarPermissao(){
+  waEstado.geracao++; waEstado.itens = []; waEstado.sel = null; waEstado.dados = null;
+  const a = document.querySelector('#panel-whatsapp .waArea'); if(a) a.classList.remove('waAberta');
+  const b = document.getElementById('tabBtnWhatsapp'); if(b) b.style.display = waPodeVer() ? 'inline-block' : 'none';
+}
+function waTel(t){
+  const d = String(t || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
+  return d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : d.length === 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : d;
+}
+function waHora(iso, completo){
+  if(!iso) return '';
+  const d = new Date(iso); if(isNaN(d.getTime())) return '';
+  const hm = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const dia = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+  if(completo) return dia + ' ' + hm;
+  return d.toDateString() === new Date().toDateString() ? hm : dia;
+}
+function waFiltrar(itens, filtro, busca){
+  const q = String(busca || '').trim().toLowerCase(), qd = q.replace(/\D/g, '');
+  return (itens || []).filter(c => (filtro === 'agente' ? c.ultima_autor === 'agente' : filtro === 'humano' ? c.estado === 'precisa_humano' : filtro === 'pausadas' ? !!c.pausada : true)
+    && (!q || String(c.nome || '').toLowerCase().includes(q) || (qd.length >= 3 && String(c.telefone || '').includes(qd))));
+}
+function waItemHtml(c, sel){
+  const quem = c.ultima_autor ? (WA_AUTOR[c.ultima_autor] || c.ultima_autor) + ': ' : '';
+  const selos = (c.estado === 'precisa_humano' ? '<span class="badge naoapto">Precisa de humano</span>' : '') + (c.pausada ? '<span class="badge">Assistente pausado</span>' : '');
+  return `<button type="button" class="waItem${sel ? ' sel' : ''}${c.ultima_autor === 'cliente' ? ' waAguarda' : ''}" data-wa-conv="${escapeHtml(c.id)}">`
+    + `<span class="waAv" aria-hidden="true">${escapeHtml(waIniciais(c.nome))}</span><span class="waItemTxt">`
+    + `<span class="waItemTopo"><b>${escapeHtml(c.nome || waTel(c.telefone))}</b><time>${escapeHtml(waHora(c.ultima_em))}</time></span>`
+    + `<small>${escapeHtml(quem + (c.ultima_texto || ''))}</small>${selos ? `<span class="waSelos">${selos}</span>` : ''}</span></button>`;
+}
+// §229: bolinha do avatar no celular — 2 iniciais do nome (sem nome, só o telefone: "#")
+function waIniciais(nome){
+  const p = String(nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z ]/g, ' ').trim().split(/ +/).filter(Boolean);
+  return p.length ? (p[0][0] + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase() : '#';
+}
+const waCelular = () => !!(window.matchMedia && window.matchMedia('(max-width:768px)').matches);
+const waTopoSimples = (t) => `<div class="waTopo waSoCel"><button type="button" class="waVoltar" data-wa-voltar aria-label="Voltar para as conversas">‹</button><div class="waTopoNome"><b>${escapeHtml(t)}</b></div></div>`;
+// §229/§230: a caixa de texto cresce com o que se digita, até ~5 linhas no celular e ~6 no computador
+function waAjustarTexto(tx){
+  if(!tx) return;
+  const max = waCelular() ? 132 : 156;
+  tx.style.height = 'auto'; tx.style.height = Math.min(tx.scrollHeight, max) + 'px';
+  tx.style.overflowY = tx.scrollHeight > max ? 'auto' : 'hidden';   // seta de rolagem só depois do limite
+}
+function waBalaoHtml(m){
+  const saudacao = m.formato === 'aviso' && m.autor === 'consultor';   // §226.3: saudação automática do WhatsApp Business do celular
+  const autor = m.formato === 'aviso' && !saudacao ? 'agente' : (m.autor || 'cliente');
+  const hist = m.origem === 'historico';
+  const rot = saudacao ? '⚙️ Saudação automática do celular'
+    : (WA_ICONE[autor] ? WA_ICONE[autor] + ' ' : '') + (hist ? 'Histórico do celular · ' : '') + (WA_AUTOR[autor] || autor);
+  let corpo = m.texto ? escapeHtml(m.texto) : '', opcoes = '';
+  const bt = autor === 'agente' ? corpo.match(/\n((?:\[[^\]\n]+\] ?)+)$/) : null;   // botões gravados como "\n[A] [B]" (§225 v19)
+  if(bt){ opcoes = bt[1].match(/\[[^\]\n]+\]/g).map(o => `<span class="waOpcao">${o.slice(1, -1)}</span>`).join(''); corpo = corpo.slice(0, bt.index); }
+  corpo = corpo.replace(/\*([^*\n]+)\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
+  const anexo = m.caminho ? `<button type="button" class="btn btn-sm btn-outline" data-kb-wa-doc="${escapeHtml(m.caminho)}">📎 ${escapeHtml(m.nome_arquivo || (m.formato === 'imagem' ? 'Foto' : 'Documento'))}</button>`
+    : (!m.texto && m.formato && m.formato !== 'texto' ? `<p><em>[${escapeHtml(m.formato)}]</em></p>` : '');
+  return `<div class="waBalao wa-${escapeHtml(autor)}${hist ? ' waHist' : ''}"><span class="waRot">${escapeHtml(rot)}</span>${corpo ? `<p>${corpo}</p>` : ''}`
+    + `${opcoes ? `<div class="waOpcoes">${opcoes}</div>` : ''}${anexo}<time>${escapeHtml(waHora(m.em, true))}</time></div>`;
+}
+function waConversaHtml(d, item, gestor){
+  const c = (d && d.conversa) || {}; item = item || {};
+  const nome = item.nome || (c.ficha && c.ficha.nome) || waTel(c.telefone);
+  const pausa = gestor ? `<button type="button" class="btn btn-sm${c.pausada ? '' : ' btn-outline'}" data-wa-pausar="${c.pausada ? '0' : '1'}">${c.pausada ? 'Retomar assistente' : 'Pausar assistente'}</button>` : '';
+  const avisos = [
+    c.pausada ? `Assistente pausado${c.pausada_por ? ' por ' + c.pausada_por : ''}${c.pausada_em ? ' em ' + waHora(c.pausada_em, true) : ''}: ele não responde esta conversa.` : '',
+    !c.pausada && c.silencio_ate ? `Assistente em silêncio até ${waHora(c.silencio_ate, true)}: um consultor falou com o cliente.` : '',
+    c.estado === 'precisa_humano' && c.motivo ? 'Precisa de humano: ' + c.motivo : ''].filter(Boolean);
+  const lista = d && Array.isArray(d.mensagens) ? d.mensagens : [];
+  let dia = '';
+  const msgs = lista.map(m => {
+    const dd = m.em ? new Date(m.em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
+    const sep = dd && dd !== dia ? `<div class="waDia">${escapeHtml(dd)}</div>` : '';
+    if(dd) dia = dd;
+    return sep + waBalaoHtml(m);
+  }).join('');
+  const ficha = c.ficha && Object.keys(c.ficha).length ? kbWaFichaHtml({ estado: c.estado, ficha: c.ficha, documentos: c.documentos, alertas: c.alertas, motivo: null }) : '';
+  const ultCli = lista.filter(m => m.autor === 'cliente' && m.origem !== 'historico').map(m => Date.parse(m.em)).filter(n => !isNaN(n)).sort((a, b) => b - a)[0];
+  const janela = !!ultCli && Date.now() - ultCli < 24 * 3600 * 1000;   // regra da Meta: texto livre só até 24 h da última do cliente
+  const envio = !gestor ? '' : janela
+    ? `<form class="waEnviar" data-wa-enviar><textarea id="waTexto" rows="2" maxlength="4000" placeholder="${waCelular() ? 'Mensagem' : 'Mensagem (sai pelo 97617)'}"></textarea><button type="submit" class="btn" aria-label="Enviar"><span class="waEnviarTxt">Enviar</span><svg class="waEnviarIco" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></button></form>`
+    : '<p class="waAviso">Janela de 24 h fechada: o cliente não escreve há mais de 24 h. Pela regra da Meta, só dá para mandar modelo aprovado.</p>';
+  // §229: no celular o cabeçalho vira o do app (‹, avatar, nome e ⋮); o selo, o pausar e a ficha ficam no menu do ⋮
+  return `<div class="waTopo"><button type="button" class="waVoltar" data-wa-voltar aria-label="Voltar para as conversas">‹</button>`
+    + `<span class="waAv" aria-hidden="true">${escapeHtml(waIniciais(item.nome || (c.ficha && c.ficha.nome)))}</span>`
+    + `<div class="waTopoNome"><b>${escapeHtml(nome)}</b><small>${escapeHtml(waTel(c.telefone))}${item.dono ? ' · consultor: ' + escapeHtml(item.dono) : ''}</small></div>`
+    + `<button type="button" class="waMais" data-wa-menu aria-label="Mais opções" aria-expanded="false">⋮</button>`
+    + `<div class="waTopoAcoes">${kbWaSeloHtml(c.estado)}${pausa}${ficha ? '<button type="button" class="btn btn-sm btn-outline waVerFicha" data-wa-ver-ficha>Ver ficha do pedido</button>' : ''}</div></div>`
+    + avisos.map(a => `<p class="waAviso">${escapeHtml(a)}</p>`).join('')
+    + `<div class="waMsgs" id="waMsgs">${msgs || '<p class="waVazio">Sem mensagens.</p>'}</div>`
+    + (ficha ? `<details class="waFicha"><summary>Ficha do pedido</summary><div class="kbFichaSecao">${ficha}</div></details><div class="waFichaFundo" data-wa-ficha-fechar></div>` : '')
+    + envio;
+}
+function waRenderLista(){
+  const el = document.getElementById('waLista'); if(!el) return;
+  const l = waFiltrar(waEstado.itens, waEstado.filtro, waEstado.busca);
+  el.innerHTML = l.length ? l.map(c => waItemHtml(c, c.id === waEstado.sel)).join('')
+    : `<p class="waVazio">${waEstado.itens.length ? 'Nenhuma conversa neste filtro.' : 'Nenhuma conversa ainda.'}</p>`;
+}
+async function waCarregarLista(){
+  const g = waEstado.geracao;
+  const r = await ppSeguro(() => sb.rpc('wa_painel_conversas', { p_limite: 300 }));
+  if(g !== waEstado.geracao) return;
+  if(!r || r.error){
+    const el = document.getElementById('waLista');
+    if(el && !waEstado.itens.length) el.innerHTML = '<p class="waVazio">Não foi possível carregar as conversas.</p>';
+    return;
+  }
+  waEstado.itens = Array.isArray(r.data) ? r.data : [];
+  waRenderLista();
+}
+async function waCarregarConversa(id, rolar){
+  const g = waEstado.geracao;
+  const r = await ppSeguro(() => sb.rpc('wa_painel_mensagens', { p_conversa: id }));
+  if(g !== waEstado.geracao || waEstado.sel !== id) return;
+  const el = document.getElementById('waConversa'); if(!el) return;
+  if(!r || r.error || !r.data){ el.innerHTML = waTopoSimples('Conversa') + '<p class="waVazio">Não foi possível abrir esta conversa.</p>'; return; }
+  const antes = document.getElementById('waMsgs');
+  const noFim = !antes || antes.scrollHeight - antes.scrollTop - antes.clientHeight < 40;   // só desce sozinho se já estava no fim
+  const topo = antes ? antes.scrollTop : 0;
+  const fichaAberta = !!(el.querySelector('.waFicha') && el.querySelector('.waFicha').open);
+  const menuAberto = !!el.querySelector('.waTopo.waMenuAberto');
+  const txt = document.getElementById('waTexto');
+  const rascunho = txt ? txt.value : '', foco = !!txt && document.activeElement === txt;   // o recarregamento de 10 s não apaga o que se digita
+  waEstado.dados = r.data;
+  el.innerHTML = waConversaHtml(r.data, waEstado.itens.find(x => x.id === id), waGestor());
+  if(fichaAberta){ const f = el.querySelector('.waFicha'); if(f) f.open = true; }
+  if(menuAberto){ const t = el.querySelector('.waTopo'); if(t) t.classList.add('waMenuAberto'); }
+  const txt2 = document.getElementById('waTexto');
+  if(txt2 && rascunho){ txt2.value = rascunho; waAjustarTexto(txt2); }
+  if(txt2 && foco){ txt2.focus(); }
+  const box = document.getElementById('waMsgs');
+  if(box) box.scrollTop = (rolar || noFim) ? box.scrollHeight : topo;
+}
+function waSelecionar(id){
+  waEstado.sel = id; waRenderLista();
+  const area = document.querySelector('#panel-whatsapp .waArea'); if(area) area.classList.toggle('waAberta', !!id);   // §227: no celular troca lista por conversa
+  const el = document.getElementById('waConversa');
+  if(!id){ if(el){ el.innerHTML = '<p class="waVazio waEscolha">Escolha uma conversa à esquerda.</p>'; el.style.height = el.style.top = ''; } return; }
+  // §229: no celular, abrir a conversa ganha uma entrada no histórico: o voltar do Android/navegador volta para a lista.
+  // Só aqui (clique do usuário), nunca na atualização de 10 s; trocar de conversa com uma já aberta não empilha.
+  if(waCelular() && !(history.state && history.state.wa)) history.pushState({ wa: 1 }, '');
+  if(el) el.innerHTML = waTopoSimples('Carregando...') + '<p class="waVazio">Carregando...</p>';
+  waAjustarTela();
+  return waCarregarConversa(id, true);
+}
+async function waEnviar(form){
+  const id = waEstado.sel, tx = form.querySelector('textarea'), bt = form.querySelector('button');
+  const texto = (tx.value || '').trim();
+  if(!id || !texto || !waGestor()) return;
+  const rot = bt.querySelector('.waEnviarTxt') || bt;   // §229: o botão tem o ícone de seta do celular; troca só o texto
+  bt.disabled = true; rot.textContent = 'Enviando...';
+  const r = await ppSeguro(() => sb.functions.invoke('wa-enviar', { body: { conversa: id, texto } }));
+  bt.disabled = false; rot.textContent = 'Enviar';
+  if(!r || r.error || !r.data || !r.data.ok){
+    const cod = r && r.data && r.data.erro;
+    mostrarAviso(cod === 'janela_fechada' ? 'Janela de 24 h fechada: só modelo aprovado.' : cod === 'sem_permissao' ? 'Só admin e supervisor enviam pelo painel.' : 'Não foi possível enviar. Tente de novo.', 'erro');
+    return;
+  }
+  tx.value = '';
+  mostrarAviso('Mensagem enviada. O assistente fica 30 min sem responder esta conversa.', 'ok');
+  await waCarregarConversa(id, true); waCarregarLista();
+}
+async function waAbrir(){ waLigarAtualizacao(); waAjustarTela(); await waCarregarLista(); if(waEstado.sel) await waCarregarConversa(waEstado.sel); }
+async function waPausar(pausar){
+  const id = waEstado.sel; if(!id || !waGestor()) return;
+  const r = await ppSeguro(() => sb.rpc('wa_painel_pausar', { p_conversa: id, p_pausar: pausar }));
+  if(!r || r.error){ mostrarAviso('Não foi possível ' + (pausar ? 'pausar' : 'retomar') + ' o assistente.', 'erro'); return; }
+  mostrarAviso(pausar ? 'Assistente pausado nesta conversa.' : 'Assistente retomado nesta conversa.', 'ok');
+  await waCarregarLista(); await waCarregarConversa(id);
+}
+(function(){
+  const p = document.getElementById('panel-whatsapp'); if(!p) return;
+  p.addEventListener('click', (e) => {
+    const it = e.target.closest('[data-wa-conv]'); if(it){ waSelecionar(it.dataset.waConv); return; }
+    if(e.target.closest('[data-wa-voltar]')){ if(history.state && history.state.wa) history.back(); else waSelecionar(null); return; }   // §229: o popstate fecha
+    const mn = e.target.closest('[data-wa-menu]');
+    if(mn){ const t = mn.closest('.waTopo'); const ab = t.classList.toggle('waMenuAberto'); mn.setAttribute('aria-expanded', ab ? 'true' : 'false'); return; }
+    if(e.target.closest('[data-wa-ver-ficha]')){ const f = p.querySelector('.waFicha'); if(f) f.open = !f.open; const t = p.querySelector('.waTopo.waMenuAberto'); if(t) t.classList.remove('waMenuAberto'); return; }   // §230: no computador o botão abre e fecha
+    if(e.target.closest('[data-wa-ficha-fechar]')){ const f = p.querySelector('.waFicha'); if(f) f.open = false; return; }
+    if(!e.target.closest('.waTopoAcoes')){ const t = p.querySelector('.waTopo.waMenuAberto'); if(t) t.classList.remove('waMenuAberto'); }   // toque fora fecha o menu ⋮
+    const f = e.target.closest('[data-wa-filtro]');
+    if(f){ waEstado.filtro = f.dataset.waFiltro; p.querySelectorAll('[data-wa-filtro]').forEach(b => b.classList.toggle('active', b === f)); waRenderLista(); return; }
+    const pz = e.target.closest('[data-wa-pausar]'); if(pz){ waPausar(pz.dataset.waPausar === '1'); return; }
+    const doc = e.target.closest('[data-kb-wa-doc]'); if(doc){ kbAbrirWaDoc(doc.dataset.kbWaDoc); return; }
+  });
+  p.addEventListener('submit', (e) => { const f = e.target.closest('[data-wa-enviar]'); if(f){ e.preventDefault(); waEnviar(f); } });
+  p.addEventListener('keydown', (e) => { if(e.key === 'Enter' && !e.shiftKey && e.target.id === 'waTexto'){ e.preventDefault(); const f = e.target.closest('form'); if(f) waEnviar(f); } });
+  const bu = document.getElementById('waBusca');
+  if(bu) bu.addEventListener('input', () => { waEstado.busca = bu.value; waRenderLista(); });
+  // §229 (celular): caixa de texto que cresce, voltar do Android/navegador e teclado aberto
+  p.addEventListener('input', (e) => { if(e.target.id === 'waTexto') waAjustarTexto(e.target); });
+  window.addEventListener('popstate', (e) => { if(waEstado.sel && !(e.state && e.state.wa)) waSelecionar(null); });
+  window.addEventListener('resize', waAjustarTela);
+  if(window.visualViewport){ window.visualViewport.addEventListener('resize', waAjustarTela); window.visualViewport.addEventListener('scroll', waAjustarTela); }
+})();
+// §229: a lista começa logo abaixo da barra do topo do celular (mede a barra de verdade) e, com o teclado aberto, a
+// conversa encolhe para a área visível, deixando a barra de digitar colada no teclado (iPhone não encolhe o 100dvh).
+function waAjustarTela(){
+  const tb = document.querySelector('.mobileTopbar');
+  if(tb && tb.offsetHeight) document.documentElement.style.setProperty('--wa-topo', tb.offsetHeight + 'px');
+  const el = document.getElementById('waConversa'), vv = window.visualViewport;
+  if(!el) return;
+  if(!waCelular() || !waEstado.sel || !vv){ el.style.height = el.style.top = ''; return; }
+  const box = document.getElementById('waMsgs');
+  const noFim = !box || box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  el.style.height = Math.round(vv.height) + 'px'; el.style.top = Math.round(vv.offsetTop) + 'px';
+  if(box && noFim) box.scrollTop = box.scrollHeight;
+}
+function waLigarAtualizacao(){   // atualiza sozinha a cada 10 s, só com a aba aberta e a janela à vista; nasce na 1ª abertura da aba
+  if(waEstado.timer) return;
+  waEstado.timer = setInterval(() => {
+    const p = document.getElementById('panel-whatsapp');
+    if(!currentUser || !p || !p.classList.contains('active') || document.visibilityState !== 'visible') return;
+    waCarregarLista(); if(waEstado.sel) waCarregarConversa(waEstado.sel);
+  }, 10000);
 }
 function kbCard(l, agoraMs){
   const col = kbColunaDoLead(l), div = kbDivergencia(l);
@@ -26586,7 +27025,7 @@ async function dcCarregar(){
   if(dcEstado.raiox) dcAbrirRaioX(dcEstado.raiox.agenteId, dcEstado.raiox.nome);
   rcCarregar();
 }
-// §226: reciclar o mailing do discador. O robô confere sozinho a cada 15 min e recicla quando a campanha aparece
+// §231: reciclar o mailing do discador. O robô confere sozinho a cada 15 min e recicla quando a campanha aparece
 // "Finalizado" no ProContact; o botão pede uma conferência agora. Admin vê as duas; supervisor só a da operação dele.
 const RC_CAMPANHAS = [['apex', 'São Paulo'], ['campinas', 'Campinas']];
 const RC_STATUS = {
@@ -26600,7 +27039,7 @@ const RC_STATUS = {
 };
 const rcEstado = { timer: null, geracao: 0, voltas: 0 };
 function rcCampanhasVisiveis(){
-  if(!currentUser) return [];
+  if(!canSeeDiscador()) return [];
   return currentUser.role === 'admin' ? RC_CAMPANHAS : RC_CAMPANHAS.filter(([k]) => k === minhaOperacao());
 }
 function rcQuando(iso){

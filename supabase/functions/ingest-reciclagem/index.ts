@@ -1,4 +1,4 @@
-// Edge Function: ingest-reciclagem — reciclagem do mailing do discador (§226). Chamada só pelo robô
+// Edge Function: ingest-reciclagem — reciclagem do mailing do discador (§231). Chamada só pelo robô
 // (header x-robo-token = o MESMO secret INGEST_DISCADOR_TOKEN do ingest-discador); por isso roda sem JWT.
 // Publicar: npx supabase functions deploy ingest-reciclagem --project-ref mdgfboijyqfkggcrhptn --no-verify-jwt --use-api
 import { createClient } from "npm:@supabase/supabase-js@2";

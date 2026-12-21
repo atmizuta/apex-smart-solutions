@@ -1,4 +1,4 @@
-// Regras da Edge Function ingest-reciclagem (§226). Puro: sem Supabase, testável com node --test.
+// Regras da Edge Function ingest-reciclagem (§231). Puro: sem Supabase, testável com node --test.
 export type Resultado = {
   campanha: "apex" | "campinas"; status: string; carga_ativa: string | null; carga_origem: string | null;
   carga_nova: string | null; contatos: number | null; erro: string | null; pedidos: number[];

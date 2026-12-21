@@ -38,7 +38,7 @@ export type DepsAgente = {
   claude(pedido: Record<string, unknown>): Promise<RespostaClaude>;
   midiaBase64(caminho: string): Promise<string>;
   salvar(conversa: string, s: Salvar): Promise<void>;
-  dadosCnpj(cnpj: string): Promise<{ situacao: string; endereco: string | null } | null>;   // v19: situação + endereço da Receita
+  dadosCnpj(cnpj: string): Promise<{ situacao: string; endereco: string | null; incompleto?: boolean } | null>;   // v19: situação + endereço da Receita (v21: incompleto = sem rua/número)
   enderecoCep(cep: string): Promise<string | null>;   // §225: rua, bairro, cidade/UF; null se não achar
   cepDoEndereco(uf: string, cidade: string, rua: string): Promise<{ cep: string; endereco: string }[]>;   // §225: rejeita se a busca falhar
   noExpediente(): Promise<boolean>;
@@ -67,6 +67,8 @@ const CAMPOS_FICHA = {
     },
     velocidade: { type: "string", enum: ["600", "800", "1000", "mais"] },
     entrega_receita: { type: "boolean", description: "true se o cliente pode receber os chips no endereço do CNPJ na Receita; false se pediu outro endereço (exige comprovante de residência)" },
+    rua_receita: { type: "string", description: "Rua da empresa, só quando a Receita não tem a rua (o cliente informa)" },
+    numero_receita: { type: "string", description: "Número da empresa, só quando a Receita não tem o número (o cliente informa)" },
     cep: { type: "string", description: "CEP do outro endereço de entrega dos chips (só com entrega_receita false) ou da instalação, se só tiver fibra" },
     numero_endereco: { type: "string", description: "Número do outro endereço de entrega dos chips ou da instalação, se só tiver fibra" },
     email: { type: "string", description: "E-mail do cliente" },
@@ -80,6 +82,7 @@ const CAMPOS_FICHA = {
   },
 };
 
+const AVISO_RECEITA_INCOMPLETA = " A Receita não tem a rua e/ou o número desse endereço: mostre o que tem, e depois que o cliente aceitar receber lá, peça a rua e o número da empresa e salve em rua_receita e numero_receita (continua sendo o endereço da Receita, sem comprovante).";
 const TIPOS_DOC: TipoDoc[] = ["fatura", "comprovante_recarga", "cnh", "comprovante_residencia"];
 const MAX_TITULO_BOTAO = 20, MAX_TITULO_LISTA = 24;   // limites do WhatsApp
 
@@ -252,7 +255,12 @@ async function executar(u: Bloco, ctx: Contexto, d: DepsAgente, ficha: Ficha): P
         delete r.ficha.endereco_receita;
         const c = await d.dadosCnpj(r.ficha.cnpj).catch(() => null);
         if (c) r.ficha.cnpj_situacao = c.situacao;
-        if (c?.endereco) { r.ficha.endereco_receita = c.endereco; receitaTxt = ` Endereço do CNPJ na Receita: ${c.endereco}.`; }
+        delete r.ficha.receita_incompleta;
+        if (c?.endereco) {
+          r.ficha.endereco_receita = c.endereco;
+          if (c.incompleto) r.ficha.receita_incompleta = true;
+          receitaTxt = ` Endereço do CNPJ na Receita: ${c.endereco}.` + (c.incompleto ? AVISO_RECEITA_INCOMPLETA : "");
+        }
         else receitaTxt = " Não consegui o endereço do CNPJ na Receita agora: pergunte se os chips podem ir para o endereço da empresa que está na Receita.";
       }
       // §225: CEP novo → busca o endereço para o agente só confirmar com o cliente e pedir o número
@@ -314,7 +322,7 @@ async function executar(u: Bloco, ctx: Contexto, d: DepsAgente, ficha: Ficha): P
   }
 }
 
-async function rodar(ctx: Contexto, d: DepsAgente, ultimaId: string): Promise<string> {
+async function rodar(ctx: Contexto, d: DepsAgente, ultimaId: string, extra?: string): Promise<string> {
   const conversa = ctx.conversa.id;
   let ficha: Ficha = ctx.conversa.ficha ?? {};
   const midias = new Map<string, string>();
@@ -331,9 +339,13 @@ async function rodar(ctx: Contexto, d: DepsAgente, ultimaId: string): Promise<st
   // v19: CNPJ salvo antes da busca do endereço da Receita existir → busca antes de responder (falhou: tenta na próxima)
   if (ficha.cnpj && ficha.endereco_receita === undefined) {
     const c = await d.dadosCnpj(ficha.cnpj).catch(() => null);
-    if (c?.endereco) { ficha = { ...ficha, endereco_receita: c.endereco }; await d.salvar(conversa, { ficha }); }
+    if (c?.endereco) {
+      ficha = { ...ficha, endereco_receita: c.endereco, ...(c.incompleto ? { receita_incompleta: true } : {}) };
+      await d.salvar(conversa, { ficha, alertas: alertas(ficha) });
+    }
   }
   const msgs: unknown[] = montarMensagens(ctx, midias);
+  if (extra) msgs.push({ role: "user", content: [{ type: "text", text: extra }] });   // §228: retomada (o histórico não pode fechar com assistant)
   msgs.push({ role: "system", content: estadoTexto(ctx, ficha) });
   const inicio = d.ms();
   let texto = "";
@@ -413,6 +425,46 @@ export async function atender(conversa: string, d: DepsAgente, esperado?: string
   } catch (e) {
     d.log(`erro no atendimento: ${(e as Error).message}`);
     await d.adiar(conversa).catch(() => null);
+    return "erro";
+  } finally {
+    await d.liberar(conversa);
+  }
+}
+
+// §228 (19/12, pedido do Rafael): follow-up. O cliente parou de responder no meio: o agente retoma perguntando, sem cobrar.
+// O banco escolhe quem (wa_followup_pendentes: em andamento, última mensagem nossa, dentro da janela de 24 h da Meta, de dia)
+// e já conta a retomada; aqui só confere de novo e responde pelo mesmo caminho do atendimento.
+export const MAX_RETOMADAS = 2;
+export function avisoRetomada(n: number): string {
+  return [
+    "[Aviso do sistema, não é mensagem do cliente] O cliente não responde desde a sua última mensagem, faz algumas horas.",
+    "Mande agora UMA mensagem curta de retomada (1 a 2 frases): pergunte com leveza se ele conseguiu ver, se ficou alguma dúvida ou se podem continuar de onde pararam, lembrando em poucas palavras o próximo passo.",
+    "Não cobre, não pressione, não diga que ele sumiu ou demorou e não repita a mensagem anterior. Se ajudar, use perguntar_opcoes (ex.: Vamos continuar / Tenho uma dúvida / Agora não).",
+    n >= MAX_RETOMADAS
+      ? "Esta é a última retomada: deixe a porta aberta, dizendo que fica à disposição quando ele quiser continuar."
+      : "Esta é a primeira retomada.",
+  ].join(" ");
+}
+
+export async function seguir(conversa: string, d: DepsAgente, n: number): Promise<string> {
+  const ctx = await d.contexto(conversa);
+  const c = ctx.conversa;
+  if (ctx.no_expediente) return "expediente";
+  if (ctx.modo !== "ligado") return "nao_ligado";
+  if (c.silenciosa) return "silencio";
+  if (c.estado !== "em_andamento") return "estado";
+  if (c.respostas_noite >= ctx.max_respostas_noite) return "limite";
+  const conversaReal = ctx.mensagens.filter((m) => m.formato !== "aviso");
+  if (conversaReal.at(-1)?.autor !== "agente") return "nao_e_nossa";   // o cliente ou o consultor falou: não é retomada
+  const doCliente = conversaReal.filter((m) => m.autor === "cliente").at(-1);
+  if (!doCliente) return "sem_cliente";
+  if (!(await d.travar(conversa))) return "travada";
+  try {
+    c.avisou_falha = true;   // se der erro, fica quieto: o aviso de falha ("sua mensagem está anotada") não serve para retomada
+    const r = await rodar(ctx, d, doCliente.id, avisoRetomada(n));
+    return r === "respondeu" ? "retomou" : r;
+  } catch (e) {
+    d.log(`erro na retomada: ${(e as Error).message}`);
     return "erro";
   } finally {
     await d.liberar(conversa);

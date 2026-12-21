@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { adicionarDocumento, alertas, aplicar, cnpjValido, cpfValido, enderecoDaReceita, faltando } from "./ficha.ts";
+import { adicionarDocumento, alertas, aplicar, cnpjValido, cpfValido, enderecoDaReceita, faltando, receitaIncompleta } from "./ficha.ts";
 import type { Ficha } from "./ficha.ts";
 
 const CNPJ = "11222333000181", CPF = "52998224725";
@@ -42,7 +42,7 @@ test("faltando: base", () => {
   assert.deepEqual(faltando({}), ["nome completo", "CNPJ", "CPF", "e-mail", "telefone de contato (confirme com o cliente)", "tipo de serviço"]);
 });
 
-const base: Ficha = { nome: "Zz Teste", cpf: CPF, cnpj: CNPJ, email: "zz@exemplo.com.br", telefone_contato: "00900000009" };
+const base: Ficha = { nome: "Zz Teste", cpf: CPF, cnpj: CNPJ, email: "zz@exemplo.com.br", telefone_contato: "00900000009", endereco_receita: "Rua Zz, 1, Centro, Cidade Zz/ZZ" };
 
 test("faltando: portabilidade pede números e fatura; linha nova pede endereço", () => {
   const f = aplicar(base, { servicos: ["moveis"], moveis_total: 3, partes: [{ modalidade: "portabilidade", quantidade: 2, numeros: ["00900000001"] }, { modalidade: "nova", quantidade: 1 }] }).ficha;
@@ -133,4 +133,28 @@ test("v19 enderecoDaReceita: BrasilAPI, CNPJ.ws e resposta sem rua", () => {
     cep: "00000001", cidade: { nome: "Cidade Zz" }, estado: { sigla: "ZZ" } } }), "Avenida Zz, 5, Bairro Zz, Cidade Zz/ZZ, CEP 00000-001");
   assert.equal(enderecoDaReceita({ municipio: "X" }), null);
   assert.equal(enderecoDaReceita(null), null);
+});
+
+test("v21 Receita sem rua/número: endereço parcial, falta rua e número, alerta para o consultor", () => {
+  const mei = { descricao_tipo_de_logradouro: "", logradouro: "", numero: "", bairro: "ZZ BAIRRO", municipio: "CIDADE ZZ", uf: "ZZ", cep: "00000000" };
+  assert.equal(enderecoDaReceita(mei), "ZZ BAIRRO, CIDADE ZZ/ZZ, CEP 00000-000");
+  assert.equal(receitaIncompleta(mei), true);
+  assert.equal(receitaIncompleta({ logradouro: "ZZ", numero: "S/N", cep: "00000000" }), true);
+  assert.equal(receitaIncompleta({ logradouro: "ZZ", numero: "10", cep: "00000000" }), false);
+  assert.equal(receitaIncompleta({ municipio: "X" }), false);
+  const p = adicionarDocumento(aplicar(base, { servicos: ["moveis"], moveis_total: 1, partes: [{ modalidade: "nova", quantidade: 1 }], entrega_receita: true }).ficha, { mensagem_id: "w1", tipo: "fatura" });
+  const inc = { ...p, receita_incompleta: true };
+  assert.deepEqual(faltando(inc), ["rua e número do endereço da empresa (a Receita não tem ou não respondeu)"]);
+  assert.deepEqual(alertas(inc), ["Endereço da Receita sem rua/número: confirmar com o cliente"]);
+  const ok = aplicar(inc, { rua_receita: "Rua Zz", numero_receita: "230" }).ficha;
+  assert.deepEqual(faltando(ok), []);
+  assert.deepEqual(alertas(ok), []);
+  assert.equal(aplicar({}, { rua_receita: "x" }).erros.length, 1);
+});
+
+test("v22 entrega na Receita sem endereço conhecido: pede rua e número", () => {
+  const p = adicionarDocumento(aplicar({ ...base, endereco_receita: undefined }, { servicos: ["moveis"], moveis_total: 1, partes: [{ modalidade: "nova", quantidade: 1 }], entrega_receita: true }).ficha, { mensagem_id: "w1", tipo: "fatura" });
+  assert.deepEqual(faltando(p), ["rua e número do endereço da empresa (a Receita não tem ou não respondeu)"]);
+  assert.deepEqual(alertas(p), ["Endereço da Receita sem rua/número: confirmar com o cliente"]);
+  assert.deepEqual(faltando({ ...p, endereco_receita: "Rua Zz, 10, Centro, Cidade Zz/ZZ" }), []);
 });
