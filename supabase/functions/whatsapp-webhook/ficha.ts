@@ -27,6 +27,7 @@ export type Ficha = {
   documentos?: Documento[];
   viab_resultado?: "tem" | "nao_tem" | "nao_consultado";   // §235: viabilidade de fibra no portal Claro (servidor preenche)
   viab_cep?: string;                                       // §235: CEP que foi consultado
+  viab_por_cep?: Record<string, "tem" | "nao_tem">;        // §235.1: resultados já conferidos nesta conversa
 };
 
 const SERVICOS = ["moveis", "fibra", "outro"];
@@ -261,7 +262,7 @@ export function limpar(f: Ficha): Ficha {
   if (temLinhaComChip(g) && receitaForaDeSp(g)) g.esim = true;
   if (g.esim) { delete g.entrega_receita; delete g.fibra_mesmo_endereco; }   // §237: eSIM não tem entrega
   const entregaChip = temEntregaChip(g);
-  if (!s.includes("fibra")) for (const k of ["velocidade", "fibra_mesmo_endereco", "cep_fibra", "numero_fibra", "endereco_fibra", "viab_resultado", "viab_cep"] as const) delete g[k];
+  if (!s.includes("fibra")) for (const k of ["velocidade", "fibra_mesmo_endereco", "cep_fibra", "numero_fibra", "endereco_fibra", "viab_resultado", "viab_cep", "viab_por_cep"] as const) delete g[k];
   else if (g.fibra_mesmo_endereco) for (const k of ["cep_fibra", "numero_fibra", "endereco_fibra"] as const) delete g[k];
   const usaCep = (entregaChip && g.entrega_receita === false) || (!entregaChip && s.includes("fibra"));
   if (!usaCep) for (const k of ["cep", "numero_endereco", "endereco"] as const) delete g[k];

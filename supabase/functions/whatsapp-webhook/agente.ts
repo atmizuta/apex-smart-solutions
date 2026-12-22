@@ -322,7 +322,9 @@ async function executar(u: Bloco, ctx: Contexto, d: DepsAgente, ficha: Ficha): P
         if (e) { r.ficha[campoEnd] = e; cepTxt += ` Endereço ${rotulo}: ${e}. Confirme a rua e o bairro com o cliente e peça só o número.`; }
         else { delete r.ficha[campoEnd]; cepTxt += ` Não achei o endereço ${rotulo}; confirme o CEP com o cliente.`; }
       }
-      if (r.ficha.viab_cep && cepDaFibra(r.ficha) !== r.ficha.viab_cep) { delete r.ficha.viab_resultado; delete r.ficha.viab_cep; }   // §235: endereço mudou
+      const cf = cepDaFibra(r.ficha), ja = cf ? r.ficha.viab_por_cep?.[cf] : undefined;
+      if (r.ficha.viab_cep && cf !== r.ficha.viab_cep) { delete r.ficha.viab_resultado; delete r.ficha.viab_cep; }   // §235: endereço mudou
+      if (cf && ja) { r.ficha.viab_cep = cf; r.ficha.viab_resultado = ja; }   // §235.1: voltou a um CEP já conferido
       await d.salvar(conversa, { ficha: r.ficha, alertas: alertas(r.ficha) });
       const sit = r.ficha.cnpj_situacao && r.ficha.cnpj_situacao !== "ATIVA" && r.ficha.cnpj_situacao !== ficha.cnpj_situacao
         ? " Na Receita esse CNPJ aparece como não ativo: siga com o pedido, o consultor confere." : "";
@@ -390,8 +392,11 @@ async function executar(u: Bloco, ctx: Contexto, d: DepsAgente, ficha: Ficha): P
           : "Ainda não sei o CEP do endereço da fibra. Peça o CEP e o número e salve com salvar_ficha antes de consultar.";
         return { ficha, conteudo: msg, erro: true };
       }
-      const r = await d.viabilidade(cep).catch((): Viab => ({ erro: "fora_do_ar" }));
-      const f: Ficha = { ...ficha, viab_cep: cep, viab_resultado: "tem" in r ? (r.tem ? "tem" : "nao_tem") : "nao_consultado" };
+      const ja = ficha.viab_por_cep?.[cep];   // §235.1: CEP já conferido nesta conversa não vai de novo ao portal
+      const r: Viab = ja ? { tem: ja === "tem" } : await d.viabilidade(cep).catch((): Viab => ({ erro: "fora_do_ar" }));
+      const res = "tem" in r ? (r.tem ? "tem" : "nao_tem") : "nao_consultado";
+      const f: Ficha = { ...ficha, viab_cep: cep, viab_resultado: res };
+      if (res !== "nao_consultado") f.viab_por_cep = { ...ficha.viab_por_cep, [cep]: res };
       await d.salvar(conversa, { ficha: f, alertas: alertas(f) });
       if (!("tem" in r)) return { ficha: f, conteudo: "Não deu para conferir agora. Diga que o consultor confirma a cobertura da fibra e siga a conversa normalmente." };
       return { ficha: f, conteudo: r.tem

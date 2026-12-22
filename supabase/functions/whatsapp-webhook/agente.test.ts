@@ -642,3 +642,21 @@ test("§235 revisão: sem CEP diz o que falta; trocar CEP ou tirar fibra apaga a
   assert.equal(c.log.salvos.at(-1)?.ficha?.viab_resultado, undefined, "CEP novo: resultado velho sai");
   assert.equal(c.log.salvos.at(-1)?.ficha?.viab_cep, undefined);
 });
+
+test("§235.1 resultado guardado por CEP: voltar a um CEP já consultado repõe o resultado sem nova consulta", async () => {
+  const a = montar({ conversa: { ficha: { servicos: ["fibra"], cep: "00000000" } }, roteiro: [
+    ferramenta("consultar_viabilidade", {}), ferramenta("salvar_ficha", { campos: { cep: "22222222" } }), ferramenta("consultar_viabilidade", {}),
+    ferramenta("salvar_ficha", { campos: { cep: "00000000" } }), texto("ok")] });
+  const consultas: string[] = [];
+  a.d.viabilidade = async (cep) => { consultas.push(cep); return { tem: cep === "00000000" }; };
+  await atender("c1", a.d);
+  assert.deepEqual(consultas, ["00000000", "22222222"]);
+  const f = a.log.salvos.at(-1)?.ficha;
+  assert.deepEqual([f?.viab_cep, f?.viab_resultado], ["00000000", "tem"]);
+  assert.deepEqual(f?.viab_por_cep, { "00000000": "tem", "22222222": "nao_tem" });
+  const b = montar({ conversa: { ficha: f }, roteiro: [ferramenta("consultar_viabilidade", {}), texto("ok")] });
+  b.d.viabilidade = async (cep) => { consultas.push(cep); return { tem: false }; };
+  await atender("c1", b.d);
+  assert.equal(consultas.length, 2, "CEP já conferido não vai de novo ao portal");
+  assert.match((b.log.pedidos[1] as Record<string, any>).messages.at(-1).content[0].content, /Tem fibra Claro/);
+});
