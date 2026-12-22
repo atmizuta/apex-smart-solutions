@@ -17,6 +17,8 @@ import { enderecoDaReceita, receitaIncompleta } from "./ficha.ts";
 import type { DepsAgente, RespostaClaude } from "./agente.ts";
 import { transcrever } from "./transcricao.ts";
 import { consultarFora } from "../verificar-cnpj/verificar.ts";
+import { consultarViabilidade } from "./portal.ts";
+import type { Buscar } from "./portal.ts";
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
 const GRAPH = "https://graph.facebook.com/v23.0";   // confirmar a versão na etapa 0
@@ -64,6 +66,11 @@ async function buscarJson(url: string, ms: number) {
   try { corpo = await r.json(); } catch { /* sem corpo */ }
   return { status: r.status, corpo };
 }
+
+const buscarPortal: Buscar = async (url, headers) => {   // §235: 8 s; erro de rede/tempo vira "fora_do_ar" em portal.ts
+  const r = await fetch(url, { headers, signal: AbortSignal.timeout(8000) });
+  return { status: r.status, corpo: await r.json().catch(() => null) };
+};
 
 function depsAgente(conversa: string): DepsAgente {
   return {
@@ -124,6 +131,15 @@ function depsAgente(conversa: string): DepsAgente {
     registrarEnvio: async (c, wamid, texto, formato) => { await rpc("wa_registrar_envio", { p_conversa: c, p_wamid: wamid, p_texto: texto, p_formato: formato }); },
     aviso: async (chave, valor) => { await rpc("wa_aviso", { p_chave: chave, p_valor: valor }); },
     statusPedido: (c) => rpc("wa_status_pedido", { p_conversa: c }),   // §232
+    viabilidade: async (cep) => {   // §235: ViaCEP dá UF/cidade; a chave vem do banco; chave morta → marca a queda
+      const v = await buscarJson(`https://viacep.com.br/ws/${cep}/json/`, 6000).catch(() => null);
+      const w = (v?.status === 200 ? v.corpo : null) as Record<string, string> | null;
+      const chave = await rpc<string | null>("portal_claro_chave").catch(() => null);
+      const r = !w || w.erro ? { erro: "cidade" as const } : await consultarViabilidade(buscarPortal, chave, w.uf, w.localidade, cep);
+      if ("erro" in r && (r.erro === "expirou" || r.erro === "captcha")) await rpc("portal_claro_caiu", { p_motivo: r.erro }).catch(() => {});
+      log(`viabilidade: ${"tem" in r ? (r.tem ? "tem" : "nao_tem") : r.erro}`);   // sem CEP nem chave no log (repo público)
+      return r;
+    },
     ms: () => Date.now(),
     log,
   };
