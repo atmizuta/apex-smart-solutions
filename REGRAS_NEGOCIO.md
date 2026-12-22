@@ -6286,6 +6286,7 @@ Ajustes na §219, pedidos depois do primeiro uso:
 ## §237 Agente do WhatsApp v27: eSIM pela Receita, Claro Monitor opcional e fila que esvazia (22/12/2026, análise de 21 e 22/12)
 - **eSIM (regra do Rafael; substitui a do DDD da §233):** vendemos para todos os DDDs. O que decide é a UF do endereço da Receita: em SP, chip físico ou eSIM; **fora de SP, linha nova e portabilidade são obrigatoriamente eSIM** (sem entrega nem comprovante). Migração não muda. Calculado do `endereco_receita` (`receitaForaDeSp`); no pronto, grava `esim: true`.
 - **Claro Monitor (regra do Rafael):** o cliente pode tirar; cada linha sai R$ 5,00 a menos, nos combos também. O agente não oferece: tira quando o cliente pede, acha caro ou cita o valor menor, e escreve "sem Claro Monitor" no plano.
+- **Migração (regra do Rafael):** só de **CPF para CNPJ** (linha que já é Claro). Linha Claro que já está em um CNPJ não migra: o agente anota e passa para uma pessoa. A fatura ou o comprovante de recarga tem que ser do **titular daquela linha** (linha no CPF da mãe → documento da mãe); o agente anota "titular: mãe" e o consultor pede o documento dele.
 - **60GB regional:** só se o cliente pedir (o 80GB da Black Friday custa o mesmo). O combo regional 1 Giga + 15GB continua para DDD 12 a 19.
 - **Sem promessa de retorno:** o agente diz que ficou anotado e quando o atendimento volta, nunca que alguém vai chamar às 14h nem que avisa depois.
 - **Apresentação:** na primeira conversa diz que é a Apex; quem já falou com a Apex só recebe o cumprimento.

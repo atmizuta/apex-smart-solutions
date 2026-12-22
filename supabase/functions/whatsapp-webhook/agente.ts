@@ -61,7 +61,7 @@ const CAMPOS_FICHA = {
     partes: {
       type: "array", description: "Divisão das linhas móveis por modalidade",
       items: { type: "object", properties: {
-        modalidade: { type: "string", enum: ["portabilidade", "migracao", "nova"] },
+        modalidade: { type: "string", enum: ["portabilidade", "migracao", "nova"], description: "portabilidade = linha de outra operadora; migracao = linha que já é Claro, do CPF para o CNPJ" },
         quantidade: { type: "integer" },
         numeros: { type: "array", items: { type: "string" }, description: "Telefones com DDD; só portabilidade e migração" },
       }, required: ["modalidade", "quantidade"] },
