@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="apex-build" content="0ac8a72c4469">
+<meta name="apex-build" content="c67b9aa22d74">
 <title>Painel de Clientes — APEX</title>
 <!-- 24/09/2026: favicon = triângulo do logo original da Apex (recortado de "Identidade Visual Apex Claro/assets/apex.png",
      192px, fundo transparente). Arquivo separado (public_html/favicon.png) em vez de embutido: o Chrome não mostrava
@@ -10574,12 +10574,13 @@ function waBalaoHtml(m){
   const autor = m.formato === 'aviso' && !saudacao ? 'agente' : (m.autor || 'cliente');
   const hist = m.origem === 'historico';
   const rot = saudacao ? '⚙️ Saudação automática do celular'
-    : (WA_ICONE[autor] ? WA_ICONE[autor] + ' ' : '') + (hist ? 'Histórico do celular · ' : '') + (WA_AUTOR[autor] || autor);
+    : (WA_ICONE[autor] ? WA_ICONE[autor] + ' ' : '') + (hist ? 'Histórico do celular · ' : '') + (WA_AUTOR[autor] || autor)
+      + (m.formato === 'audio' && m.texto ? ' · áudio transcrito' : '');
   let corpo = m.texto ? escapeHtml(m.texto) : '', opcoes = '';
   const bt = autor === 'agente' ? corpo.match(/\n((?:\[[^\]\n]+\] ?)+)$/) : null;   // botões gravados como "\n[A] [B]" (§225 v19)
   if(bt){ opcoes = bt[1].match(/\[[^\]\n]+\]/g).map(o => `<span class="waOpcao">${o.slice(1, -1)}</span>`).join(''); corpo = corpo.slice(0, bt.index); }
   corpo = corpo.replace(/\*([^*\n]+)\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
-  const anexo = m.caminho ? `<button type="button" class="btn btn-sm btn-outline" data-kb-wa-doc="${escapeHtml(m.caminho)}">📎 ${escapeHtml(m.nome_arquivo || (m.formato === 'imagem' ? 'Foto' : 'Documento'))}</button>`
+  const anexo = m.caminho ? `<button type="button" class="btn btn-sm btn-outline" data-kb-wa-doc="${escapeHtml(m.caminho)}">📎 ${escapeHtml(m.nome_arquivo || (m.formato === 'imagem' ? 'Foto' : m.formato === 'audio' ? 'Ouvir áudio' : 'Documento'))}</button>`
     : (!m.texto && m.formato && m.formato !== 'texto' ? `<p><em>[${escapeHtml(m.formato)}]</em></p>` : '');
   return `<div class="waBalao wa-${escapeHtml(autor)}${hist ? ' waHist' : ''}"><span class="waRot">${escapeHtml(rot)}</span>${corpo ? `<p>${corpo}</p>` : ''}`
     + `${opcoes ? `<div class="waOpcoes">${opcoes}</div>` : ''}${anexo}<time>${escapeHtml(waHora(m.em, true))}</time></div>`;

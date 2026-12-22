@@ -2,7 +2,8 @@
 // fora do expediente, chama o agente depois de ~8 s (junta rajadas). Também atende o cron (x-cron-secret): tick de
 // 1 min e limpeza diária. Spec: docs/superpowers/specs/2026-11-24-whatsapp-agente-noturno-design.md.
 // Secrets: WA_TOKEN, WA_APP_SECRET, WA_VERIFY_TOKEN, WA_PHONE_ID, ANTHROPIC_API_KEY,
-// WA_CHIP_PHONE_ID (§220: chip do link de validação; vazio = desligado). Publicar com verify_jwt=false,
+// WA_CHIP_PHONE_ID (§220: chip do link de validação; vazio = desligado), GROQ_API_KEY (§238: transcreve os áudios do
+// cliente; vazio = desligado). Publicar com verify_jwt=false,
 // levando junto ../verificar-cnpj/verificar.ts. Logs: só ids e códigos (repo e logs públicos).
 import { createClient } from "npm:@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@1.8.0";
@@ -14,6 +15,7 @@ import type { Evento } from "./recebimento.ts";
 import { atender, corpoMensagem, seguir } from "./agente.ts";
 import { enderecoDaReceita, receitaIncompleta } from "./ficha.ts";
 import type { DepsAgente, RespostaClaude } from "./agente.ts";
+import { transcrever } from "./transcricao.ts";
 import { consultarFora } from "../verificar-cnpj/verificar.ts";
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
@@ -44,7 +46,7 @@ async function graph(alvo: string, init: RequestInit = {}): Promise<Response> {
 }
 
 // O link da mídia da Meta expira em ~5 min: baixa já, no próprio webhook. Acima de 10 MB não baixa.
-async function baixarMidia(ev: Evento): Promise<{ caminho: string | null; mime: string | null }> {
+async function baixarMidia(ev: Evento): Promise<{ caminho: string | null; mime: string | null; texto?: string | null }> {
   const info = await (await graph(ev.midia!.id)).json() as { url?: string; mime_type?: string; file_size?: number };
   const mime = String(info.mime_type ?? ev.midia!.mime).split(";")[0].trim();
   if (!info.url || Number(info.file_size ?? 0) > MAX_MIDIA) return { caminho: null, mime };
@@ -53,7 +55,7 @@ async function baixarMidia(ev: Evento): Promise<{ caminho: string | null; mime: 
   const caminho = `m/${ev.wamid.replace(/[^A-Za-z0-9._-]/g, "_")}.${EXT[mime] ?? "bin"}`;
   const up = await sb.storage.from(BUCKET).upload(caminho, bytes, { contentType: mime, upsert: true });
   if (up.error) throw new Error("subir mídia no bucket");
-  return { caminho, mime };
+  return { caminho, mime, texto: ev.formato === "audio" ? await transcrever(bytes, env("GROQ_API_KEY"), log) : null };
 }
 
 async function buscarJson(url: string, ms: number) {
@@ -208,12 +210,12 @@ Deno.serve(async (req) => {
       await rpc("validacao_resposta", { p_telefone: ev.telefone, p_texto: ev.texto ?? `(${ev.formato})`, p_em: ev.em });
     }
     for (const ev of eventos.filter((x) => !doChip(x))) {
-      let caminho: string | null = null, mime: string | null = ev.midia?.mime ?? null;
+      let caminho: string | null = null, mime: string | null = ev.midia?.mime ?? null, texto: string | null | undefined = null;
       if (ev.tipo === "cliente" && ev.midia) {
-        try { ({ caminho, mime } = await baixarMidia(ev)); } catch (e) { log(`mídia ${ev.wamid}: ${(e as Error).message}`); }
+        try { ({ caminho, mime, texto } = await baixarMidia(ev)); } catch (e) { log(`mídia ${ev.wamid}: ${(e as Error).message}`); }
       }
       linhas.push({ tipo: ev.tipo, wamid: ev.wamid, telefone: ev.telefone, nome_perfil: ev.nome_perfil, em: ev.em,
-        formato: ev.formato, texto: ev.texto, caminho, mime, nome_arquivo: ev.midia?.nome ?? null });
+        formato: ev.formato, texto: ev.texto ?? texto, caminho, mime, nome_arquivo: ev.midia?.nome ?? null });
     }
     const hist = lerHistorico(corpo);   // §225
     for (const er of hist.erros) log(`histórico recusado: ${er}`);

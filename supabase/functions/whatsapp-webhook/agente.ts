@@ -172,7 +172,7 @@ function textoCliente(m: Msg, anexada: boolean): string {
     if (!MIDIA_OK.includes(m.mime ?? "")) return `[documento em formato que você não abre, mensagem_id=${m.id}: peça foto ou PDF]${leg}`;
     return `[${m.formato} recebida antes, mensagem_id=${m.id}]${leg}`;
   }
-  if (m.formato === "audio") return "[áudio recebido: você não ouve áudios]";
+  if (m.formato === "audio") return m.texto?.trim() ? `[áudio transcrito automaticamente, pode ter erro] ${m.texto.trim()}` : "[áudio que não deu para ouvir: peça para escrever]";
   return "[mensagem de um tipo que você não lê: você só lê texto, foto e PDF]";
 }
 

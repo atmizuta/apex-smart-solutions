@@ -6295,3 +6295,12 @@ Ajustes na §219, pedidos depois do primeiro uso:
 - **Pedido (`wa_status_pedido`):** soma as linhas do mesmo produto (antes 2 linhas iguais saíam como x1; 172 de 670 pedidos em 30 dias) e mostra todas as etapas do pedido, separadas por " / ".
 - **"Precisa de humano" no painel:** sai quando o consultor responde e volta ao estado anterior. É calculado na leitura (`wa_estado_visto`: `ultimo_consultor_em` > `humano_em`); o `estado` gravado não muda. O selo mostra a espera ("há 5 h") e o filtro põe quem espera há mais tempo primeiro.
 - **No ar:** 22/12/2026, ~10h50: migration `20261222150000_wa_agente_v27.sql`, função `whatsapp-webhook` e painel (MD5 `103bf3b2`). Os roteiros com o Claude real (`cenarios.ts`) não foram rodados antes de publicar: conferir as conversas da primeira noite. Conferência do banco: `supabase/tests/wa_agente_v27_check.sql`.
+
+## §238 Áudio transcrito no WhatsApp, multa e taxa de instalação (22/12/2026, pedido do Rafael)
+- **Áudio:** o áudio do cliente vira texto na chegada (Groq, `whisper-large-v3`, em `transcricao.ts`) e fica em `wa_mensagens.texto`, com formato `audio`. O agente responde ao que foi dito e confirma dado ditado (CPF, CNPJ, e-mail, endereço) antes de salvar. A aba WhatsApp mostra "áudio transcrito", o texto e o botão "Ouvir áudio".
+- **Se falhar** (sem chave, limite, silêncio, rede): fica sem texto e o agente pede para escrever, como antes. Para desligar, basta tirar o secret `GROQ_API_KEY`.
+- **Limite do plano grátis (dez/2026):** 100 áudios e 2 h de áudio por dia, na conta toda. O dia mais cheio até aqui teve 41 áudios.
+- **Privacidade:** o áudio sai para o Groq, que por contrato não treina com ele; ligar "Zero Data Retention" na conta para não guardarem nada. O log nunca mostra o texto.
+- **Multa da operadora atual:** o agente explica a conta (valor da fatura x meses de fidelidade que faltam), diz que é estimativa e que o valor exato é com o consultor; guarda fatura e meses em `outro`.
+- **Instalação da fibra:** é grátis, sem taxa (Rafael, 22/12). O agente informa quando perguntam, sem prometer prazo nem viabilidade.
+- **No ar:** 22/12/2026: função `whatsapp-webhook` e painel (MD5 `9b283ef0`), sem migration. Falta conferir a transcrição com um áudio real.

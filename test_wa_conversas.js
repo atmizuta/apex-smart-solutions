@@ -86,6 +86,9 @@ try{
   assert(bHi.includes('waHist') && bHi.includes('Histórico do celular · Consultor'), 'histórico do celular marcado');
   const bDoc = waBalaoHtml({ autor: 'cliente', formato: 'documento', texto: null, caminho: 'm/zz1.pdf', nome_arquivo: 'fatura.pdf', em: agora, origem: 'conversa' });
   assert(bDoc.includes('data-kb-wa-doc="m/zz1.pdf"') && bDoc.includes('fatura.pdf'), 'anexo vira botão');
+  const bAu = waBalaoHtml({ autor: 'cliente', formato: 'audio', texto: 'quero duas linhas', caminho: 'm/zz9.ogg', em: agora, origem: 'conversa' });
+  assert(bAu.includes('Cliente · áudio transcrito') && bAu.includes('quero duas linhas') && bAu.includes('Ouvir áudio'), '§238 áudio com a transcrição e o botão de ouvir');
+  assert(!waBalaoHtml({ autor: 'cliente', formato: 'audio', texto: null, caminho: 'm/zz9.ogg', em: agora }).includes('transcrito'), '§238 áudio sem transcrição');
   const bEsc = waBalaoHtml({ autor: 'cliente', formato: 'texto', texto: '<script>x</script>', em: agora });
   assert(!bEsc.includes('<script>'), 'texto do cliente escapado');
   const bCli = waBalaoHtml({ autor: 'cliente', formato: 'texto', texto: 'quero\\n[isso]', em: agora });

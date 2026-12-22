@@ -580,6 +580,12 @@ test("§237 só confirmação: na dúvida, o modelo responde", () => {
   assert.equal(c([], {}, "pronto"), false, "sem mensagem nossa");
 });
 
+test("§238 áudio: com transcrição vai como fala do cliente; sem, pede para escrever", () => {
+  const fala = (texto: string | null) => JSON.stringify(montarMensagens({ mensagens: [msg("w1", "cliente", texto, { formato: "audio", caminho: "m/a.ogg", mime: "audio/ogg" })] } as unknown as Contexto, new Map()));
+  assert.match(fala("Quero duas linhas"), /transcrito automaticamente, pode ter erro\] Quero duas linhas/);
+  assert.match(fala(null), /não deu para ouvir/);
+});
+
 test("§237 nada promete que o consultor vai chamar", async () => {
   const a = montar({ ctx: { lead: { nome: "Zz", dono_nome: "Zzcon Teste" } }, roteiro: [ferramenta("pedir_humano", { motivo: "x" }), texto("ok")] });
   await atender("c1", a.d);
