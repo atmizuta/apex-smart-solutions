@@ -19,11 +19,14 @@ quando a consulta não for possível, a conversa segue com "o consultor confirma
 ## O que o portal faz (levantado em 21/12, só leitura do código público)
 
 - Front `app.conexaoclarobrasil.com.br/vendas`, API `api.conexaoclarobrasil.com.br/vendas`.
-- Consulta: `GET /api/viabilidade/endereco/{empresa}` com os campos do filtro como query (cidade, tipo de
-  pesquisa CEP, CEP; nomes exatos a capturar na Tarefa 1 do plano) e os headers `g-recaptcha-response` e
-  `x-flag-captcha: false`. `{empresa}` = tipo de serviço em minúsculo (fibra = "COM CABO").
+- Consulta (confirmada no DevTools em 21/12): `GET /api/viabilidade/endereco/net?cep=00000-000&cidade=<código>`
+  com os headers `Authorization: Bearer <chave>`, `X-Usuario-Canal: AGENTE_AUTORIZADO`, `g-recaptcha-response: null`
+  e `x-flag-captcha: false`. `net` = tipo de serviço "COM CABO" (fibra); `cep` com traço; `cidade` = código do portal.
+  Resposta (confirmada 22/12): `200 { cep, logradouro, cidade, enderecos: [...] }`; com fibra `enderecos` tem itens,
+  sem fibra vem `enderecos: []` (o aviso "Nenhum endereço encontrado" é só da tela).
 - Lista de imóveis (não usada na v1): `GET /api/viabilidade/hp/{empresa}` → `{ hps: [...] }`.
-- Cidades: `GET api.conexaoclarobrasil.com.br/localizacao/api/cidades/todas-ufs` (código da cidade).
+- Cidades: `GET api.conexaoclarobrasil.com.br/localizacao/api/viabilidade/cidades?uf=SP` → lista de
+  `{ id, codigo, nome, uf, ativo, ... }` (942 em SP); `codigo` (texto) é o que vai em `cidade=`; `nome` em maiúsculo sem acento.
 - Captcha da consulta: invisível, ligado/desligado por agente autorizado em
   `GET /api/viabilidade/endereco/captcha-status` (`showCaptcha`). Hoje desligado para a Apex.
 - **Login**: `POST /oauth/token` com usuário, senha e **reCAPTCHA Enterprise obrigatório**, sem refresh token.
@@ -47,17 +50,15 @@ quando a consulta não for possível, a conversa segue com "o consultor confirma
 
 ### Banco (migration nova)
 
-- Tabela `portal_claro_sessao` (1 linha): `chave text` (nunca sai do servidor), `agente_autorizado_id text`,
+- Tabela `portal_claro_sessao` (1 linha): `chave text` (nunca sai do servidor),
   `conectado_em timestamptz`, `caiu_em timestamptz`, `motivo_queda text`. RLS ligada, sem policy.
 - RPC `portal_claro_conectar(p_chave text)` — security definer, só admin (mesmo teste de cargo das outras RPCs
   de admin): grava a chave, `conectado_em = now()`, limpa `caiu_em`. Não devolve a chave.
 - RPC `portal_claro_status()` — admin: devolve `conectado_em`, `caiu_em`, `motivo_queda` (nunca a chave).
-- RPC `portal_claro_chave()` — só service_role: devolve chave + agente para a Edge Function.
+- RPC `portal_claro_chave()` — só service_role: devolve a chave para a Edge Function (null se caiu: não insiste com chave morta).
 - RPC `portal_claro_caiu(p_motivo text)` — só service_role: grava `caiu_em` e o motivo (uma vez por queda).
 - Resultado na conversa: campos novos na ficha `viab_resultado` ("tem" | "nao_tem" | "nao_consultado") e
-  `viab_em`, gravados pela ferramenta (a ficha já é jsonb; sem coluna nova).
-
-O `agente_autorizado_id` fica no banco, não no código (repo público).
+  `viab_cep` (qual CEP foi consultado), gravados pela ferramenta (a ficha já é jsonb; sem coluna nova).
 
 ### Edge Function `whatsapp-webhook`
 
@@ -72,7 +73,7 @@ O `agente_autorizado_id` fica no banco, não no código (repo público).
   - Tem → "Tem fibra Claro no endereço. Siga a venda da fibra."
   - Não tem → "Não tem fibra nesse endereço. Diga com cuidado e ofereça o que dá (móvel)."
   - Erro → "Não deu para conferir agora. Diga que o consultor confirma a cobertura; siga a conversa."
-    Chama `portal_claro_caiu` quando for `expirou`/`captcha`.
+    `index.ts` chama `portal_claro_caiu` quando for `expirou`/`captcha`.
   - Sem CEP/número na ficha → "Peça CEP e número do endereço da fibra e salve antes de consultar."
 - `prompt.ts`: uma linha — quando o cliente quer fibra e já passou CEP + número, chame `consultar_viabilidade`
   uma vez por endereço; não prometa cobertura antes.
@@ -88,8 +89,8 @@ O `agente_autorizado_id` fica no banco, não no código (repo público).
 
 1. Cliente: "quero fibra, CEP x, número y" → agente salva na ficha → chama `consultar_viabilidade`.
 2. Função lê a chave (`portal_claro_chave`); sem chave → reserva.
-3. CEP → cidade/UF (ViaCEP, já usado) → código da cidade no portal → `GET /api/viabilidade/endereco/{empresa}`.
-4. Lista com rua → tem; vazia → não tem; grava `viab_resultado` na ficha; agente responde.
+3. CEP → cidade/UF (ViaCEP, já usado) → código da cidade no portal → `GET /api/viabilidade/endereco/net`.
+4. `enderecos` com item → tem; vazio → não tem; grava `viab_resultado` na ficha; agente responde.
 5. Erro → reserva; se a chave caiu, o painel mostra desconectado.
 
 ## Quanto a chave dura
@@ -114,5 +115,3 @@ painel fora da conversa.
 - Se a Claro ligar o captcha da consulta para a Apex, tudo vai para o consultor.
 - Não se sabe se o portal aceita a chave vinda de outro IP (servidor do Supabase); a Tarefa 1 testa isso antes
   de qualquer código. Se recusar, a frente para e volta para a conversa.
-- Nomes dos parâmetros da consulta ainda não confirmados (Tarefa 1 do plano: capturar uma chamada real no DevTools,
-  sem guardar CEP nem chave).
