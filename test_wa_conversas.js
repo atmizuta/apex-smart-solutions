@@ -70,6 +70,11 @@ try{
   eq(waFiltrar(L, 'pausadas', '').map(c => c.id), ['b'], 'filtro pausadas');
   eq(waFiltrar(L, 'todas', 'beta').map(c => c.id), ['b'], 'busca por nome');
   eq(waFiltrar(L, 'todas', '0002').map(c => c.id), ['b'], 'busca por telefone');
+  const haMin = (n) => new Date(Date.now() - n * 60000 - 1000).toISOString();
+  eq(waFiltrar([{ id: 'n', estado: 'precisa_humano' }, { id: 'novo', estado: 'precisa_humano', humano_em: haMin(5) }, { id: 'p', estado: 'pronto' }, { id: 'velho', estado: 'precisa_humano', humano_em: haMin(600) }], 'humano', '').map(c => c.id),
+    ['velho', 'novo', 'n'], '§237 precisa de humano: quem espera há mais tempo primeiro');
+  eq([5, 125, 60 * 50].map(n => waEspera(haMin(n))).concat(waEspera(null), waEspera(undefined)), [' · há 5 min', ' · há 2 h', ' · há 2 dias', '', ''], '§237 tempo de espera');
+  assert(waItemHtml({ id: 'y', estado: 'precisa_humano', humano_em: haMin(125) }).includes('Precisa de humano · há 2 h'), '§237 selo mostra a espera');
   const it = waItemHtml({ id: 'x', nome: '<img src=x>', ultima_autor: 'cliente', ultima_texto: '<b>oi</b>', estado: 'precisa_humano', pausada: true }, true);
   assert(!it.includes('<img') && !it.includes('<b>oi') && it.includes('Cliente: &lt;b&gt;oi'), 'item escapado com quem falou');
   assert(it.includes('waItem sel waAguarda') && it.includes('Precisa de humano') && it.includes('Assistente pausado'), 'item com seleção, aguardando e selos');

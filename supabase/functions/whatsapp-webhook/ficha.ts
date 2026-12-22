@@ -204,10 +204,20 @@ export function receitaIncompleta(corpo: unknown): boolean {
   return !String(e.logradouro ?? "").trim() || !num || num === "SN" || /^0+$/.test(num);
 }
 
+// §237 (regra do Rafael, 22/12): vende para todos os DDDs; empresa com endereço da Receita fora de SP só recebe eSIM.
+// Calculado do endereço, sem gravar: trocou o CNPJ, a regra acompanha. UF que não existe (ou sem endereço) não conta.
+const FORA_DE_SP = "AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE TO".split(" ");
+export function receitaForaDeSp(f: Ficha): boolean {
+  const uf = /\/([A-Za-z]{2})(?=, CEP |$)/.exec(f.endereco_receita ?? "")?.[1];
+  return !!uf && FORA_DE_SP.includes(uf.toUpperCase());
+}
+
+const temLinhaComChip = (f: Ficha) => (f.servicos ?? []).includes("moveis")
+  && (f.moveis?.partes ?? []).some((p) => p.modalidade === "portabilidade" || p.modalidade === "nova");
+
 // §225/v24: há chip para entregar pelo correio (portabilidade ou linha nova, sem ser eSIM)
 export function temEntregaChip(f: Ficha): boolean {
-  return (f.servicos ?? []).includes("moveis") && !f.esim
-    && (f.moveis?.partes ?? []).some((p) => p.modalidade === "portabilidade" || p.modalidade === "nova");
+  return temLinhaComChip(f) && !f.esim && !receitaForaDeSp(f);
 }
 
 // v24 (decisão do Rafael, 21/12): fatura e comprovante de residência podem ficar como pendência se o cliente não conseguir
@@ -224,7 +234,8 @@ export function alertas(f: Ficha): string[] {
   if (f.sem_comprovante && temMigracao) a.push("Migração sem fatura nem comprovante de recarga");
   if (f.cnpj_situacao === "NAO_ENCONTRADO") a.push("CNPJ não encontrado na Receita");
   else if (f.cnpj_situacao && f.cnpj_situacao !== "ATIVA") a.push(`CNPJ ${f.cnpj_situacao} na Receita: regularizar antes de subir`);
-  if (f.esim) a.push("eSIM: conferir se o aparelho aceita (modelo em outro)");
+  if (temLinhaComChip(f) && receitaForaDeSp(f)) a.push("eSIM obrigatório (Receita fora de SP): conferir se o aparelho aceita (modelo em outro)");
+  else if (f.esim) a.push("eSIM: conferir se o aparelho aceita (modelo em outro)");
   if (/titular/i.test(f.outro ?? "")) a.push("Linha em nome de outra pessoa: pedir o documento do titular (troca de titularidade)");
   if (f.com_pendencia) for (const p of faltando(f).filter(ePendenciaDoc)) a.push(`Pendência: ${p}`);
   return a;
@@ -234,6 +245,8 @@ export function alertas(f: Ficha): string[] {
 export function limpar(f: Ficha): Ficha {
   const g: Ficha = structuredClone(f);
   const s = g.servicos ?? [];
+  if (temLinhaComChip(g) && receitaForaDeSp(g)) g.esim = true;
+  if (g.esim) { delete g.entrega_receita; delete g.fibra_mesmo_endereco; }   // §237: eSIM não tem entrega
   const entregaChip = temEntregaChip(g);
   if (!s.includes("fibra")) for (const k of ["velocidade", "fibra_mesmo_endereco", "cep_fibra", "numero_fibra", "endereco_fibra"] as const) delete g[k];
   else if (g.fibra_mesmo_endereco) for (const k of ["cep_fibra", "numero_fibra", "endereco_fibra"] as const) delete g[k];

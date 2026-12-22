@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { atender, atrasadasNoFim, avisoRetomada, corpoMensagem, estadoTexto, FERRAMENTAS, montarMensagens, MODELO, seguir } from "./agente.ts";
+import { atender, atrasadasNoFim, avisoRetomada, corpoMensagem, estadoTexto, FERRAMENTAS, montarMensagens, MODELO, seguir, soConfirmacao } from "./agente.ts";
 import type { Contexto, DepsAgente, Msg, RespostaClaude, Salvar } from "./agente.ts";
 
 const CNPJ = "11222333000181";
@@ -520,13 +520,74 @@ test("§232 consultar_pedido: devolve a situação; sem CNPJ pede o CNPJ; sem pe
   assert.equal((e.log.pedidos[1] as Record<string, any>).messages.at(-1).content[0].is_error, true);
 });
 
-test("§233 eSIM: fora do DDD 11 a 19 o estado avisa que é eSIM; dentro não", () => {
-  const base = { no_expediente: false, modo: "ligado", numeros_ensaio: [], max_respostas_noite: 40, agora_texto: "x", proximo_expediente: "y",
-    lead: null, mensagens: [] } as unknown as Contexto;
-  const fora = estadoTexto({ ...base, conversa: { telefone: "5521900000001", estado: "em_andamento", respostas_noite: 0 } } as unknown as Contexto, {});
-  assert.match(fora, /Chip físico só é entregue para DDD 11 a 19: com DDD 21/);
-  const dentro = estadoTexto({ ...base, conversa: { telefone: "5511900000001", estado: "em_andamento", respostas_noite: 0 } } as unknown as Contexto, {});
-  assert.doesNotMatch(dentro, /Chip físico só é entregue/);
+test("§237 eSIM: quem decide é a UF da Receita, não o DDD do WhatsApp", () => {
+  const c = (telefone: string) => ({ agora_texto: "x", proximo_expediente: "y", lead: null, mensagens: [],
+    conversa: { telefone, estado: "em_andamento", respostas_noite: 0 } }) as unknown as Contexto;
+  const rj = { endereco_receita: "Rua Zz, 1, Centro, Cidade Zz/RJ, CEP 00000-000" }, sp = { endereco_receita: "Rua Zz, 1, Centro, Cidade Zz/SP" };
+  assert.match(estadoTexto(c("5511900000001"), rj), /obrigatoriamente eSIM/);
+  assert.doesNotMatch(estadoTexto(c("5521900000001"), sp), /obrigatoriamente eSIM/);
+  assert.doesNotMatch(estadoTexto(c("5521900000001"), {}), /obrigatoriamente eSIM/);
+});
+
+test("§237 CNPJ de fora de SP: avisa que é eSIM e não fala de entrega", async () => {
+  const { d, log } = montar({ roteiro: [ferramenta("salvar_ficha", { campos: { cnpj: CNPJ } }), texto("Qual o modelo do aparelho?")] });
+  d.dadosCnpj = async () => ({ situacao: "ATIVA", endereco: "ZZ BAIRRO, CIDADE ZZ/MG, CEP 00000-000", incompleto: true });
+  await atender("c1", d);
+  const r = (log.pedidos[1] as Record<string, any>).messages.at(-1).content[0].content;
+  assert.match(r, /obrigatoriamente eSIM/);
+  assert.doesNotMatch(r, /rua_receita/);
+});
+
+test("§237 apresentação: conversa nova diz quem é a Apex; quem já conversou só recebe o cumprimento", () => {
+  const c = (mensagens: Msg[], anteriores: Contexto["anteriores"] = []) => estadoTexto({ agora_texto: "x", proximo_expediente: "y", lead: null, mensagens, anteriores,
+    conversa: { telefone: "5511900000001", estado: "em_andamento", respostas_noite: 0 } } as unknown as Contexto, {});
+  const oi = msg("w1", "cliente", "oi");
+  assert.match(c([oi]), /diga numa frase curta que é a Apex/);
+  assert.match(c([msg("s", "consultor", "Saudação automática", { formato: "aviso" }), oi]), /diga numa frase curta que é a Apex/);
+  assert.match(c([msg("k", "consultor", "Bom dia"), oi]), /sem se apresentar/);
+  assert.match(c([oi], [{ autor: "agente", quando: "ontem", texto: "Olá", formato: "texto" }]), /sem se apresentar/);
+});
+
+test("§237 nao_responder com foto sem resposta: recusa uma vez; insistiu, aceita", async () => {
+  const mensagens = [msg("a1", "agente", "Pode mandar a fatura?"), msg("w2", "cliente", null, { formato: "imagem", caminho: "m/w2.jpg", mime: "image/jpeg" }), msg("w3", "cliente", "ok")];
+  const a = montar({ ctx: { mensagens }, roteiro: [ferramenta("nao_responder", { motivo: "ok" }), texto("Recebi a fatura.")] });
+  assert.equal(await atender("c1", a.d), "respondeu");
+  assert.equal((a.log.pedidos[1] as Record<string, any>).messages.at(-1).content[0].is_error, true);
+  const b = montar({ ctx: { mensagens }, roteiro: [ferramenta("nao_responder", { motivo: "ok" }), ferramenta("nao_responder", { motivo: "automática" })] });
+  assert.equal(await atender("c1", b.d), "silencio");
+});
+
+test("§237 só confirmação: não chama o modelo nem reabre a conversa", async () => {
+  const consultor = msg("k1", "consultor", "Te mando a proposta amanhã."), agente = msg("a1", "agente", "Ficou anotado. O atendimento volta amanhã.");
+  for (const [nossa, estado, falas] of [[consultor, "em_andamento", ["Ok, obrigado!"]], [agente, "pronto", ["👍🏽"]], [agente, "encerrada", ["Tá bom", "muito obrigada, boa noite"]]] as const) {
+    const { d, log } = montar({ conversa: { estado }, ctx: { mensagens: [nossa, ...falas.map((x, i) => msg("w" + i, "cliente", x))] } });
+    assert.equal(await atender("c1", d), "silencio", falas[0]);
+    assert.equal(log.pedidos.length + log.salvos.length + log.enviados.length, 0);
+    assert.equal(log.liberou, 1);
+  }
+});
+
+test("§237 só confirmação: na dúvida, o modelo responde", () => {
+  const c = (nossas: Msg[], fala: Partial<Msg>, estado = "em_andamento") => soConfirmacao({ conversa: { estado }, mensagens: [...nossas, msg("w1", "cliente", "ok", fala)] } as unknown as Contexto);
+  const k = (t: string | null, o: Partial<Msg> = {}) => [msg("k1", "consultor", t, o)];
+  assert.equal(c(k("Já te chamo."), {}), true);
+  assert.equal(c([msg("a1", "agente", "O 80GB sai R$ 59,99.")], {}), false, "venda do agente em andamento");
+  assert.equal(c(k("Posso subir o pedido?"), {}), false, "pergunta em aberto");
+  assert.equal(c([...k("Posso subir o pedido?"), msg("k2", "consultor", "Me avisa.")], {}), false, "pergunta antes, no mesmo bloco");
+  assert.equal(c(k(null, { formato: "audio" }), {}), false, "áudio do consultor: não se sabe o que disse");
+  for (const texto of ["ok?", "sim", "ok, e o chip?", "boa noite", "ok quero 2 linhas"]) assert.equal(c(k("Já te chamo."), { texto }), false, texto);
+  assert.equal(c(k("Já te chamo."), { formato: "imagem", caminho: "m/x.jpg" }), false, "foto");
+  assert.equal(c([], {}, "pronto"), false, "sem mensagem nossa");
+});
+
+test("§237 nada promete que o consultor vai chamar", async () => {
+  const a = montar({ ctx: { lead: { nome: "Zz", dono_nome: "Zzcon Teste" } }, roteiro: [ferramenta("pedir_humano", { motivo: "x" }), texto("ok")] });
+  await atender("c1", a.d);
+  const r = (a.log.pedidos[1] as Record<string, any>).messages.at(-1).content[0].content;
+  assert.match(r, /anotado para Zzcon e que o atendimento volta segunda-feira a partir das 14h/);
+  const b = montar({ conversa: { respostas_noite: 40 } });
+  await atender("c1", b.d);
+  assert.doesNotMatch(b.log.enviados[0].texto, /fala com você/);
 });
 
 test("§233 pause_turn da busca na internet: reenvia e responde", async () => {

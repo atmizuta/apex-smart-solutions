@@ -6257,7 +6257,7 @@ Ajustes na §219, pedidos depois do primeiro uso:
 - **No ar:** função whatsapp-webhook com `consultar_pedido` e migration `20261221150000_wa_status_pedido.sql` (21/12). Testes do agente: 86. Conferido no banco: achou o pedido em 9 de 12 conversas de "precisa de humano" recentes.
 
 ## §233 eSIM no agente do WhatsApp (21/12/2026, regras do Rafael)
-- **Regras:** eSIM vale para todas as modalidades (linha nova, portabilidade, migração). O agente não oferece, mas quando fala do chip diz que o eSIM também é uma opção. **Chip físico só é entregue para DDD 11 a 19**; fora disso, as linhas são eSIM (o estado da conversa avisa pelo DDD do WhatsApp; o agente salva `esim = true` e não pede endereço nem comprovante).
+- **Regras:** eSIM vale para todas as modalidades (linha nova, portabilidade, migração). O agente não oferece, mas quando fala do chip diz que o eSIM também é uma opção. **Chip físico só é entregue para DDD 11 a 19** (substituído pela §237: quem decide é a UF da Receita); fora disso, as linhas são eSIM (o estado da conversa avisa pelo DDD do WhatsApp; o agente salva `esim = true` e não pede endereço nem comprovante).
 - **Requisito:** só aparelho compatível. O agente pergunta o modelo e, se não tiver certeza, pesquisa na internet (ferramenta de busca do servidor da Anthropic, `web_search_20260209`, até 2 buscas por resposta, só para isso). Aparelho incompatível fora do DDD 11 a 19: anota e passa para humano.
 - **Ativação:** depois que o pedido é validado, o consultor cria o acesso do cliente ao Minha Claro Empresas, e por lá ele ativa o eSIM. O mesmo texto vale para o pedido na etapa "VALIDAÇÃO ESIM" (consultar_pedido, §232).
 - **Técnico:** resposta com `stop_reason: pause_turn` (busca em andamento) reenvia e continua a volta. Custo extra: cada busca é cobrada à parte. Testes do agente: 88. No ar em 21/12.
@@ -6282,3 +6282,15 @@ Ajustes na §219, pedidos depois do primeiro uso:
 - **Limpeza (22/12):** `supabase/manutencao/juntar_leads_wa.sql` juntou 49 pares criados desde 18/12. Ficou o lado mais adiantado (venda > andamento > perdido > sem contato; empate: maior receita, depois classificação mais recente); 7 vendas repetidas canceladas (`lead duplicado (§236)`).
 - **Não coberto:** a mesma pessoa preencher o formulário da Meta mais de uma vez (ids `l:` diferentes) continua gerando 2 leads.
 - **No ar:** 22/12/2026, só banco (migration `20261222120000_leads_sem_duplicado_wa.sql`); painel não muda. Teste: `supabase/tests/leads_sem_duplicado_wa_check.sql`.
+
+## §237 Agente do WhatsApp v27: eSIM pela Receita, Claro Monitor opcional e fila que esvazia (22/12/2026, análise de 21 e 22/12)
+- **eSIM (regra do Rafael; substitui a do DDD da §233):** vendemos para todos os DDDs. O que decide é a UF do endereço da Receita: em SP, chip físico ou eSIM; **fora de SP, linha nova e portabilidade são obrigatoriamente eSIM** (sem entrega nem comprovante). Migração não muda. Calculado do `endereco_receita` (`receitaForaDeSp`); no pronto, grava `esim: true`.
+- **Claro Monitor (regra do Rafael):** o cliente pode tirar; cada linha sai R$ 5,00 a menos, nos combos também. O agente não oferece: tira quando o cliente pede, acha caro ou cita o valor menor, e escreve "sem Claro Monitor" no plano.
+- **60GB regional:** só se o cliente pedir (o 80GB da Black Friday custa o mesmo). O combo regional 1 Giga + 15GB continua para DDD 12 a 19.
+- **Sem promessa de retorno:** o agente diz que ficou anotado e quando o atendimento volta, nunca que alguém vai chamar às 14h nem que avisa depois.
+- **Apresentação:** na primeira conversa diz que é a Apex; quem já falou com a Apex só recebe o cumprimento.
+- **Foto ou PDF sempre tem resposta:** `nao_responder` é recusado uma vez quando há documento sem resposta.
+- **Custo:** "ok", "obrigado" ou 👍 depois do consultor, ou com a conversa pronta, encerrada ou esperando uma pessoa, não chama o modelo (`soConfirmacao`). Pergunta nossa em aberto e venda do agente em andamento continuam com o modelo. O log da função mostra os tokens por conversa (`uso <id>`).
+- **Pedido (`wa_status_pedido`):** soma as linhas do mesmo produto (antes 2 linhas iguais saíam como x1; 172 de 670 pedidos em 30 dias) e mostra todas as etapas do pedido, separadas por " / ".
+- **"Precisa de humano" no painel:** sai quando o consultor responde e volta ao estado anterior. É calculado na leitura (`wa_estado_visto`: `ultimo_consultor_em` > `humano_em`); o `estado` gravado não muda. O selo mostra a espera ("há 5 h") e o filtro põe quem espera há mais tempo primeiro.
+- **Ordem para publicar:** migration `20261222150000_wa_agente_v27.sql`, depois a função, depois o painel. O painel novo com o banco antigo só fica sem o tempo de espera.

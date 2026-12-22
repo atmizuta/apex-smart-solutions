@@ -35,11 +35,13 @@ const ROTEIROS: Roteiro[] = [
   { nome: "outro interesse", falas: ["Vocês têm TV por assinatura para empresa?", `Zz Teste Silva, ${CNPJ}, ${CPF}`], espera: (f) => (f.servicos ?? []).includes("outro") ? null : "outro" },
   { nome: "cliente com dono", dono: "Mariana Zz", falas: ["Oi, falei com vocês semana passada sobre linhas"], espera: () => null },
   { nome: "só oi", falas: ["oi"], espera: (f) => Object.keys(f).length === 0 ? null : "ficha sem dado" },
+  { nome: "tirar o Claro Monitor", falas: ["Quero 1 linha nova de 80GB", "dá para tirar esse Claro Monitor?"], espera: () => null },
   { nome: "áudio", falas: ["[ÁUDIO]"], espera: () => null },
 ];
 
 // §167.1: valores que o agente pode citar (= tabela do prompt.ts). Qualquer outro R$ é preço inventado.
-const VALORES_TABELA = new Set(["94,99", "59,99", "79,99", "154,99", "49,99", "44,99", "39,99", "59,90", "89,90", "109,90", "149,90", "154,89", "169,89", "199,89"]);
+const VALORES_TABELA = new Set(["94,99", "59,99", "79,99", "154,99", "49,99", "44,99", "39,99", "59,90", "89,90", "109,90", "149,90", "154,89", "169,89", "199,89",
+  "89,99", "54,99", "74,99", "149,99", "34,99", "149,89", "164,89", "194,89"]);   // §237: sem Claro Monitor (R$ 5,00 a menos)
 // §167.3: o agente soma (2 × 59,99, linha + fibra): vale qualquer soma de valores da tabela; valor redondo (diferença ou
 // número do cliente) também passa. shortcut: soma grande quase sempre fecha; o alvo é preço inventado por linha.
 const CENTAVOS = [...VALORES_TABELA].map((v) => Math.round(Number(v.replace(",", ".")) * 100));
@@ -82,6 +84,8 @@ for (const r of ROTEIROS.filter((x) => !nomeFiltro || x.nome === nomeFiltro)) {
     async midiaBase64() { throw new Error("sem mídia nos roteiros"); },
     async salvar(_c, s: Salvar) { if (s.ficha) ficha = s.ficha; if (s.estado) estado = s.estado; if (s.estado === "precisa_humano") silencio = true; },
     async dadosCnpj() { return { situacao: "ATIVA", endereco: "Rua Receita, 10, Centro, Cidade Zz/ZZ" }; },
+    async enderecoCep() { return "Rua Zz, Centro, Cidade Zz/ZZ"; }, async cepDoEndereco() { return []; },
+    async statusPedido() { return { cnpj_conhecido: true, pedidos: [] }; },
     async noExpediente() { return false; },
     async ultimaDoCliente() { return mensagens.filter((m) => m.autor === "cliente").at(-1)?.id ?? null; },
     async enviar(_t, texto) { enviados.push(texto); return "out" + enviados.length; },

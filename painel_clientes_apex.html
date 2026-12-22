@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="apex-build" content="cb18c4f3ddeb">
+<meta name="apex-build" content="0ac8a72c4469">
 <title>Painel de Clientes — APEX</title>
 <!-- 24/09/2026: favicon = triângulo do logo original da Apex (recortado de "Identidade Visual Apex Claro/assets/apex.png",
      192px, fundo transparente). Arquivo separado (public_html/favicon.png) em vez de embutido: o Chrome não mostrava
@@ -10534,12 +10534,20 @@ function waHora(iso, completo){
 }
 function waFiltrar(itens, filtro, busca){
   const q = String(busca || '').trim().toLowerCase(), qd = q.replace(/\D/g, '');
-  return (itens || []).filter(c => (filtro === 'agente' ? c.ultima_autor === 'agente' : filtro === 'humano' ? c.estado === 'precisa_humano' : filtro === 'pausadas' ? !!c.pausada : true)
+  const l = (itens || []).filter(c => (filtro === 'agente' ? c.ultima_autor === 'agente' : filtro === 'humano' ? c.estado === 'precisa_humano' : filtro === 'pausadas' ? !!c.pausada : true)
     && (!q || String(c.nome || '').toLowerCase().includes(q) || (qd.length >= 3 && String(c.telefone || '').includes(qd))));
+  // §237: em "Precisa de humano", quem espera há mais tempo vem primeiro
+  return filtro === 'humano' ? l.sort((a, b) => (Date.parse(a.humano_em) || Infinity) - (Date.parse(b.humano_em) || Infinity) || 0) : l;
+}
+// §237: há quanto tempo a conversa espera uma pessoa
+function waEspera(iso){
+  const min = Math.floor((Date.now() - Date.parse(iso)) / 60000);
+  if(!(min >= 0)) return '';
+  return ' · há ' + (min < 60 ? min + ' min' : min < 2880 ? Math.floor(min / 60) + ' h' : Math.floor(min / 1440) + ' dias');
 }
 function waItemHtml(c, sel){
   const quem = c.ultima_autor ? (WA_AUTOR[c.ultima_autor] || c.ultima_autor) + ': ' : '';
-  const selos = (c.estado === 'precisa_humano' ? '<span class="badge naoapto">Precisa de humano</span>' : '') + (c.pausada ? '<span class="badge">Assistente pausado</span>' : '');
+  const selos = (c.estado === 'precisa_humano' ? `<span class="badge naoapto">Precisa de humano${waEspera(c.humano_em)}</span>` : '') + (c.pausada ? '<span class="badge">Assistente pausado</span>' : '');
   return `<button type="button" class="waItem${sel ? ' sel' : ''}${c.ultima_autor === 'cliente' ? ' waAguarda' : ''}" data-wa-conv="${escapeHtml(c.id)}">`
     + `<span class="waAv" aria-hidden="true">${escapeHtml(waIniciais(c.nome))}</span><span class="waItemTxt">`
     + `<span class="waItemTopo"><b>${escapeHtml(c.nome || waTel(c.telefone))}</b><time>${escapeHtml(waHora(c.ultima_em))}</time></span>`

@@ -63,14 +63,19 @@ async function buscarJson(url: string, ms: number) {
   return { status: r.status, corpo };
 }
 
-function depsAgente(): DepsAgente {
+function depsAgente(conversa: string): DepsAgente {
   return {
     contexto: (c) => rpc("wa_contexto", { p_conversa: c }),
     travar: (c) => rpc("wa_travar", { p_conversa: c }),
     liberar: async (c) => { await rpc("wa_liberar", { p_conversa: c }); },
     adiar: async (c) => { await rpc("wa_adiar", { p_conversa: c }); },
     avisouFalha: async (c) => { await rpc("wa_avisou_falha", { p_conversa: c }); },
-    claude: async (pedido) => await anthropic.beta.messages.create(pedido as never) as unknown as RespostaClaude,
+    claude: async (pedido) => {
+      const r = await anthropic.beta.messages.create(pedido as never) as unknown as RespostaClaude & { usage?: Record<string, number | null> };
+      const u = r.usage ?? {};   // §237: custo por conversa, só números
+      log(`uso ${conversa}: entrada=${u.input_tokens ?? 0} cache_grava=${u.cache_creation_input_tokens ?? 0} cache_le=${u.cache_read_input_tokens ?? 0} saida=${u.output_tokens ?? 0}`);
+      return r;
+    },
     midiaBase64: async (caminho) => {
       const r = await sb.storage.from(BUCKET).download(caminho);
       if (r.error || !r.data) throw new Error("baixar mídia do bucket");
@@ -123,7 +128,7 @@ function depsAgente(): DepsAgente {
 }
 
 async function atenderSeguro(conversa: string, esperado?: string) {
-  try { log(`conversa ${conversa}: ${await atender(conversa, depsAgente(), esperado)}`); }
+  try { log(`conversa ${conversa}: ${await atender(conversa, depsAgente(conversa), esperado)}`); }
   catch (e) { log(`conversa ${conversa} falhou: ${(e as Error).message}`); }   // a trava expira em 5 min; o tick tenta de novo
 }
 
@@ -150,7 +155,7 @@ async function tick() {
   const retomadas = (async () => {   // §228: follow-up de quem parou de responder (o banco limita a 3 por tick)
     const itens = await rpc<{ id: string; n: number }[]>("wa_followup_pendentes");
     await Promise.all((itens ?? []).map(async (it) => {
-      try { log(`retomada ${it.id} (${it.n}): ${await seguir(it.id, depsAgente(), it.n)}`); }
+      try { log(`retomada ${it.id} (${it.n}): ${await seguir(it.id, depsAgente(it.id), it.n)}`); }
       catch (e) { log(`retomada ${it.id} falhou: ${(e as Error).message}`); }
     }));
   })().catch((e) => log(`tick retomada: ${(e as Error).message}`));

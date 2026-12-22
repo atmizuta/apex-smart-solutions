@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { adicionarDocumento, alertas, aplicar, cnpjValido, cpfValido, enderecoDaReceita, faltando, limpar, receitaIncompleta, temEntregaChip } from "./ficha.ts";
+import { adicionarDocumento, alertas, aplicar, cnpjValido, cpfValido, enderecoDaReceita, faltando, limpar, receitaIncompleta, temEntregaChip, receitaForaDeSp } from "./ficha.ts";
 import type { Ficha } from "./ficha.ts";
 
 const CNPJ = "11222333000181", CPF = "52998224725";
@@ -180,4 +180,17 @@ test("v24 limpar: tira fibra cancelada e CEP de entrega quando vai para a Receit
   assert.equal(f.velocidade, undefined); assert.equal(f.cep, undefined); assert.equal(f.cep_fibra, undefined); assert.equal(f.entrega_receita, true);
   const g = limpar({ servicos: ["fibra"], velocidade: "800", cep: "00000001", numero_endereco: "1" });
   assert.equal(g.cep, "00000001");
+});
+
+test("§237 Receita fora de SP: eSIM obrigatório, sem entrega; SP e UF desconhecida seguem com chip", () => {
+  const f = (uf: string): Ficha => ({ servicos: ["moveis"], moveis: { total: 1, partes: [{ modalidade: "nova", quantidade: 1 }] }, endereco_receita: `Rua A/B, 10, Centro, Cidade Zz/${uf}, CEP 00000-000` });
+  assert.deepEqual(["RJ", "SP", "ZZ"].map((uf) => temEntregaChip(f(uf))), [false, true, true]);
+  assert.equal(receitaForaDeSp({ endereco_receita: "Rua Zz, 1, Cidade Zz/BA" }), true, "sem CEP no fim");
+  assert.equal(receitaForaDeSp({}), false);
+  assert.ok(!faltando(f("RJ")).some((x) => /chips|endereço/.test(x)));
+  assert.deepEqual(alertas(f("RJ")), ["eSIM obrigatório (Receita fora de SP): conferir se o aparelho aceita (modelo em outro)"]);
+  const l = limpar({ ...f("RJ"), entrega_receita: true });
+  assert.deepEqual([l.esim, l.entrega_receita], [true, undefined]);
+  const mig: Ficha = { ...f("RJ"), moveis: { total: 1, partes: [{ modalidade: "migracao", quantidade: 1 }] } };
+  assert.deepEqual([alertas(mig), limpar(mig).esim], [[], undefined], "migração não tem chip novo");
 });
