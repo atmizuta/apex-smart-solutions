@@ -220,8 +220,15 @@ Deno.serve(async (req) => {
     const chip = env("WA_CHIP_PHONE_ID");
     const doChip = (x: { numero_id: string | null }) => ehDoChip(x.numero_id, chip, env("WA_PHONE_ID"));
     const eventos = lerPayload(corpo);
-    const sts = lerStatus(corpo).filter(doChip);
+    const status = lerStatus(corpo), sts = status.filter(doChip);
     if (sts.length) await rpc("validacao_status", { p_eventos: sts });
+    const falhas = status.filter((x) => x.status === "failed" && !doChip(x));   // §239: a Meta aceitou o envio e depois não entregou
+    if (falhas.length) {
+      log(`não entregue: ${falhas.map((x) => x.erro ?? "sem código").join(", ")}`);
+      const marcar = () => rpc<number>("wa_falha_envio", { p_eventos: falhas });
+      try { if (await marcar() < falhas.length) { await esperar(5000); await marcar(); } }   // o aviso pode chegar antes de o envio ser gravado
+      catch (e) { log(`marcar não entregue: ${(e as Error).message}`); }   // nunca impede de receber a mensagem do cliente
+    }
     for (const ev of eventos.filter((x) => doChip(x) && x.tipo === "cliente")) {
       await rpc("validacao_resposta", { p_telefone: ev.telefone, p_texto: ev.texto ?? `(${ev.formato})`, p_em: ev.em });
     }

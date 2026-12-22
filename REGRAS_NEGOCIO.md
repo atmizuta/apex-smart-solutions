@@ -6313,4 +6313,12 @@ Ajustes na §219, pedidos depois do primeiro uso:
 - **Privacidade:** o áudio sai para o Groq, que por contrato não treina com ele; ligar "Zero Data Retention" na conta para não guardarem nada. O log nunca mostra o texto.
 - **Multa da operadora atual:** o agente explica a conta (valor da fatura x meses de fidelidade que faltam), diz que é estimativa e que o valor exato é com o consultor; guarda fatura e meses em `outro`.
 - **Instalação da fibra:** é grátis, sem taxa (Rafael, 22/12). O agente informa quando perguntam, sem prometer prazo nem viabilidade.
-- **No ar:** 22/12/2026: função `whatsapp-webhook` e painel (MD5 `9b283ef0`), sem migration. Falta conferir a transcrição com um áudio real.
+- **No ar:** 22/12/2026: função `whatsapp-webhook` e painel (MD5 `9b283ef0`), sem migration. Transcrição conferida com um áudio real às 12h de 22/12.
+
+## §239 Mensagem do WhatsApp que a Meta não entregou (22/12/2026, pedido do Rafael)
+- **Por quê:** a Meta aceita o envio e só depois avisa se falhou. A função descartava esse aviso no 97617, e o painel mostrava como enviada uma mensagem que o cliente não recebeu.
+- **Agora:** o aviso `failed` grava o código em `wa_mensagens.falha` (`wa_falha_envio`), para mensagem do agente ou enviada pelo painel. O balão mostra "Não entregue" com o motivo, e a lista mostra o selo quando a última mensagem da conversa falhou.
+- **Aviso ao gestor:** a faixa da Equipe avisa por 24 h (`wa_nao_entregue`). Código 131042 = problema no pagamento da conta da Meta.
+- **Cota da Meta (desde 01/10/2026):** 1.000 respostas grátis por mês por número, mesmo dentro das 24 h; depois são pagas, e sem cartão não são entregues. Cliente que veio de anúncio é isento e não gasta a cota. Consumo em Gerenciador do WhatsApp > Insights > Preços das mensagens (353 da cota de 18 a 22/12).
+- **Não faz:** não reenvia a mensagem nem marca falhas de antes desta mudança.
+- **No ar:** 22/12/2026: migration `20261222170000_wa_nao_entregue.sql`, função `whatsapp-webhook` e painel (MD5 `8eb4d959`). Conferência do banco: `supabase/tests/wa_nao_entregue_check.sql`. Falta ver o primeiro aviso real da Meta.

@@ -122,6 +122,8 @@ try{
   const fx2 = kbFaixaDistribHtml({ cfg: { modo: 'automatico' }, aviso: { wa_erro: { em: new Date().toISOString(), erro: 'claude' }, wa_sem_mensagens: { em: new Date().toISOString() } }, consultores: [] });
   assert(fx2.includes('assistente do WhatsApp teve erro'), 'aviso de erro do agente');
   assert(fx2.includes('abra o WhatsApp Business no celular'), 'aviso de conexão caída');
+  const fxNe = kbFaixaDistribHtml({ cfg: { modo: 'automatico' }, aviso: { wa_nao_entregue: { em: new Date().toISOString(), erro: '131042' } }, consultores: [] });
+  assert(fxNe.includes('não entregou mensagem há pouco (problema no pagamento'), '§239 aviso de mensagem não entregue');
   const fx3 = kbFaixaDistribHtml({ cfg: { modo: 'automatico' }, aviso: { wa_erro: { em: '2026-01-01T00:00:00Z' } }, consultores: [] });
   assert(!fx3.includes('assistente do WhatsApp'), 'erro antigo (mais de 24 h) some');
 

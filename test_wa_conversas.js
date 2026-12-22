@@ -89,6 +89,11 @@ try{
   const bAu = waBalaoHtml({ autor: 'cliente', formato: 'audio', texto: 'quero duas linhas', caminho: 'm/zz9.ogg', em: agora, origem: 'conversa' });
   assert(bAu.includes('Cliente · áudio transcrito') && bAu.includes('quero duas linhas') && bAu.includes('Ouvir áudio'), '§238 áudio com a transcrição e o botão de ouvir');
   assert(!waBalaoHtml({ autor: 'cliente', formato: 'audio', texto: null, caminho: 'm/zz9.ogg', em: agora }).includes('transcrito'), '§238 áudio sem transcrição');
+  const bFa = waBalaoHtml({ autor: 'agente', formato: 'texto', texto: 'Oi', em: agora, falha: '131042' });
+  assert(bFa.includes('Não entregue: problema no pagamento da conta da Meta'), '§239 balão mostra que não foi entregue e o motivo');
+  assert(waBalaoHtml({ autor: 'agente', formato: 'texto', texto: 'Oi', em: agora, falha: '<b>9' }).includes('erro &lt;b&gt;9 da Meta'), '§239 código desconhecido aparece escapado');
+  assert(!waBalaoHtml({ autor: 'agente', formato: 'texto', texto: 'Oi', em: agora, falha: null }).includes('Não entregue'), '§239 sem falha não tem selo');
+  assert(waItemHtml({ id: 'z', ultima_falha: '131042' }).includes('Não entregue') && !waItemHtml({ id: 'z' }).includes('Não entregue'), '§239 selo na lista só com falha');
   const bEsc = waBalaoHtml({ autor: 'cliente', formato: 'texto', texto: '<script>x</script>', em: agora });
   assert(!bEsc.includes('<script>'), 'texto do cliente escapado');
   const bCli = waBalaoHtml({ autor: 'cliente', formato: 'texto', texto: 'quero\\n[isso]', em: agora });
