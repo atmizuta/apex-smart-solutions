@@ -125,6 +125,23 @@ try{
   const fx3 = kbFaixaDistribHtml({ cfg: { modo: 'automatico' }, aviso: { wa_erro: { em: '2026-01-01T00:00:00Z' } }, consultores: [] });
   assert(!fx3.includes('assistente do WhatsApp'), 'erro antigo (mais de 24 h) some');
 
+  // ==== §235 viabilidade na ficha e cartão Portal Claro ====
+  const hv = kbWaFichaHtml({ estado: 'em_andamento', ficha: { servicos: ['fibra'], cep: '00000000', viab_resultado: 'nao_tem', viab_cep: '00000000' }, documentos: [], alertas: [] });
+  assert(hv.includes('Sem fibra (portal Claro)'), 'ficha mostra o resultado do portal');
+  assert(!kbWaFichaHtml({ estado: 'em_andamento', ficha: { servicos: ['fibra'] } }).includes('Viabilidade'), 'sem consulta, sem linha');
+  window.__rpcRespostas.portal_claro_status = { data: { tem_chave: true, conectado_em: '2026-12-22T15:00:00Z', caiu_em: null }, error: null };
+  await pcCarregarStatus();
+  assert(document.getElementById('cfgPortalStatus').textContent.includes('Conectado'), 'status conectado');
+  window.__rpcRespostas.portal_claro_status = { data: { tem_chave: true, conectado_em: '2026-12-22T15:00:00Z', caiu_em: '2026-12-22T18:00:00Z', motivo_queda: 'expirou' }, error: null };
+  await pcCarregarStatus();
+  assert(document.getElementById('cfgPortalStatus').textContent.includes('Desconectado'), 'status caiu');
+  document.getElementById('cfgPortalChave').value = 'Bearer 00000000-0000-0000-0000-000000000000';
+  window.__rpcRespostas.portal_claro_conectar = { data: null, error: null };
+  await pcConectar();
+  const chamada = window.__rpcCalls.filter(c => c.nome === 'portal_claro_conectar').at(-1);
+  eq(chamada && chamada.args, { p_chave: 'Bearer 00000000-0000-0000-0000-000000000000' }, 'manda o que foi colado (o banco tira o Bearer)');
+  eq(document.getElementById('cfgPortalChave').value, '', 'campo limpo depois de enviar');
+
   // ==== outra aba continua no lugar (memória: divs balanceadas) ====
   kbTrocarAba('lista');
   await espera(30);

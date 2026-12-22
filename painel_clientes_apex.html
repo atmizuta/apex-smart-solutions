@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="apex-build" content="c67b9aa22d74">
+<meta name="apex-build" content="d9a9adf4a9f7">
 <title>Painel de Clientes — APEX</title>
 <!-- 24/09/2026: favicon = triângulo do logo original da Apex (recortado de "Identidade Visual Apex Claro/assets/apex.png",
      192px, fundo transparente). Arquivo separado (public_html/favicon.png) em vez de embutido: o Chrome não mostrava
@@ -2641,6 +2641,14 @@
         <div class="loginError" id="cfgEmailErr" style="display:none;margin-top:10px"></div>
         <div class="loginOk" id="cfgEmailOk" style="display:none;margin-top:10px">E-mail salvo com sucesso.</div>
         <div id="cfgEmailStatus" style="margin-top:14px;font-size:13px;color:var(--muted)"></div>
+      </div>
+      <!-- §235: chave do portal de parceiros da Claro para o agente do WhatsApp conferir fibra. Só admin. A chave não volta ao navegador. -->
+      <div class="card" id="cfgPortalCard" style="max-width:560px;display:none;margin-top:var(--space-4)">
+        <h3>Portal Claro (viabilidade de fibra)</h3>
+        <p class="desc">Entre no portal de parceiros, copie a chave da linha <strong>authorization</strong> (só o código depois de <em>Bearer</em>) no DevTools e cole aqui. O assistente do WhatsApp usa para conferir se tem fibra. Quem entrar com o mesmo usuário derruba a chave: aí é só colar outra.</p>
+        <div class="field"><label>Chave de acesso</label><input type="password" id="cfgPortalChave" autocomplete="off" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></div>
+        <button class="btn" id="btnPortalConectar" style="width:auto">Conectar</button>
+        <div id="cfgPortalStatus" style="margin-top:14px;font-size:13px;color:var(--muted)"></div>
       </div>
     </section>
 
@@ -5340,7 +5348,7 @@ document.getElementById('tabsNav').addEventListener('click', function(e){
       else { if(kbEstado.aba === 'mesa' && !navEstado.abrindoMesa) kbTrocarAba(kbAbaInicial()); kbCarregar(); kbAgendar(); if(kbEstado.aba === 'conversao') cvCarregar(); if(kbEstado.aba === 'mesa') loadMesa(true); }
     }
   if(btn.dataset.tab === 'fechamento') loadFechamento();
-  if(btn.dataset.tab === 'config') carregarEmailConfigStatus();
+  if(btn.dataset.tab === 'config'){ carregarEmailConfigStatus(); if(currentUser && currentUser.role === 'admin') pcCarregarStatus(); }
   if(btn.dataset.tab === 'boletim') bmGarantirDoDia().catch(err => { console.error(err); bmStatus('Não foi possível montar o boletim agora.'); });
   if(btn.dataset.tab === 'discador') dcCarregar();
   if(btn.dataset.tab === 'tvvendas') tvAbrir(); else tvParar(); // §149
@@ -10457,6 +10465,7 @@ const KB_URG_TITULO = { late: 'Retorno atrasado', hoje: 'Retorno hoje', fut: 'Re
 const WA_SELO = { pronto: ['apto', 'Pronto para subir'], em_andamento: ['', 'Em andamento'], precisa_humano: ['naoapto', 'Precisa de humano'] };
 const WA_SERVICO = { moveis: 'Linhas móveis', fibra: 'Internet fixa', outro: 'Outro interesse' };
 const WA_MODALIDADE = { portabilidade: 'Portabilidade', migracao: 'Migração', nova: 'Linha nova' };
+const PC_VIAB = { tem: 'Tem fibra (portal Claro)', nao_tem: 'Sem fibra (portal Claro)', nao_consultado: 'Não consultado — confirmar no portal' };   // §235
 const WA_DOC = { fatura: 'Fatura', comprovante_recarga: 'Comprovante de recarga', cnh: 'CNH', comprovante_residencia: 'Comprovante de residência' };
 function kbWaSeloHtml(estado){
   const s = WA_SELO[estado];
@@ -10480,6 +10489,7 @@ function kbWaFichaHtml(w){
   if(f.cep || f.numero_endereco) linhas.push(linha(f.entrega_receita === false ? 'Outro endereço' : 'Endereço', `CEP ${f.cep || '?'}, nº ${f.numero_endereco || '?'}${f.endereco ? ' — ' + f.endereco : ''}`));
   if(f.fibra_mesmo_endereco === true) linhas.push(linha('Fibra', 'No mesmo endereço da entrega'));
   else if(f.cep_fibra || f.numero_fibra) linhas.push(linha('Fibra', `CEP ${f.cep_fibra || '?'}, nº ${f.numero_fibra || '?'}${f.endereco_fibra ? ' — ' + f.endereco_fibra : ''}`));
+  if(f.viab_resultado) linhas.push(linha('Viabilidade', (PC_VIAB[f.viab_resultado] || f.viab_resultado) + (f.viab_cep ? ` · CEP ${f.viab_cep}` : '')));
   if(f.outro) linhas.push(linha('Interesse', f.outro));
   if(f.plano) linhas.push(linha('Plano escolhido', f.plano));
   const docs = (w.documentos || []).map(d => `<button type="button" class="btn btn-sm btn-outline" data-kb-wa-doc="${escapeHtml(d.caminho)}">${escapeHtml(WA_DOC[d.tipo] || 'Documento')}</button>`).join(' ');
@@ -13954,6 +13964,30 @@ document.getElementById('cfgEmailSenhaVer').addEventListener('click', () => {
   b.textContent = ver ? 'Ocultar' : 'Mostrar';
   b.setAttribute('aria-pressed', ver ? 'true' : 'false');
 });
+// §235: cartão Portal Claro (admin). O status nunca traz a chave.
+async function pcCarregarStatus(){
+  const card = document.getElementById('cfgPortalCard'), st = document.getElementById('cfgPortalStatus');
+  if(!card || !st) return;
+  card.style.display = '';
+  const r = await ppSeguro(() => sb.rpc('portal_claro_status'));
+  const s = r && !r.error ? r.data : null;
+  const quando = (t) => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  st.textContent = !s ? 'Não deu para ler o status agora.'
+    : !s.tem_chave ? 'Desconectado: nenhuma chave colada ainda.'
+    : s.caiu_em ? `Desconectado desde ${quando(s.caiu_em)} (${s.motivo_queda === 'captcha' ? 'o portal pediu captcha' : 'a chave caiu'}). Cole uma chave nova.`
+    : `Conectado desde ${quando(s.conectado_em)}.`;
+}
+async function pcConectar(){
+  const el = document.getElementById('cfgPortalChave');
+  const v = (el.value || '').trim();
+  if(!v){ mostrarAviso('Cole a chave do portal antes de conectar.', 'erro'); return; }
+  const r = await ppSeguro(() => sb.rpc('portal_claro_conectar', { p_chave: v }));
+  el.value = '';
+  if(!r || r.error){ mostrarAviso('Não conectou: confira se colou só o código da chave.', 'erro'); return; }
+  mostrarAviso('Portal Claro conectado.', 'ok');
+  await pcCarregarStatus();
+}
+document.getElementById('btnPortalConectar')?.addEventListener('click', pcConectar);
 async function carregarEmailConfigStatus(){
   const statusEl = document.getElementById('cfgEmailStatus');
   if(statusEl) statusEl.textContent = 'Carregando...';
