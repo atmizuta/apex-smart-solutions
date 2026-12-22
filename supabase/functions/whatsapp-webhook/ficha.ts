@@ -25,6 +25,8 @@ export type Ficha = {
   esim?: boolean;            // v24: todas as linhas em eSIM (chip virtual): não há entrega de chip
   com_pendencia?: boolean;   // v24: ficou pronta faltando documento (fatura/comprovante); o servidor marca no ficha_completa
   documentos?: Documento[];
+  viab_resultado?: "tem" | "nao_tem" | "nao_consultado";   // §235: viabilidade de fibra no portal Claro (servidor preenche)
+  viab_cep?: string;                                       // §235: CEP que foi consultado
 };
 
 const SERVICOS = ["moveis", "fibra", "outro"];
@@ -220,6 +222,17 @@ export function temEntregaChip(f: Ficha): boolean {
   return temLinhaComChip(f) && !f.esim && !receitaForaDeSp(f);
 }
 
+// §235: CEP do endereço da fibra, na ordem em que a ficha decide o endereço; null = ainda não dá para consultar
+export function cepDaFibra(f: Ficha): string | null {
+  if (!(f.servicos ?? []).includes("fibra")) return null;
+  if (!temEntregaChip(f)) return f.cep ?? null;
+  if (f.fibra_mesmo_endereco === false) return f.cep_fibra ?? null;
+  if (f.fibra_mesmo_endereco !== true) return null;
+  if (f.entrega_receita === false) return f.cep ?? null;
+  const m = (f.endereco_receita ?? "").match(/CEP (\d{5})-?(\d{3})/);
+  return f.entrega_receita === true && m ? m[1] + m[2] : null;
+}
+
 // v24 (decisão do Rafael, 21/12): fatura e comprovante de residência podem ficar como pendência se o cliente não conseguir
 // mandar na hora; a ficha vai para "pronto com pendência" e o consultor pega o documento. O resto continua obrigatório.
 export const ePendenciaDoc = (item: string) => /^(fatura|comprovante de residência)/.test(item);
@@ -248,7 +261,7 @@ export function limpar(f: Ficha): Ficha {
   if (temLinhaComChip(g) && receitaForaDeSp(g)) g.esim = true;
   if (g.esim) { delete g.entrega_receita; delete g.fibra_mesmo_endereco; }   // §237: eSIM não tem entrega
   const entregaChip = temEntregaChip(g);
-  if (!s.includes("fibra")) for (const k of ["velocidade", "fibra_mesmo_endereco", "cep_fibra", "numero_fibra", "endereco_fibra"] as const) delete g[k];
+  if (!s.includes("fibra")) for (const k of ["velocidade", "fibra_mesmo_endereco", "cep_fibra", "numero_fibra", "endereco_fibra", "viab_resultado", "viab_cep"] as const) delete g[k];
   else if (g.fibra_mesmo_endereco) for (const k of ["cep_fibra", "numero_fibra", "endereco_fibra"] as const) delete g[k];
   const usaCep = (entregaChip && g.entrega_receita === false) || (!entregaChip && s.includes("fibra"));
   if (!usaCep) for (const k of ["cep", "numero_endereco", "endereco"] as const) delete g[k];

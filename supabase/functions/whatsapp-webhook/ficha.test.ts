@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { adicionarDocumento, alertas, aplicar, cnpjValido, cpfValido, enderecoDaReceita, faltando, limpar, receitaIncompleta, temEntregaChip, receitaForaDeSp } from "./ficha.ts";
+import { adicionarDocumento, alertas, aplicar, cepDaFibra, cnpjValido, cpfValido, enderecoDaReceita, faltando, limpar, receitaIncompleta, temEntregaChip, receitaForaDeSp } from "./ficha.ts";
 import type { Ficha } from "./ficha.ts";
 
 const CNPJ = "11222333000181", CPF = "52998224725";
@@ -193,4 +193,21 @@ test("§237 Receita fora de SP: eSIM obrigatório, sem entrega; SP e UF desconhe
   assert.deepEqual([l.esim, l.entrega_receita], [true, undefined]);
   const mig: Ficha = { ...f("RJ"), moveis: { total: 1, partes: [{ modalidade: "migracao", quantidade: 1 }] } };
   assert.deepEqual([alertas(mig), limpar(mig).esim], [[], undefined], "migração não tem chip novo");
+});
+
+test("§235 cepDaFibra: qual CEP consultar", () => {
+  const chip = { servicos: ["moveis", "fibra"], moveis: { total: 1, partes: [{ modalidade: "nova", quantidade: 1 }] } } as Ficha;
+  assert.equal(cepDaFibra({ servicos: ["moveis"] } as Ficha), null, "sem fibra");
+  assert.equal(cepDaFibra({ servicos: ["fibra"], cep: "00000000" } as Ficha), "00000000", "só fibra: CEP da instalação");
+  assert.equal(cepDaFibra({ ...chip, cep_fibra: "11111111" }), null, "chips sem saber se é o mesmo endereço: ainda não");
+  assert.equal(cepDaFibra({ ...chip, fibra_mesmo_endereco: false, cep_fibra: "11111111" }), "11111111", "outro endereço");
+  assert.equal(cepDaFibra({ ...chip, fibra_mesmo_endereco: true, entrega_receita: false, cep: "22222222" }), "22222222", "mesmo endereço, entrega em outro endereço");
+  assert.equal(cepDaFibra({ ...chip, fibra_mesmo_endereco: true, entrega_receita: true, endereco_receita: "Rua Zz, 10, Centro, Cidade Zz/ZZ, CEP 33333-333" }), "33333333", "mesmo endereço da Receita");
+  assert.equal(cepDaFibra({ ...chip, fibra_mesmo_endereco: true, entrega_receita: true, endereco_receita: "Rua Zz, 10" }), null, "Receita sem CEP");
+});
+
+test("§235 limpar: sem fibra, sai a viabilidade", () => {
+  const g = limpar({ servicos: ["moveis"], viab_resultado: "tem", viab_cep: "00000000" } as Ficha);
+  assert.equal(g.viab_resultado, undefined);
+  assert.equal(g.viab_cep, undefined);
 });
