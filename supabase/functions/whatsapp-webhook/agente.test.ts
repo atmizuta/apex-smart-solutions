@@ -50,6 +50,7 @@ function montar(o: { ctx?: Partial<Contexto>; conversa?: Partial<Contexto["conve
     async registrarEnvio(_c, _w, t, formato) { const e = log.enviados.find((x) => !x.formato); if (e) { e.formato = formato; if (t !== e.texto) e.gravado = t; } },
     async aviso(chave, valor) { log.avisos.push([chave, valor]); },
     async statusPedido() { return { cnpj_conhecido: true, pedidos: [{ etapa: "ENTREGA (NEOCRM)", produtos: "80GB x1" }], bko: [], portabilidade: null }; },
+    async viabilidade() { return { tem: true }; },
     ms: () => 0,
     log: () => {},
   };
@@ -69,7 +70,7 @@ test("pedido: modelo, fallback, esforço, ferramentas e estado no fim", async ()
   assert.equal(p.tool_choice, undefined);
   assert.deepEqual(p.tools.map((t: { name: string }) => t.name), [...FERRAMENTAS.map((t) => t.name), "web_search"]);
   assert.equal(p.tools.at(-1).type, "web_search_20260209");
-  assert.deepEqual(FERRAMENTAS.map((t) => t.name), ["salvar_ficha", "guardar_documento", "buscar_cep", "perguntar_opcoes", "pedir_humano", "ficha_completa", "consultar_pedido", "encerrar", "nao_responder"]);
+  assert.deepEqual(FERRAMENTAS.map((t) => t.name), ["salvar_ficha", "guardar_documento", "buscar_cep", "perguntar_opcoes", "pedir_humano", "ficha_completa", "consultar_pedido", "consultar_viabilidade", "encerrar", "nao_responder"]);
   assert.equal(p.messages[0].role, "user");
   assert.equal(p.messages.at(-1).role, "system");
   assert.match(p.messages.at(-1).content, /segunda-feira a partir das 14h/);
@@ -602,4 +603,42 @@ test("§233 pause_turn da busca na internet: reenvia e responde", async () => {
   assert.equal(await atender("c1", d), "respondeu");
   assert.equal(log.pedidos.length, 2);
   assert.equal(log.enviados[0].texto, "Esse aparelho aceita eSIM.");
+});
+
+test("§235 consultar_viabilidade: tem, não tem, erro e sem CEP", async () => {
+  const FIBRA = { servicos: ["fibra"], cep: "00000000" };
+  const a = montar({ conversa: { ficha: FIBRA }, roteiro: [ferramenta("consultar_viabilidade", {}), texto("Tem fibra aí!")] });
+  assert.equal(await atender("c1", a.d), "respondeu");
+  assert.match((a.log.pedidos[1] as Record<string, any>).messages.at(-1).content[0].content, /Tem fibra Claro/);
+  assert.equal(a.log.salvos.at(-1)?.ficha?.viab_resultado, "tem");
+  assert.equal(a.log.salvos.at(-1)?.ficha?.viab_cep, "00000000");
+  const b = montar({ conversa: { ficha: FIBRA }, roteiro: [ferramenta("consultar_viabilidade", {}), texto("ok")] });
+  b.d.viabilidade = async () => ({ tem: false });
+  await atender("c1", b.d);
+  assert.match((b.log.pedidos[1] as Record<string, any>).messages.at(-1).content[0].content, /Não tem fibra/);
+  assert.equal(b.log.salvos.at(-1)?.ficha?.viab_resultado, "nao_tem");
+  const c = montar({ conversa: { ficha: FIBRA }, roteiro: [ferramenta("consultar_viabilidade", {}), texto("ok")] });
+  c.d.viabilidade = async () => { throw new Error("rede"); };
+  await atender("c1", c.d);
+  assert.match((c.log.pedidos[1] as Record<string, any>).messages.at(-1).content[0].content, /consultor confirma/);
+  assert.equal(c.log.salvos.at(-1)?.ficha?.viab_resultado, "nao_consultado");
+  const e = montar({ conversa: { ficha: { servicos: ["fibra"] } }, roteiro: [ferramenta("consultar_viabilidade", {}), texto("Qual o CEP?")] });
+  let chamou = false; e.d.viabilidade = async () => { chamou = true; return { tem: true }; };
+  await atender("c1", e.d);
+  assert.equal(chamou, false, "sem CEP não consulta");
+  assert.match((e.log.pedidos[1] as Record<string, any>).messages.at(-1).content[0].content, /Peça o CEP/);
+});
+
+test("§235 revisão: sem CEP diz o que falta; trocar CEP ou tirar fibra apaga a viabilidade velha", async () => {
+  const CHIP = { servicos: ["moveis", "fibra"], moveis: { total: 1, partes: [{ modalidade: "nova", quantidade: 1 }] }, cep_fibra: "11111111" };
+  const a = montar({ conversa: { ficha: CHIP }, roteiro: [ferramenta("consultar_viabilidade", {}), texto("ok")] });
+  await atender("c1", a.d);
+  assert.match((a.log.pedidos[1] as Record<string, any>).messages.at(-1).content[0].content, /mesmo endereço da entrega/);
+  const b = montar({ conversa: { ficha: { ...CHIP, fibra_mesmo_endereco: true, entrega_receita: true, endereco_receita: "Rua Zz, 10" } }, roteiro: [ferramenta("consultar_viabilidade", {}), texto("ok")] });
+  await atender("c1", b.d);
+  assert.match((b.log.pedidos[1] as Record<string, any>).messages.at(-1).content[0].content, /consultor confirma/);
+  const c = montar({ conversa: { ficha: { servicos: ["fibra"], cep: "00000000", viab_resultado: "tem", viab_cep: "00000000" } }, roteiro: [ferramenta("salvar_ficha", { campos: { cep: "22222222" } }), texto("ok")] });
+  await atender("c1", c.d);
+  assert.equal(c.log.salvos.at(-1)?.ficha?.viab_resultado, undefined, "CEP novo: resultado velho sai");
+  assert.equal(c.log.salvos.at(-1)?.ficha?.viab_cep, undefined);
 });

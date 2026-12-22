@@ -2,10 +2,11 @@
 // Spec: docs/superpowers/specs/2026-11-24-whatsapp-agente-noturno-design.md (seções 4 e 6).
 // Claude Opus 5.5: thinking sempre adaptativo (não mandar "thinking"), tool_choice forçado dá 400 (fica auto),
 // sem prefill; conferir stop_reason antes de usar content. Fallback do servidor para recusa: fallbacks "default".
-import { adicionarDocumento, alertas, aplicar, ePendenciaDoc, faltando, limpar, receitaForaDeSp } from "./ficha.ts";
+import { adicionarDocumento, alertas, aplicar, cepDaFibra, ePendenciaDoc, faltando, limpar, receitaForaDeSp, temEntregaChip } from "./ficha.ts";
 import type { Ficha, TipoDoc } from "./ficha.ts";
 import { chaveTelefone } from "./telefone.ts";
 import { SISTEMA } from "./prompt.ts";
+import type { Viab } from "./portal.ts";
 
 export const MODELO = "claude-opus-5-5";
 export const MAX_VOLTAS = 5;
@@ -47,6 +48,7 @@ export type DepsAgente = {
   registrarEnvio(conversa: string, wamid: string, texto: string, formato: "texto" | "aviso" | "silencio"): Promise<void>;   // v24: silencio = decidiu não responder (não sai nada)
   aviso(chave: string, valor: unknown): Promise<void>;
   statusPedido(conversa: string): Promise<unknown>;   // §232: andamento do pedido pelo CNPJ da conversa (só leitura)
+  viabilidade(cep: string): Promise<Viab>;   // §235: fibra no portal Claro pelo CEP (8 dígitos)
   ms(): number;
   log(msg: string): void;
 };
@@ -103,6 +105,8 @@ export const FERRAMENTAS = [
   { name: "ficha_completa", description: "Marca a ficha como pronta depois que o cliente confirmou o resumo. Recusa se faltar algo. Se só faltar a fatura ou o comprovante de residência e o cliente não conseguir mandar agora, use com_pendencia: true (fica pronta com pendência para o consultor).",
     input_schema: { type: "object", properties: { com_pendencia: { type: "boolean", description: "true só quando falta apenas fatura ou comprovante de residência e o cliente não consegue mandar agora" } } } },
   { name: "consultar_pedido", description: "Consulta o andamento do pedido que o cliente JÁ fez (etapa no sistema, produtos, datas, portabilidade, devolução). Use quando o cliente perguntar do pedido, do chip, da portabilidade, da instalação ou da validação. Usa o CNPJ da ficha ou do cadastro.",
+    input_schema: { type: "object", properties: {} } },
+  { name: "consultar_viabilidade", description: "Confere no sistema da Claro se tem fibra no endereço da instalação. Use quando o cliente quer fibra e o CEP desse endereço já está salvo na ficha. Uma vez por endereço.",
     input_schema: { type: "object", properties: {} } },
   { name: "encerrar", description: "Encerra a conversa de venda: o cliente recusou ('agora não', 'não tenho interesse'), não é venda (pessoa física sem CNPJ, CNPJ baixado, mensagem por engano) ou se despediu. Depois, despeça-se numa frase curta, sem pergunta. Não haverá retomada automática.",
     input_schema: { type: "object", properties: { motivo: { type: "string", description: "Uma frase curta, sem dados pessoais" } }, required: ["motivo"] } },
@@ -318,6 +322,7 @@ async function executar(u: Bloco, ctx: Contexto, d: DepsAgente, ficha: Ficha): P
         if (e) { r.ficha[campoEnd] = e; cepTxt += ` Endereço ${rotulo}: ${e}. Confirme a rua e o bairro com o cliente e peça só o número.`; }
         else { delete r.ficha[campoEnd]; cepTxt += ` Não achei o endereço ${rotulo}; confirme o CEP com o cliente.`; }
       }
+      if (r.ficha.viab_cep && cepDaFibra(r.ficha) !== r.ficha.viab_cep) { delete r.ficha.viab_resultado; delete r.ficha.viab_cep; }   // §235: endereço mudou
       await d.salvar(conversa, { ficha: r.ficha, alertas: alertas(r.ficha) });
       const sit = r.ficha.cnpj_situacao && r.ficha.cnpj_situacao !== "ATIVA" && r.ficha.cnpj_situacao !== ficha.cnpj_situacao
         ? " Na Receita esse CNPJ aparece como não ativo: siga com o pedido, o consultor confere." : "";
@@ -374,6 +379,24 @@ async function executar(u: Bloco, ctx: Contexto, d: DepsAgente, ficha: Ficha): P
       if (!s.cnpj_conhecido) return { ficha, conteudo: "Não sei o CNPJ deste cliente. Peça o CNPJ da empresa, salve com salvar_ficha e consulte de novo." };
       if (!s.pedidos?.length) return { ficha, conteudo: "Nenhum pedido encontrado para esse CNPJ nos últimos 6 meses. Confirme o CNPJ com o cliente; se estiver certo, chame pedir_humano." };
       return { ficha, conteudo: `Situação (dados internos, explique em palavras simples, sem citar nomes de sistema): ${JSON.stringify(s)}` };
+    }
+    case "consultar_viabilidade": {
+      const cep = cepDaFibra(ficha);
+      if (!cep) {   // revisão §235: diz o que falta em vez de pedir de novo um CEP que a ficha já tem
+        const chip = temEntregaChip(ficha), mesmo = ficha.fibra_mesmo_endereco === true;
+        const msg = chip && ficha.fibra_mesmo_endereco === undefined ? "Primeiro confirme se a fibra é no mesmo endereço da entrega dos chips (fibra_mesmo_endereco)."
+          : chip && mesmo && ficha.entrega_receita === undefined ? "Primeiro defina o endereço de entrega dos chips; a fibra vai no mesmo."
+          : chip && mesmo && ficha.entrega_receita === true ? "O endereço da Receita não tem CEP: não dá para conferir. Diga que o consultor confirma a cobertura da fibra e siga."
+          : "Ainda não sei o CEP do endereço da fibra. Peça o CEP e o número e salve com salvar_ficha antes de consultar.";
+        return { ficha, conteudo: msg, erro: true };
+      }
+      const r = await d.viabilidade(cep).catch((): Viab => ({ erro: "fora_do_ar" }));
+      const f: Ficha = { ...ficha, viab_cep: cep, viab_resultado: "tem" in r ? (r.tem ? "tem" : "nao_tem") : "nao_consultado" };
+      await d.salvar(conversa, { ficha: f, alertas: alertas(f) });
+      if (!("tem" in r)) return { ficha: f, conteudo: "Não deu para conferir agora. Diga que o consultor confirma a cobertura da fibra e siga a conversa normalmente." };
+      return { ficha: f, conteudo: r.tem
+        ? "Tem fibra Claro nesse endereço. Diga isso ao cliente e siga a venda da fibra."
+        : "Não tem fibra nesse endereço. Diga com cuidado e, se fizer sentido, ofereça as linhas móveis." };
     }
     case "encerrar": {
       await d.salvar(conversa, { estado: "encerrada" });
