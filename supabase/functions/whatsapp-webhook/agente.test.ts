@@ -672,3 +672,21 @@ test("§241 CNPJ inapto: manda avisar que não segue; reenviado depois de regula
   assert.doesNotMatch(r(2), /INAPTA/);
   assert.equal(consultas, 1, "só consulta de novo quando o CNPJ é reenviado");
 });
+
+test("§243 recesso: avisa ao fechar a venda, ao falar do pedido e ao passar para uma pessoa; fora do recesso, nada muda", async () => {
+  const volta = "segunda-feira, 04/01, a partir das 8h30";
+  const roda = async (recesso: boolean, f: ReturnType<typeof ferramenta>, resposta: string, ficha = {}) => {
+    const m = montar({ ctx: { recesso, proximo_expediente: volta }, conversa: { ficha }, roteiro: [f, texto(resposta)] });
+    await atender("c1", m.d);
+    return m.log.enviados.map((e) => JSON.stringify(e)).join();
+  };
+  const frase = /Estamos de recesso e voltamos segunda-feira, 04\/01, a partir das 8h30\./;
+  assert.match(await roda(true, ferramenta("consultar_pedido", {}), "Seu chip está a caminho."), frase);
+  assert.match(await roda(true, ferramenta("pedir_humano", { motivo: "x" }), "Ficou anotado."), frase);
+  assert.match(await roda(true, ferramenta("ficha_completa", { com_pendencia: true }), "Pedido pronto!", COMPLETA_PORT), frase);
+  assert.equal((await roda(true, ferramenta("consultar_pedido", {}), "Chip a caminho. Estamos de recesso até 04/01.")).match(/recesso/g)?.length, 1, "não repete");
+  assert.doesNotMatch(await roda(false, ferramenta("consultar_pedido", {}), "Seu chip está a caminho."), /recesso/);
+  const c = (recesso: boolean) => estadoTexto({ agora_texto: "x", proximo_expediente: volta, recesso, lead: null, mensagens: [], conversa: { telefone: "5511900000001", estado: "em_andamento", respostas_noite: 1 } } as unknown as Contexto, {});
+  assert.match(c(true), /EQUIPE ESTÁ DE RECESSO e só volta segunda-feira, 04\/01/);
+  assert.doesNotMatch(c(false), /RECESSO/);
+});

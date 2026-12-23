@@ -20,7 +20,7 @@ export type Estado = "em_andamento" | "pronto" | "precisa_humano" | "encerrada";
 export type Msg = { id: string; autor: "cliente" | "agente" | "consultor"; formato: string; texto: string | null; caminho: string | null; mime: string | null };
 export type Contexto = {
   no_expediente: boolean; modo: "desligado" | "ensaio" | "ligado"; numeros_ensaio: string[]; max_respostas_noite: number;
-  agora_texto: string; proximo_expediente: string;
+  agora_texto: string; proximo_expediente: string; recesso?: boolean;   // §243
   conversa: { id: string; telefone: string; estado: Estado; ficha: Ficha; respostas_noite: number; silenciosa: boolean; avisou_falha: boolean };
   lead: { nome: string | null; dono_nome: string | null } | null;
   mensagens: Msg[];
@@ -205,6 +205,9 @@ export function montarMensagens(ctx: Contexto, midias: Map<string, string>): { r
   return out;
 }
 
+// §243: frase do recesso. Sai sempre que o pedido fecha ou o cliente pergunta dele; se o modelo não disser, o servidor completa.
+const avisoRecesso = (ctx: Contexto) => `Estamos de recesso e voltamos ${ctx.proximo_expediente}.`;
+
 const nomeDono = (ctx: Contexto) => String(ctx.lead?.dono_nome ?? "").trim().split(/\s+/)[0] || null;
 
 // §237: alguém da Apex já falou com este cliente (nesta conversa ou antes)? Então não se apresenta de novo.
@@ -226,6 +229,7 @@ export function estadoTexto(ctx: Contexto, ficha: Ficha): string {
     ddd ? `DDD do WhatsApp do cliente: ${ddd}${Number(ddd) >= 12 && Number(ddd) <= 19 ? " (tem oferta regional, DDD 12 a 19)" : " (sem oferta regional)"}.` : "DDD do cliente: desconhecido.",
     receitaForaDeSp(ficha) ? "A empresa fica fora de SP na Receita: linha nova e portabilidade são eSIM (confira se o aparelho é compatível); chip físico só com confirmação do consultor (chip_fisico = true, sem parar a ficha)." : "",
     `Próximo atendimento dos consultores: ${ctx.proximo_expediente}.`,
+    ctx.recesso ? `A EQUIPE ESTÁ DE RECESSO e só volta ${ctx.proximo_expediente}. Você continua atendendo e vendendo normalmente. Quando fechar uma venda, quando o cliente perguntar do pedido, do chip, da validação ou da instalação, e quando passar a conversa para uma pessoa, diga: "${avisoRecesso(ctx)}" Pedido que depende da equipe só anda depois dessa data. Não prometa ninguém antes disso, mesmo que uma mensagem anterior diga outra data.` : "",
     l ? `O cliente já está no nosso cadastro${dono ? `; consultor responsável: ${dono}` : "; ainda sem consultor responsável"}.`
       : ant.length ? "Cliente sem cadastro no painel, mas já conversou com a Apex por este WhatsApp." : "Cliente novo.",
     ...historico,
@@ -290,7 +294,7 @@ async function falhar(ctx: Contexto, d: DepsAgente, motivo: string): Promise<str
   return "falha";
 }
 
-type Saida = { ficha: Ficha; conteudo: string; erro?: boolean; pergunta?: Pergunta; silencio?: string };
+type Saida = { ficha: Ficha; conteudo: string; erro?: boolean; pergunta?: Pergunta; silencio?: string; recesso?: boolean };
 
 async function executar(u: Bloco, ctx: Contexto, d: DepsAgente, ficha: Ficha): Promise<Saida> {
   const conversa = ctx.conversa.id;
@@ -367,7 +371,7 @@ async function executar(u: Bloco, ctx: Contexto, d: DepsAgente, ficha: Ficha): P
     case "pedir_humano": {
       const motivo = String(inp.motivo ?? "").trim().slice(0, 200) || "pedido do cliente";
       await d.salvar(conversa, { estado: "precisa_humano", motivo });
-      return { ficha, conteudo: `Anotado. Diga ao cliente, numa mensagem curta, que ficou anotado para ${nomeDono(ctx) ?? "a equipe"} e que o atendimento volta ${ctx.proximo_expediente}. Não prometa que vão chamar nem a hora do retorno, e não pergunte mais nada.` };
+      return { ficha, recesso: true, conteudo: `Anotado. Diga ao cliente, numa mensagem curta, que ficou anotado para ${nomeDono(ctx) ?? "a equipe"} e que o atendimento volta ${ctx.proximo_expediente}. Não prometa que vão chamar nem a hora do retorno, e não pergunte mais nada.` };
     }
     case "ficha_completa": {
       const l = faltando(ficha);
@@ -378,14 +382,14 @@ async function executar(u: Bloco, ctx: Contexto, d: DepsAgente, ficha: Ficha): P
       const f = limpar(docs.length ? { ...ficha, com_pendencia: true } : ficha);
       await d.salvar(conversa, { ficha: f, alertas: alertas(f), estado: "pronto" });
       const pend = docs.length ? ` Diga também que o consultor vai pedir ${docs.join(" e ")} para subir o pedido.` : "";
-      return { ficha: f, conteudo: `Ficha pronta. Diga numa frase que o pedido ficou com ${nomeDono(ctx) ?? "a equipe"} para confirmar os valores e finalizar, e que o atendimento volta ${ctx.proximo_expediente}. Não prometa a hora do retorno.${pend} Não repita isso depois.` };
+      return { ficha: f, recesso: true, conteudo: `Ficha pronta. Diga numa frase que o pedido ficou com ${nomeDono(ctx) ?? "a equipe"} para confirmar os valores e finalizar, e que o atendimento volta ${ctx.proximo_expediente}. Não prometa a hora do retorno.${pend} Não repita isso depois.` };
     }
     case "consultar_pedido": {
       const s = await d.statusPedido(conversa).catch(() => null) as { cnpj_conhecido?: boolean; pedidos?: unknown[] } | null;
       if (!s) return { ficha, conteudo: "A consulta do pedido não respondeu agora. Diga que vai deixar anotado para o consultor e chame pedir_humano.", erro: true };
       if (!s.cnpj_conhecido) return { ficha, conteudo: "Não sei o CNPJ deste cliente. Peça o CNPJ da empresa, salve com salvar_ficha e consulte de novo." };
       if (!s.pedidos?.length) return { ficha, conteudo: "Nenhum pedido encontrado para esse CNPJ nos últimos 6 meses. Confirme o CNPJ com o cliente; se estiver certo, chame pedir_humano." };
-      return { ficha, conteudo: `Situação (dados internos, explique em palavras simples, sem citar nomes de sistema): ${JSON.stringify(s)}` };
+      return { ficha, recesso: true, conteudo: `Situação (dados internos, explique em palavras simples, sem citar nomes de sistema): ${JSON.stringify(s)}` };
     }
     case "consultar_viabilidade": {
       const cep = cepDaFibra(ficha);
@@ -457,6 +461,7 @@ async function rodar(ctx: Contexto, d: DepsAgente, ultimaId: string, extra?: str
   let texto = "";
   let pergunta: Pergunta | undefined;
   let silencio: string | undefined;
+  let recesso = false;
   let docSemResposta = fimDaConversa(ctx).lote.some((m) => m.formato === "imagem" || m.formato === "documento");
   for (let volta = 0; ; volta++) {
     if (volta >= MAX_VOLTAS || d.ms() - inicio > PRAZO_MS) return await falhar(ctx, d, "voltas");
@@ -491,6 +496,7 @@ async function rodar(ctx: Contexto, d: DepsAgente, ultimaId: string, extra?: str
       ficha = s.ficha;
       if (s.pergunta) pergunta = s.pergunta;
       if (s.silencio) silencio = s.silencio;
+      if (s.recesso) recesso = true;
       if (s.erro) erroNaVolta = true;
       resultados.push({ type: "tool_result", tool_use_id: u.id, content: s.conteudo, ...(s.erro ? { is_error: true } : {}) });
     }
@@ -502,6 +508,7 @@ async function rodar(ctx: Contexto, d: DepsAgente, ultimaId: string, extra?: str
   if (silencio && !pergunta) return await calar(conversa, d, ultimaId, silencio);
   if (pergunta) texto = pergunta.texto;   // v19: a mensagem com opções é a resposta inteira
   if (!texto) { await d.adiar(conversa); return "sem_texto"; }
+  if (recesso && ctx.recesso && !/recesso/i.test(texto)) texto += `\n\n${avisoRecesso(ctx)}`;
   if ((await d.ultimaDoCliente(conversa)) !== ultimaId) return "nova_mensagem";   // o tick responde a mais nova
   return (await enviarTexto(ctx, d, texto, "texto", pergunta?.opcoes)) ? "respondeu" : "nao_enviou";
 }

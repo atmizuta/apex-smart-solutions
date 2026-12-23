@@ -6347,3 +6347,11 @@ Ajustes na §219, pedidos depois do primeiro uso:
 - **Movimento:** 150 a 280 ms, só transform e opacity, desligado com "reduzir movimento". Saíram a contagem animada dos números e a entrada em cascata.
 - **Mantido como estava, para decidir depois:** na ficha da Renovação, os campos de "Ganho" e "Perdido" aparecem em todas as etapas, embora o código mande esconder; no BKO, "Lançar à mão" aparece em todas as sub-abas. Para corrigir, apagar a linha `.rnCampos[data-rn-grupo][hidden]…#bkLancar[hidden]…` do `<style>`.
 - **No ar:** 23/12/2026, só painel (MD5 `ddfb18e1`), com `painel.webmanifest` e os 4 ícones; sem mudança no banco. Backup do anterior no servidor: `~/deploy_backups/painel_clientes_apex.antes-pauta-242.html`. Falta ver em aparelho real e instalar na tela inicial.
+
+## §243 Recesso de fim de ano: agente do WhatsApp 24 h (23/12/2026, pedido do Rafael)
+- **Período:** de 23/12/2026 12h até 04/01/2027 0h o agente atende o dia todo, todos os dias. Depois volta sozinho ao horário normal. Fica em `config.wa_agente.recesso` (`de`, `ate`); para encerrar antes, tirar a chave `recesso`.
+- **Aviso ao cliente:** ao fechar uma venda, ao falar do pedido e ao passar para uma pessoa, diz "Estamos de recesso e voltamos segunda-feira, 04/01, a partir das 8h30". Se o modelo esquecer, o servidor completa a frase.
+- **Consultor que responder** no recesso continua silenciando o agente por 30 min naquela conversa.
+- **Limites:** no recesso, o contador de 40 respostas por conversa e o de falhas zeram às 8h (antes só zeravam no expediente). Quem bateu o limite volta a ser atendido na manhã seguinte.
+- **Data no texto:** volta a mais de 3 dias mostra o dia e o mês; fim de semana comum continua "segunda-feira".
+- **Banco:** migration `20261223150000_wa_recesso.sql`; conferência em `supabase/tests/wa_recesso_check.sql`.
