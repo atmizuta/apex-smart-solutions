@@ -2,7 +2,7 @@
 // Spec: docs/superpowers/specs/2026-11-24-whatsapp-agente-noturno-design.md (seções 4 e 6).
 // Claude Opus 5.5: thinking sempre adaptativo (não mandar "thinking"), tool_choice forçado dá 400 (fica auto),
 // sem prefill; conferir stop_reason antes de usar content. Fallback do servidor para recusa: fallbacks "default".
-import { adicionarDocumento, alertas, aplicar, cepDaFibra, ePendenciaDoc, faltando, limpar, receitaForaDeSp, temEntregaChip } from "./ficha.ts";
+import { adicionarDocumento, alertas, aplicar, cepDaFibra, ePendenciaDoc, cnpjInativo, faltando, limpar, receitaForaDeSp, temEntregaChip } from "./ficha.ts";
 import type { Ficha, TipoDoc } from "./ficha.ts";
 import { chaveTelefone } from "./telefone.ts";
 import { SISTEMA } from "./prompt.ts";
@@ -66,6 +66,7 @@ const CAMPOS_FICHA = {
         modalidade: { type: "string", enum: ["portabilidade", "migracao", "nova"], description: "portabilidade = linha de outra operadora; migracao = linha que já é Claro, do CPF para o CNPJ" },
         quantidade: { type: "integer" },
         numeros: { type: "array", items: { type: "string" }, description: "Telefones com DDD; só portabilidade e migração" },
+        operadora: { type: "string", description: "Operadora atual das linhas, obrigatória na portabilidade (ex.: Vivo; Vivo e Tim). Nunca Claro: linha Claro é migracao" },
       }, required: ["modalidade", "quantidade"] },
     },
     velocidade: { type: "string", enum: ["600", "800", "1000", "mais"] },
@@ -82,12 +83,13 @@ const CAMPOS_FICHA = {
     outro: { type: "string", description: "Descrição do outro interesse" },
     plano: { type: "string", description: "Plano ou combo que o cliente escolheu, com quantidade e valor" },
     sem_comprovante: { type: "boolean", description: "true quando o cliente da migração não tem fatura nem comprovante de recarga" },
+    chip_fisico: { type: "boolean", description: "true quando a empresa é de fora de SP e o cliente precisa de chip físico em alguma linha (aparelho sem eSIM ou preferência); depende de confirmação do consultor. Diga em outro quais linhas e aparelhos" },
     esim: { type: "boolean", description: "true quando todas as linhas serão eSIM (chip virtual): não há entrega de chip, nem endereço nem comprovante" },
   },
 };
 
 const AVISO_RECEITA_INCOMPLETA = " A Receita não tem a rua e/ou o número desse endereço: mostre o que tem, e depois que o cliente aceitar receber lá, peça a rua e o número da empresa e salve em rua_receita e numero_receita (continua sendo o endereço da Receita, sem comprovante).";
-const AVISO_FORA_DE_SP = " A empresa é de fora de SP: linha nova e portabilidade são obrigatoriamente eSIM. Não pergunte sobre entrega de chip; pergunte o modelo do aparelho.";
+const AVISO_FORA_DE_SP = " A empresa é de fora de SP: linha nova e portabilidade são eSIM. Não pergunte sobre entrega de chip; pergunte o modelo do aparelho. Se precisar de chip físico, só com confirmação do consultor: salve chip_fisico = true e siga.";
 const TIPOS_DOC: TipoDoc[] = ["fatura", "comprovante_recarga", "cnh", "comprovante_residencia"];
 const MAX_TITULO_BOTAO = 20, MAX_TITULO_LISTA = 24;   // limites do WhatsApp
 
@@ -222,7 +224,7 @@ export function estadoTexto(ctx: Contexto, ficha: Ficha): string {
   return [
     `Estado da conversa (sistema). Agora: ${ctx.agora_texto}.`,
     ddd ? `DDD do WhatsApp do cliente: ${ddd}${Number(ddd) >= 12 && Number(ddd) <= 19 ? " (tem oferta regional, DDD 12 a 19)" : " (sem oferta regional)"}.` : "DDD do cliente: desconhecido.",
-    receitaForaDeSp(ficha) ? "A empresa fica fora de SP na Receita: linha nova e portabilidade são obrigatoriamente eSIM (não há entrega de chip; confira se o aparelho é compatível)." : "",
+    receitaForaDeSp(ficha) ? "A empresa fica fora de SP na Receita: linha nova e portabilidade são eSIM (confira se o aparelho é compatível); chip físico só com confirmação do consultor (chip_fisico = true, sem parar a ficha)." : "",
     `Próximo atendimento dos consultores: ${ctx.proximo_expediente}.`,
     l ? `O cliente já está no nosso cadastro${dono ? `; consultor responsável: ${dono}` : "; ainda sem consultor responsável"}.`
       : ant.length ? "Cliente sem cadastro no painel, mas já conversou com a Apex por este WhatsApp." : "Cliente novo.",
@@ -301,7 +303,9 @@ async function executar(u: Bloco, ctx: Contexto, d: DepsAgente, ficha: Ficha): P
     case "salvar_ficha": {
       const r = aplicar(ficha, inp.campos);
       let receitaTxt = "";
-      if (r.ficha.cnpj && r.ficha.cnpj !== ficha.cnpj) {
+      // §241: CNPJ não ativo mandado de novo (cliente diz que regularizou) consulta a Receita outra vez
+      const cnpjReenviado = !!(inp.campos as Record<string, unknown> | undefined)?.cnpj && cnpjInativo(ficha);
+      if (r.ficha.cnpj && (r.ficha.cnpj !== ficha.cnpj || cnpjReenviado)) {
         delete r.ficha.endereco_receita;
         const c = await d.dadosCnpj(r.ficha.cnpj).catch(() => null);
         if (c) r.ficha.cnpj_situacao = c.situacao;
@@ -326,8 +330,9 @@ async function executar(u: Bloco, ctx: Contexto, d: DepsAgente, ficha: Ficha): P
       if (r.ficha.viab_cep && cf !== r.ficha.viab_cep) { delete r.ficha.viab_resultado; delete r.ficha.viab_cep; }   // §235: endereço mudou
       if (cf && ja) { r.ficha.viab_cep = cf; r.ficha.viab_resultado = ja; }   // §235.1: voltou a um CEP já conferido
       await d.salvar(conversa, { ficha: r.ficha, alertas: alertas(r.ficha) });
-      const sit = r.ficha.cnpj_situacao && r.ficha.cnpj_situacao !== "ATIVA" && r.ficha.cnpj_situacao !== ficha.cnpj_situacao
-        ? " Na Receita esse CNPJ aparece como não ativo: siga com o pedido, o consultor confere." : "";
+      const sit = cnpjInativo(r.ficha)
+        ? ` Na Receita esse CNPJ está ${r.ficha.cnpj_situacao}: diga ao cliente que não dá para seguir com ele, porque a Claro só aprova CNPJ ativo, e pergunte se tem outro CNPJ ativo. Não peça mais nada da ficha até ter um CNPJ ativo.`
+        : r.ficha.cnpj_situacao === "NAO_ENCONTRADO" && ficha.cnpj_situacao !== "NAO_ENCONTRADO" ? " Não achei esse CNPJ na Receita: siga com o pedido, o consultor confere." : "";
       const ini = r.erros.length ? `Não guardei: ${r.erros.join("; ")}. ` : "Guardado. ";
       return { ficha: r.ficha, conteudo: ini + falta(r.ficha) + receitaTxt + cepTxt + sit, ...(r.erros.length ? { erro: true } : {}) };
     }

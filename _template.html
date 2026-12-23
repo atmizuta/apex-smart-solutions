@@ -10476,7 +10476,7 @@ function kbWaFichaHtml(w){
   const f = w.ficha || {};
   const linha = (rot, val) => `<div class="kbFichaLinha"><span>${rot}</span><strong>${escapeHtml(val == null || val === '' ? '—' : String(val))}</strong><i></i></div>`;
   const mv = f.moveis && Array.isArray(f.moveis.partes) ? f.moveis : null;
-  const partes = mv ? mv.partes.map(p => `${p.quantidade} ${WA_MODALIDADE[p.modalidade] || p.modalidade}${p.numeros && p.numeros.length ? ' (' + p.numeros.join(', ') + ')' : ''}`).join(' · ') : '';
+  const partes = mv ? mv.partes.map(p => `${p.quantidade} ${WA_MODALIDADE[p.modalidade] || p.modalidade}${p.operadora ? ' da ' + p.operadora : ''}${p.numeros && p.numeros.length ? ' (' + p.numeros.join(', ') + ')' : ''}`).join(' · ') : '';
   const vel = f.velocidade === 'mais' ? 'acima de 1 Giga' : f.velocidade === '1000' ? '1 Giga' : f.velocidade ? f.velocidade + ' Mega' : '';
   const linhas = [linha('Nome', f.nome), linha('CPF', f.cpf), linha('CNPJ', f.cnpj), linha('Serviço', (f.servicos || []).map(s => WA_SERVICO[s] || s).join(', '))];
   if(f.email) linhas.push(linha('E-mail', f.email));

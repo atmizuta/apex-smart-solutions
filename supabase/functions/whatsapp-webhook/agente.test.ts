@@ -436,7 +436,7 @@ test("retomada: erro do modelo fica quieto (sem o aviso de falha ao cliente)", a
 
 // v24: pronta com pendência, encerrar, não responder, botões sem segunda volta, ficha limpa, 2ª retomada só perto do pronto
 const COMPLETA_PORT = { nome: "Zz Teste", cpf: "52998224725", cnpj: CNPJ, email: "zz@exemplo.com.br", telefone_contato: "00900000009",
-  servicos: ["moveis" as const], moveis: { total: 1, partes: [{ modalidade: "portabilidade" as const, quantidade: 1, numeros: ["00900000001"] }] },
+  servicos: ["moveis" as const], moveis: { total: 1, partes: [{ modalidade: "portabilidade" as const, quantidade: 1, numeros: ["00900000001"], operadora: "Vivo" }] },
   entrega_receita: true, endereco_receita: "Rua Zz, 1, Centro, Cidade Zz/ZZ" };
 
 test("v24 ficha_completa: só falta a fatura → pede primeiro; com_pendencia → pronta com alerta de pendência", async () => {
@@ -525,9 +525,9 @@ test("§237 eSIM: quem decide é a UF da Receita, não o DDD do WhatsApp", () =>
   const c = (telefone: string) => ({ agora_texto: "x", proximo_expediente: "y", lead: null, mensagens: [],
     conversa: { telefone, estado: "em_andamento", respostas_noite: 0 } }) as unknown as Contexto;
   const rj = { endereco_receita: "Rua Zz, 1, Centro, Cidade Zz/RJ, CEP 00000-000" }, sp = { endereco_receita: "Rua Zz, 1, Centro, Cidade Zz/SP" };
-  assert.match(estadoTexto(c("5511900000001"), rj), /obrigatoriamente eSIM/);
-  assert.doesNotMatch(estadoTexto(c("5521900000001"), sp), /obrigatoriamente eSIM/);
-  assert.doesNotMatch(estadoTexto(c("5521900000001"), {}), /obrigatoriamente eSIM/);
+  assert.match(estadoTexto(c("5511900000001"), rj), /chip físico só com confirmação do consultor/);
+  assert.doesNotMatch(estadoTexto(c("5521900000001"), sp), /chip físico só com confirmação do consultor/);
+  assert.doesNotMatch(estadoTexto(c("5521900000001"), {}), /chip físico só com confirmação do consultor/);
 });
 
 test("§237 CNPJ de fora de SP: avisa que é eSIM e não fala de entrega", async () => {
@@ -535,7 +535,7 @@ test("§237 CNPJ de fora de SP: avisa que é eSIM e não fala de entrega", async
   d.dadosCnpj = async () => ({ situacao: "ATIVA", endereco: "ZZ BAIRRO, CIDADE ZZ/MG, CEP 00000-000", incompleto: true });
   await atender("c1", d);
   const r = (log.pedidos[1] as Record<string, any>).messages.at(-1).content[0].content;
-  assert.match(r, /obrigatoriamente eSIM/);
+  assert.match(r, /chip físico, só com confirmação do consultor/);
   assert.doesNotMatch(r, /rua_receita/);
 });
 
@@ -659,4 +659,16 @@ test("§235.1 resultado guardado por CEP: voltar a um CEP já consultado repõe 
   await atender("c1", b.d);
   assert.equal(consultas.length, 2, "CEP já conferido não vai de novo ao portal");
   assert.match((b.log.pedidos[1] as Record<string, any>).messages.at(-1).content[0].content, /Tem fibra Claro/);
+});
+
+test("§241 CNPJ inapto: manda avisar que não segue; reenviado depois de regularizar, consulta de novo e libera", async () => {
+  const { d, log } = montar({ conversa: { ficha: { cnpj: CNPJ, cnpj_situacao: "INAPTA", endereco_receita: "Rua Zz, 1, Cidade Zz/SP" } },
+    roteiro: [ferramenta("salvar_ficha", { campos: { nome: "Zz Teste" } }), ferramenta("salvar_ficha", { campos: { cnpj: CNPJ } }), texto("Seguimos.")] });
+  let consultas = 0;
+  d.dadosCnpj = async () => { consultas++; return { situacao: "ATIVA", endereco: "Rua Zz, 1, Cidade Zz/SP" }; };
+  await atender("c1", d);
+  const r = (i: number) => (log.pedidos[i] as Record<string, any>).messages.at(-1).content[0].content;
+  assert.match(r(1), /INAPTA: diga ao cliente que não dá para seguir/);
+  assert.doesNotMatch(r(2), /INAPTA/);
+  assert.equal(consultas, 1, "só consulta de novo quando o CNPJ é reenviado");
 });

@@ -59,7 +59,7 @@ try{
     criado_em_lead: '2026-10-24T09:14:00-03:00', livre: false, dono_id: 'u-zz', dono_nome: 'Zzkcon Teste', ligacoes: 1 };
   const W = { estado: 'pronto', alertas: ['Migração sem fatura nem comprovante de recarga'], motivo: null,
     ficha: { nome: 'Zz Teste Silva', cpf: '52998224725', cnpj: '11222333000181', servicos: ['moveis', 'fibra'],
-      moveis: { total: 3, partes: [{ modalidade: 'portabilidade', quantidade: 2, numeros: ['00900000001', '00900000002'] }, { modalidade: 'nova', quantidade: 1 }] },
+      moveis: { total: 3, partes: [{ modalidade: 'portabilidade', quantidade: 2, numeros: ['00900000001', '00900000002'], operadora: 'Vivo' }, { modalidade: 'nova', quantidade: 1 }] },
       velocidade: '1000', cep: '00000000', numero_endereco: '10' },
     documentos: [{ tipo: 'fatura', caminho: 'm/zzw1.jpg', mime: 'image/jpeg' }, { tipo: 'cnh', caminho: 'm/zzw2.pdf', mime: 'application/pdf' }] };
 
@@ -69,7 +69,7 @@ try{
   assert(kbWaSeloHtml('em_andamento').includes('class="badge"') && kbWaSeloHtml('em_andamento').includes('Em andamento'), 'selo em andamento');
   eq([kbWaSeloHtml('encerrada'), kbWaSeloHtml(undefined)], ['', ''], 'sem selo para encerrada/sem conversa');
   const h = kbWaFichaHtml(W);
-  ['Ficha do WhatsApp', 'Zz Teste Silva', '52998224725', '11222333000181', 'Linhas móveis, Internet fixa', '3 no total: 2 Portabilidade (00900000001, 00900000002) · 1 Linha nova',
+  ['Ficha do WhatsApp', 'Zz Teste Silva', '52998224725', '11222333000181', 'Linhas móveis, Internet fixa', '3 no total: 2 Portabilidade da Vivo (00900000001, 00900000002) · 1 Linha nova',
    '1 Giga', 'CEP 00000000, nº 10', 'data-kb-wa-doc="m/zzw1.jpg"', '>Fatura<', '>CNH<', '⚠ Migração sem fatura'].forEach(t => assert(h.includes(t), 'bloco mostra: ' + t));
   eq(divs(h)[0], divs(h)[1], 'bloco com divs balanceadas');
   eq(kbWaFichaHtml(null), '', 'sem conversa: nada');

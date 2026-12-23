@@ -5,7 +5,7 @@ import { chaveTelefone, soDigitos } from "./telefone.ts";
 export type Servico = "moveis" | "fibra" | "outro";
 export type Modalidade = "portabilidade" | "migracao" | "nova";
 export type TipoDoc = "fatura" | "comprovante_recarga" | "cnh" | "comprovante_residencia";
-export type ParteMovel = { modalidade: Modalidade; quantidade: number; numeros?: string[] };
+export type ParteMovel = { modalidade: Modalidade; quantidade: number; numeros?: string[]; operadora?: string };   // §241: operadora atual, só na portabilidade
 export type Documento = { mensagem_id: string; tipo: TipoDoc };
 export type Ficha = {
   nome?: string; cpf?: string; cnpj?: string; cnpj_situacao?: string;
@@ -22,6 +22,7 @@ export type Ficha = {
   rua_receita?: string; numero_receita?: string;   // v21: rua e número da empresa, quando a Receita não tem
   plano?: string;   // §167.2: plano/combo escolhido, com quantidade e valor; o consultor confirma
   sem_comprovante?: boolean;
+  chip_fisico?: boolean;     // §241: empresa fora de SP quer chip físico em alguma linha: depende do consultor
   esim?: boolean;            // v24: todas as linhas em eSIM (chip virtual): não há entrega de chip
   com_pendencia?: boolean;   // v24: ficou pronta faltando documento (fatura/comprovante); o servidor marca no ficha_completa
   documentos?: Documento[];
@@ -75,6 +76,11 @@ function lerPartes(v: unknown): ParteMovel[] | null {
       if (!nums.length || nums.some((n) => !chaveTelefone(n))) return null;
       parte.numeros = nums;
     }
+    if (o.operadora !== undefined) {
+      const op = texto(o.operadora, 2, 60);
+      if (!op) return null;
+      parte.operadora = op;
+    }
     partes.push(parte);
   }
   return partes;
@@ -111,8 +117,9 @@ export function aplicar(atual: Ficha, campos: unknown): { ficha: Ficha; erros: s
       }
       case "partes": {
         const p = lerPartes(v);
-        if (p) f.moveis = { total: f.moveis?.total ?? 0, partes: p };
-        else erros.push("partes: cada parte precisa de modalidade (portabilidade, migracao ou nova), quantidade de 1 a 100 e, se tiver, números com DDD");
+        if (p?.some((x) => x.modalidade === "portabilidade" && /\bclaro\b/i.test(x.operadora ?? ""))) erros.push("partes: portabilidade só vem de outra operadora; linha que já é Claro é migração (separe em outra parte)");
+        else if (p) f.moveis = { total: f.moveis?.total ?? 0, partes: p };
+        else erros.push("partes: cada parte precisa de modalidade (portabilidade, migracao ou nova), quantidade de 1 a 100 e, se tiver, números com DDD e operadora atual");
         break;
       }
       case "velocidade": { const s = String(v ?? ""); if (VELOCIDADES.includes(s)) f.velocidade = s as Ficha["velocidade"]; else erros.push("velocidade: use 600, 800, 1000 ou mais"); break; }
@@ -129,6 +136,7 @@ export function aplicar(atual: Ficha, campos: unknown): { ficha: Ficha; erros: s
       case "numero_receita": { const s = texto(v, 1, 10); if (s) f.numero_receita = s; else erros.push("numero_receita: de 1 a 10 caracteres"); break; }
       case "entrega_receita": { if (typeof v === "boolean") f.entrega_receita = v; else erros.push("entrega_receita: true ou false"); break; }
       case "sem_comprovante": { if (typeof v === "boolean") f.sem_comprovante = v; else erros.push("sem_comprovante: true ou false"); break; }
+      case "chip_fisico": { if (typeof v === "boolean") f.chip_fisico = v; else erros.push("chip_fisico: true ou false"); break; }
       case "esim": { if (typeof v === "boolean") f.esim = v; else erros.push("esim: true ou false"); break; }
       default: erros.push(`campo desconhecido: ${k}`);
     }
@@ -136,10 +144,14 @@ export function aplicar(atual: Ficha, campos: unknown): { ficha: Ficha; erros: s
   return { ficha: f, erros };
 }
 
+// §241 (regra do Rafael, 23/12): a Claro só aprova CNPJ ativo; inapto, baixado, suspenso ou nulo não segue
+export const cnpjInativo = (f: Ficha) => !!f.cnpj_situacao && !["ATIVA", "NAO_ENCONTRADO"].includes(f.cnpj_situacao);
+
 export function faltando(f: Ficha): string[] {
   const m: string[] = [];
   if (!f.nome) m.push("nome completo");
   if (!f.cnpj) m.push("CNPJ");
+  else if (cnpjInativo(f)) m.push(`CNPJ ativo na Receita (o informado está ${f.cnpj_situacao})`);
   if (!f.cpf) m.push("CPF");
   if (!f.email) m.push("e-mail");
   if (!f.telefone_contato) m.push("telefone de contato (confirme com o cliente)");
@@ -156,6 +168,7 @@ export function faltando(f: Ficha): string[] {
       for (const p of partes) {
         if (p.modalidade !== "nova" && (p.numeros?.length ?? 0) < p.quantidade) m.push(`números das linhas de ${p.modalidade === "portabilidade" ? "portabilidade" : "migração"}`);
       }
+      if (partes.some((p) => p.modalidade === "portabilidade" && !p.operadora)) m.push("operadora atual das linhas da portabilidade");
       if (partes.some((p) => p.modalidade === "portabilidade") && !tem("fatura")) m.push("fatura das linhas da portabilidade");
       if (partes.some((p) => p.modalidade === "migracao") && !tem("fatura") && !tem("comprovante_recarga") && !f.sem_comprovante) m.push("fatura ou comprovante de recarga da migração");
     }
@@ -248,7 +261,8 @@ export function alertas(f: Ficha): string[] {
   if (f.sem_comprovante && temMigracao) a.push("Migração sem fatura nem comprovante de recarga");
   if (f.cnpj_situacao === "NAO_ENCONTRADO") a.push("CNPJ não encontrado na Receita");
   else if (f.cnpj_situacao && f.cnpj_situacao !== "ATIVA") a.push(`CNPJ ${f.cnpj_situacao} na Receita: regularizar antes de subir`);
-  if (temLinhaComChip(f) && receitaForaDeSp(f)) a.push("eSIM obrigatório (Receita fora de SP): conferir se o aparelho aceita (modelo em outro)");
+  if (temLinhaComChip(f) && receitaForaDeSp(f) && f.chip_fisico) a.push("Cliente quer chip físico e a empresa é de fora de SP: consultor precisa confirmar (detalhe em outro)");
+  else if (temLinhaComChip(f) && receitaForaDeSp(f)) a.push("eSIM obrigatório (Receita fora de SP): conferir se o aparelho aceita (modelo em outro)");
   else if (f.esim) a.push("eSIM: conferir se o aparelho aceita (modelo em outro)");
   if (/titular/i.test(f.outro ?? "")) a.push("Linha em nome de outra pessoa: pedir o documento do titular (troca de titularidade)");
   if (f.com_pendencia) for (const p of faltando(f).filter(ePendenciaDoc)) a.push(`Pendência: ${p}`);
@@ -259,7 +273,7 @@ export function alertas(f: Ficha): string[] {
 export function limpar(f: Ficha): Ficha {
   const g: Ficha = structuredClone(f);
   const s = g.servicos ?? [];
-  if (temLinhaComChip(g) && receitaForaDeSp(g)) g.esim = true;
+  if (temLinhaComChip(g) && receitaForaDeSp(g) && !g.chip_fisico) g.esim = true;
   if (g.esim) { delete g.entrega_receita; delete g.fibra_mesmo_endereco; }   // §237: eSIM não tem entrega
   const entregaChip = temEntregaChip(g);
   if (!s.includes("fibra")) for (const k of ["velocidade", "fibra_mesmo_endereco", "cep_fibra", "numero_fibra", "endereco_fibra", "viab_resultado", "viab_cep", "viab_por_cep"] as const) delete g[k];

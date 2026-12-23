@@ -6330,3 +6330,10 @@ Ajustes na §219, pedidos depois do primeiro uso:
 - **Limite:** o pedido do NEO não traz o telefone, então o filtro é por CNPJ: linha que ficou sem portar em pedido já concluído também sai da lista.
 - **Banco:** migration `20261223100000_pendencias_pedido_encerrado.sql`, feita sobre a função que estava no ar (incluía o trecho "§218" do pedido vazio, que não estava em nenhuma migration). Conferência: `supabase/tests/pendencias_planilha_check.sql` (caso 906).
 - **Status:** NO AR 23/12/2026, só banco (MD5 do corpo `48790f32` = arquivo). Como admin: 126 → 117 pendências; saíram 9 linhas da planilha, de 5 clientes, e nenhuma de outro tipo.
+
+## §241 Agente do WhatsApp: operadora atual, CNPJ não ativo e chip físico fora de SP (23/12/2026, pedido do Rafael)
+- **Operadora atual:** a portabilidade sempre vem de outra operadora, então o agente sempre pergunta qual é. Fica em `partes[].operadora`, `faltando()` não deixa fechar a ficha sem ela (não vira pendência) e o painel mostra "Portabilidade da Vivo". "Claro" é recusado: linha Claro é migração.
+- **CNPJ não ativo** (inapto, baixado, suspenso ou nulo): o agente avisa na hora que não é possível seguir e pede outro CNPJ ativo; a ficha não fecha. Se o cliente diz que já regularizou, reenviar o mesmo CNPJ consulta a Receita de novo; continuando não ativo, passa para uma pessoa. CNPJ não encontrado na consulta segue, com alerta.
+- **Chip físico fora de SP (completa a §237):** continua eSIM por padrão. Aparelho sem eSIM ou cliente que prefere chip físico: o agente diz que depende da confirmação do consultor, marca `chip_fisico`, segue a ficha com todas as linhas e o painel mostra o alerta.
+- **Claro Monitor:** se o cliente perguntar por R$ 34,99 (20GB), R$ 44,99 (30GB) ou R$ 54,99 (80GB), o agente confirma: é o mesmo plano sem o Claro Monitor.
+- **Sem promessa de retorno:** o prompt ganhou exemplos do certo e do errado (§237 ainda deixava passar "fala com você hoje a partir das 8h30").

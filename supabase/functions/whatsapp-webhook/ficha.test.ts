@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { adicionarDocumento, alertas, aplicar, cepDaFibra, cnpjValido, cpfValido, enderecoDaReceita, faltando, limpar, receitaIncompleta, temEntregaChip, receitaForaDeSp } from "./ficha.ts";
+import { adicionarDocumento, alertas, aplicar, cepDaFibra, cnpjValido, cpfValido, enderecoDaReceita, ePendenciaDoc, faltando, limpar, receitaIncompleta, temEntregaChip, receitaForaDeSp } from "./ficha.ts";
 import type { Ficha } from "./ficha.ts";
 
 const CNPJ = "11222333000181", CPF = "52998224725";
@@ -46,8 +46,8 @@ const base: Ficha = { nome: "Zz Teste", cpf: CPF, cnpj: CNPJ, email: "zz@exemplo
 
 test("faltando: portabilidade pede números e fatura; linha nova pede endereço", () => {
   const f = aplicar(base, { servicos: ["moveis"], moveis_total: 3, partes: [{ modalidade: "portabilidade", quantidade: 2, numeros: ["00900000001"] }, { modalidade: "nova", quantidade: 1 }] }).ficha;
-  assert.deepEqual(faltando(f), ["números das linhas de portabilidade", "fatura das linhas da portabilidade", "confirmar se os chips podem ir para o endereço do CNPJ na Receita"]);
-  const g = adicionarDocumento(aplicar(f, { partes: [{ modalidade: "portabilidade", quantidade: 2, numeros: ["00900000001", "00900000002"] }, { modalidade: "nova", quantidade: 1 }], entrega_receita: true }).ficha, { mensagem_id: "w1", tipo: "fatura" });
+  assert.deepEqual(faltando(f), ["números das linhas de portabilidade", "operadora atual das linhas da portabilidade", "fatura das linhas da portabilidade", "confirmar se os chips podem ir para o endereço do CNPJ na Receita"]);
+  const g = adicionarDocumento(aplicar(f, { partes: [{ modalidade: "portabilidade", quantidade: 2, numeros: ["00900000001", "00900000002"], operadora: "Vivo" }, { modalidade: "nova", quantidade: 1 }], entrega_receita: true }).ficha, { mensagem_id: "w1", tipo: "fatura" });
   assert.deepEqual(faltando(g), []);
 });
 
@@ -100,7 +100,7 @@ test("§225 e-mail e telefone: validam e entram na ficha", () => {
 });
 
 test("§225 portabilidade pede endereço de entrega; migração não", () => {
-  const p = adicionarDocumento(aplicar(base, { servicos: ["moveis"], moveis_total: 1, partes: [{ modalidade: "portabilidade", quantidade: 1, numeros: ["00900000001"] }] }).ficha, { mensagem_id: "w1", tipo: "fatura" });
+  const p = adicionarDocumento(aplicar(base, { servicos: ["moveis"], moveis_total: 1, partes: [{ modalidade: "portabilidade", quantidade: 1, numeros: ["00900000001"], operadora: "Tim" }] }).ficha, { mensagem_id: "w1", tipo: "fatura" });
   assert.deepEqual(faltando(p), ["confirmar se os chips podem ir para o endereço do CNPJ na Receita"]);
   const m = aplicar(base, { servicos: ["moveis"], moveis_total: 1, partes: [{ modalidade: "migracao", quantidade: 1, numeros: ["00900000001"] }], sem_comprovante: true }).ficha;
   assert.deepEqual(faltando(m), []);
@@ -210,4 +210,27 @@ test("§235 limpar: sem fibra, sai a viabilidade", () => {
   const g = limpar({ servicos: ["moveis"], viab_resultado: "tem", viab_cep: "00000000" } as Ficha);
   assert.equal(g.viab_resultado, undefined);
   assert.equal(g.viab_cep, undefined);
+});
+
+test("§241 portabilidade exige a operadora atual e nunca aceita Claro", () => {
+  const parte = (operadora?: string) => ({ servicos: ["moveis"], moveis_total: 1, partes: [{ modalidade: "portabilidade", quantidade: 1, numeros: ["00900000001"], ...(operadora ? { operadora } : {}) }] });
+  const item = "operadora atual das linhas da portabilidade";
+  assert.ok(faltando(aplicar({}, parte()).ficha).includes(item));
+  assert.ok(!faltando(aplicar({}, parte("Vivo e Tim")).ficha).includes(item));
+  assert.ok(!ePendenciaDoc(item), "operadora não pode virar pendência");
+  const r = aplicar({}, parte("claro"));
+  assert.match(r.erros.join(), /migração/);
+  assert.deepEqual(r.ficha.moveis?.partes, []);
+});
+
+test("§241 CNPJ não ativo trava a ficha; ativo, não encontrado e sem consulta seguem", () => {
+  const trava = (cnpj_situacao?: string) => faltando({ cnpj: CNPJ, cnpj_situacao }).some((x) => /CNPJ ativo/.test(x));
+  assert.deepEqual(["INAPTA", "BAIXADA", "SUSPENSA", "NULA", "ATIVA", "NAO_ENCONTRADO", undefined].map(trava), [true, true, true, true, false, false, false]);
+});
+
+test("§241 chip físico fora de SP: vira alerta para o consultor e não vira eSIM no pronto", () => {
+  const f: Ficha = { servicos: ["moveis"], chip_fisico: true, moveis: { total: 1, partes: [{ modalidade: "nova", quantidade: 1 }] }, endereco_receita: "Rua Zz, 1, Cidade Zz/PR, CEP 00000-000" };
+  assert.match(alertas(f).join(), /consultor precisa confirmar/);
+  assert.equal(limpar(f).esim, undefined);
+  assert.ok(!faltando(f).some((x) => /chips|endereço/.test(x)));
 });
