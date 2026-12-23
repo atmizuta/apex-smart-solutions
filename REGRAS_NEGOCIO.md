@@ -6350,7 +6350,7 @@ Ajustes na §219, pedidos depois do primeiro uso:
 
 ## §243 Recesso de fim de ano: agente do WhatsApp 24 h (23/12/2026, pedido do Rafael)
 - **Período:** de 23/12/2026 12h até 04/01/2027 0h o agente atende o dia todo, todos os dias. Depois volta sozinho ao horário normal. Fica em `config.wa_agente.recesso` (`de`, `ate`); para encerrar antes, tirar a chave `recesso`.
-- **Aviso ao cliente:** ao fechar uma venda, ao falar do pedido e ao passar para uma pessoa, diz "Estamos de recesso e voltamos segunda-feira, 04/01, a partir das 8h30". Se o modelo esquecer, o servidor completa a frase.
+- **Aviso ao cliente:** só em dois momentos: ao concluir uma venda e quando o cliente pede atendimento ou a conversa passa para uma pessoa (aqui, uma vez por conversa). Diz "Estamos de recesso e voltamos segunda-feira, 04/01, a partir das 8h30"; se o modelo esquecer, o servidor completa. No meio da venda e ao informar a situação do pedido, não fala do recesso.
 - **Consultor que responder** no recesso continua silenciando o agente por 30 min naquela conversa.
 - **Limites:** no recesso, o contador de 40 respostas por conversa e o de falhas zeram às 8h (antes só zeravam no expediente). Quem bateu o limite volta a ser atendido na manhã seguinte.
 - **Data no texto:** volta a mais de 3 dias mostra o dia e o mês; fim de semana comum continua "segunda-feira".

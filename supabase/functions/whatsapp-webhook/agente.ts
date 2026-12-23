@@ -205,8 +205,9 @@ export function montarMensagens(ctx: Contexto, midias: Map<string, string>): { r
   return out;
 }
 
-// §243: frase do recesso. Sai sempre que o pedido fecha ou o cliente pergunta dele; se o modelo não disser, o servidor completa.
+// §243: frase do recesso. Sai só ao concluir a venda e ao passar para uma pessoa (aqui, uma vez por conversa); se o modelo não disser, o servidor completa.
 const avisoRecesso = (ctx: Contexto) => `Estamos de recesso e voltamos ${ctx.proximo_expediente}.`;
+const jaAvisouRecesso = (ctx: Contexto) => ctx.mensagens.some((m) => m.autor !== "cliente" && /recesso/i.test(m.texto ?? ""));
 
 const nomeDono = (ctx: Contexto) => String(ctx.lead?.dono_nome ?? "").trim().split(/\s+/)[0] || null;
 
@@ -229,7 +230,7 @@ export function estadoTexto(ctx: Contexto, ficha: Ficha): string {
     ddd ? `DDD do WhatsApp do cliente: ${ddd}${Number(ddd) >= 12 && Number(ddd) <= 19 ? " (tem oferta regional, DDD 12 a 19)" : " (sem oferta regional)"}.` : "DDD do cliente: desconhecido.",
     receitaForaDeSp(ficha) ? "A empresa fica fora de SP na Receita: linha nova e portabilidade são eSIM (confira se o aparelho é compatível); chip físico só com confirmação do consultor (chip_fisico = true, sem parar a ficha)." : "",
     `Próximo atendimento dos consultores: ${ctx.proximo_expediente}.`,
-    ctx.recesso ? `A EQUIPE ESTÁ DE RECESSO e só volta ${ctx.proximo_expediente}. Você continua atendendo e vendendo normalmente. Quando fechar uma venda, quando o cliente perguntar do pedido, do chip, da validação ou da instalação, e quando passar a conversa para uma pessoa, diga: "${avisoRecesso(ctx)}" Pedido que depende da equipe só anda depois dessa data. Não prometa ninguém antes disso, mesmo que uma mensagem anterior diga outra data.` : "",
+    ctx.recesso ? `A EQUIPE ESTÁ DE RECESSO e só volta ${ctx.proximo_expediente}. Você continua atendendo e vendendo normalmente. Só fale do recesso em dois momentos: quando a venda for concluída (ficha_completa) e quando o cliente pedir atendimento da equipe ou você passar a conversa para uma pessoa (pedir_humano). Nesses casos diga uma vez: "${avisoRecesso(ctx)}" No meio da venda e ao informar a situação de um pedido, não fale do recesso nem de quando o atendimento volta. ${jaAvisouRecesso(ctx) ? "O cliente JÁ FOI AVISADO do recesso nesta conversa: não repita, a não ser que a venda seja concluída agora ou que ele pergunte quando a equipe volta. " : ""}Não prometa ninguém antes dessa data, mesmo que uma mensagem anterior diga outra.` : "",
     l ? `O cliente já está no nosso cadastro${dono ? `; consultor responsável: ${dono}` : "; ainda sem consultor responsável"}.`
       : ant.length ? "Cliente sem cadastro no painel, mas já conversou com a Apex por este WhatsApp." : "Cliente novo.",
     ...historico,
@@ -371,7 +372,8 @@ async function executar(u: Bloco, ctx: Contexto, d: DepsAgente, ficha: Ficha): P
     case "pedir_humano": {
       const motivo = String(inp.motivo ?? "").trim().slice(0, 200) || "pedido do cliente";
       await d.salvar(conversa, { estado: "precisa_humano", motivo });
-      return { ficha, recesso: true, conteudo: `Anotado. Diga ao cliente, numa mensagem curta, que ficou anotado para ${nomeDono(ctx) ?? "a equipe"} e que o atendimento volta ${ctx.proximo_expediente}. Não prometa que vão chamar nem a hora do retorno, e não pergunte mais nada.` };
+      const avisado = !!ctx.recesso && jaAvisouRecesso(ctx);   // repetir a data irrita o cliente
+      return { ficha, recesso: !avisado, conteudo: `Anotado. Diga ao cliente, numa mensagem curta, que ficou anotado para ${nomeDono(ctx) ?? "a equipe"}${avisado ? ". Ele já sabe do recesso: não repita a data" : ctx.recesso ? `. Diga também: "${avisoRecesso(ctx)}"` : ` e que o atendimento volta ${ctx.proximo_expediente}`}. Não prometa que vão chamar nem a hora do retorno, e não pergunte mais nada.` };
     }
     case "ficha_completa": {
       const l = faltando(ficha);
@@ -382,14 +384,14 @@ async function executar(u: Bloco, ctx: Contexto, d: DepsAgente, ficha: Ficha): P
       const f = limpar(docs.length ? { ...ficha, com_pendencia: true } : ficha);
       await d.salvar(conversa, { ficha: f, alertas: alertas(f), estado: "pronto" });
       const pend = docs.length ? ` Diga também que o consultor vai pedir ${docs.join(" e ")} para subir o pedido.` : "";
-      return { ficha: f, recesso: true, conteudo: `Ficha pronta. Diga numa frase que o pedido ficou com ${nomeDono(ctx) ?? "a equipe"} para confirmar os valores e finalizar, e que o atendimento volta ${ctx.proximo_expediente}. Não prometa a hora do retorno.${pend} Não repita isso depois.` };
+      return { ficha: f, recesso: true, conteudo: `Ficha pronta. Diga numa frase que o pedido ficou com ${nomeDono(ctx) ?? "a equipe"} para confirmar os valores e finalizar${ctx.recesso ? `. Diga também: "${avisoRecesso(ctx)}"` : `, e que o atendimento volta ${ctx.proximo_expediente}`}. Não prometa a hora do retorno.${pend} Não repita isso depois.` };
     }
     case "consultar_pedido": {
       const s = await d.statusPedido(conversa).catch(() => null) as { cnpj_conhecido?: boolean; pedidos?: unknown[] } | null;
       if (!s) return { ficha, conteudo: "A consulta do pedido não respondeu agora. Diga que vai deixar anotado para o consultor e chame pedir_humano.", erro: true };
       if (!s.cnpj_conhecido) return { ficha, conteudo: "Não sei o CNPJ deste cliente. Peça o CNPJ da empresa, salve com salvar_ficha e consulte de novo." };
       if (!s.pedidos?.length) return { ficha, conteudo: "Nenhum pedido encontrado para esse CNPJ nos últimos 6 meses. Confirme o CNPJ com o cliente; se estiver certo, chame pedir_humano." };
-      return { ficha, recesso: true, conteudo: `Situação (dados internos, explique em palavras simples, sem citar nomes de sistema): ${JSON.stringify(s)}` };
+      return { ficha, conteudo: `Situação (dados internos, explique em palavras simples, sem citar nomes de sistema): ${JSON.stringify(s)}` };
     }
     case "consultar_viabilidade": {
       const cep = cepDaFibra(ficha);
