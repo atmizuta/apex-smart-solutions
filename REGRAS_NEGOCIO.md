@@ -6323,3 +6323,10 @@ Ajustes na §219, pedidos depois do primeiro uso:
 - **Cota da Meta (desde 01/10/2026):** 1.000 respostas grátis por mês por número, mesmo dentro das 24 h; depois são pagas, e sem cartão não são entregues. Cliente que veio de anúncio é isento e não gasta a cota. Consumo em Gerenciador do WhatsApp > Insights > Preços das mensagens (353 da cota de 18 a 22/12).
 - **Não faz:** não reenvia a mensagem nem marca falhas de antes desta mudança.
 - **No ar:** 22/12/2026: migration `20261222170000_wa_nao_entregue.sql`, função `whatsapp-webhook` e painel (MD5 `8eb4d959`). Conferência do banco: `supabase/tests/wa_nao_entregue_check.sql`. Falta ver o primeiro aviso real da Meta.
+
+## §240 Pendências: planilha do BKO atrasada não cobra cliente encerrado (23/12/2026, pedido do Rafael)
+- **Por quê:** a pendência de portabilidade vinda da planilha (§212) olhava só o STATUS SMS. Com o pedido já concluído ou perdido no NEO e a planilha sem atualizar, a linha voltava todo dia, mesmo tratada ("Falei com o cliente" só vale no dia; "Resolvido" e "Cliente desistiu" fecham de vez).
+- **Regra:** a linha da planilha só vira pendência se o CNPJ tiver ao menos um pedido `VOZ - Portabilidade` no NEO fora de Concluído e Venda Perdida. O arquivo da Claro e os outros tipos não mudaram.
+- **Limite:** o pedido do NEO não traz o telefone, então o filtro é por CNPJ: linha que ficou sem portar em pedido já concluído também sai da lista.
+- **Banco:** migration `20261223100000_pendencias_pedido_encerrado.sql`, feita sobre a função que estava no ar (incluía o trecho "§218" do pedido vazio, que não estava em nenhuma migration). Conferência: `supabase/tests/pendencias_planilha_check.sql` (caso 906).
+- **Status:** NO AR 23/12/2026, só banco (MD5 do corpo `48790f32` = arquivo). Como admin: 126 → 117 pendências; saíram 9 linhas da planilha, de 5 clientes, e nenhuma de outro tipo.
