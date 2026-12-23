@@ -121,7 +121,7 @@ try{
   assert(fr.includes('Endereço da Receita: Rua Receita, 10') && fr.includes('No mesmo endereço da entrega'), 'entrega na Receita e fibra no mesmo endereço');
   const fi = kbWaFichaHtml({ estado: 'pronto', alertas: ['Endereço da Receita sem rua/número: confirmar com o cliente'], documentos: [],
     ficha: { entrega_receita: true, endereco_receita: 'ZZ BAIRRO, CIDADE ZZ/ZZ', receita_incompleta: true, rua_receita: 'Rua Zz', numero_receita: '230' } });
-  assert(fi.includes('rua e nº informados pelo cliente: Rua Zz, 230') && fi.includes('⚠ Endereço da Receita sem rua/número'), 'Receita incompleta: rua do cliente e alerta');
+  assert(fi.includes('rua e nº informados pelo cliente: Rua Zz, 230') && fi.includes('</svg> Endereço da Receita sem rua/número'), 'Receita incompleta: rua do cliente e alerta');
 
   // ==== permissão do menu ====
   currentUser = { id: 'u-adm', nome: 'Zz Gestor', role: 'admin' }; waAplicarPermissao();
@@ -161,7 +161,7 @@ try{
   // ==== §226.2: responder pelo painel ====
   const form = p.querySelector('[data-wa-enviar]');
   assert(form, 'gestor vê o campo de envio (cliente escreveu há pouco)');
-  assert(p.querySelectorAll('.waDia').length >= 1 && p.querySelector('.waBalao .waRot').textContent.includes('💬'), 'separador de dia e ícone no balão');
+  assert(p.querySelectorAll('.waDia').length >= 1 && !!p.querySelector('.waBalao .waRot svg'), 'separador de dia e ícone no balão');
   p.querySelector('#waTexto').value = '  Oi, tudo bem?  ';
   form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
   await espera(40);

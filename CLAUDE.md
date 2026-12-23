@@ -12,7 +12,7 @@ https://apexsmart.com.br/painel_clientes_apex.html. Documentação completa das 
    Nunca altere a partir de uma cópia antiga — de conversas anteriores, de outra pasta ou do computador.
    Foi isso que fez o design sumir do ar várias vezes em setembro/2026 (ver `REGRAS_NEGOCIO.md` seção 45).
 2. Confira que está na versão com o design atual: `_template.html` tem `data-apex-visual` na tag `<html>`
-   ou o menu `<aside class="sidebar">`, e as fontes Barlow. Se não tiver, **pare e avise** — é uma versão antiga.
+   ou o menu `<aside class="sidebar">`, a barra `.barraBaixo` e a fonte Hanken Grotesk. Se não tiver, **pare e avise** — é uma versão antiga.
 3. Trabalhe numa branch ou worktree criada a partir dessa `main`. Não troque de branch numa pasta que outra
    pessoa ou outra sessão esteja usando.
 
@@ -30,29 +30,41 @@ https://apexsmart.com.br/painel_clientes_apex.html. Documentação completa das 
 
 ## O design não muda sem pedido explícito
 
-O painel segue o manual de identidade **"Sinal de Ápice"** (Apex + Claro empresas). Ao fazer alterações
-de funcionalidade, **não mexa** em:
+O painel segue o visual **"Pauta"** (22/12/2026, `REGRAS_NEGOCIO.md` §242; substituiu o "Sinal de Ápice"):
+fundo branco, linhas finas no lugar de caixas, menu das abas vermelho, vermelho só para marca, ação e
+seleção, uma fonte só (Hanken Grotesk). Ao fazer alterações de funcionalidade, **não mexa** em:
 
-- o bloco `<style>` do `_template.html` ("SISTEMA VISUAL SINAL DE ÁPICE", seções 1 a 7);
-- o menu lateral (`aside.sidebar`, `nav#tabsNav`, `#sbIndicator`, grupos `.navGroupLabel`) e o cabeçalho
-  de página (`#pageHead`, `#pageTitle`, `#pageSub`);
-- o módulo de animação `ApexMotion`, `mostrarAviso` e `fecharOverlay`.
+- o bloco `<style>` principal do `_template.html` ("SISTEMA VISUAL PAUTA"); os tokens ficam na seção 1 dele;
+- o menu lateral (`aside.sidebar`, `nav#tabsNav`, `#sbIndicator`, grupos `.navGroupLabel`), o cabeçalho
+  de página (`#pageHead`, `#pageTitle`, `#pageSub`) e a barra de baixo do celular (`.barraBaixo`);
+- o módulo do celular (`celularPreparar`, `tabelaCartoes`, `filtrosPreparar`, `camadas…`), `ApexMotion`,
+  `mostrarAviso` e `fecharOverlay`.
 
 Para telas, campos ou modais novos:
 
 - reaproveite as classes existentes: `.card`, `.kpiGrid`/`.kpiCard`, `table.tbl`, `.btn` (`.btn-sm`,
-  `.btn-outline`, `.btn-danger`), `.field`, `.badge`, `.filterPill`, `.overlay`/`.modal`;
-- cores só por variável (`var(--c-sinal)`, `var(--c-bordo)`, `var(--muted)`, `var(--st-ganho)` etc.) —
-  **nunca cor fixa em hex**; o único verde permitido é o de "ganho" (`--st-ganho`);
+  `.btn-outline`, `.btn-danger`), `.field`, `.badge`, `.filterPill`, `.kbSeg` (abas), `.overlay`/`.modal`;
+- ordem da tela: título e ações, abas, uma linha de filtros, faixa de números, conteúdo; separe com linha e espaço,
+  não com caixa dentro de caixa;
+- estilo por aba usa `body[data-aba="…"]`, nunca `body:has(…)` (deixa o painel lento);
+- só **um** botão vermelho cheio por área (a ação principal); os outros são `.btn-outline`;
+- cores, letras, espaços e raios só por variável (`var(--c-sinal)`, `var(--muted)`, `var(--fs-sm)`,
+  `var(--space-3)`, `var(--radius)`) — **nunca cor fixa em hex**; o único verde é o de "ganho" (`--st-ganho`);
+- ícone é SVG do sprite (`icone('id')` no JS, `<use href="#i-id">` no HTML), nunca emoji;
+- celular (até 768px): modal e filtro viram folha que sobe de baixo, tabela com cabeçalho de uma linha vira
+  lista com o nome da coluna (automático; tabela larga que precisa rolar usa a classe `matriz`), toque de
+  44px e nada de rolagem lateral da página. Para uma barra de filtros virar folha, siga `filtrosPreparar`;
 - aba nova: um `<button data-tab="…" data-sub="subtítulo">` dentro de `<nav id="tabsNav">`, no mesmo
   formato das outras (`<svg …>` + `<span class="sbLabel">Nome</span>`), no grupo certo;
 - avisos ao usuário com `mostrarAviso(msg, 'ok'|'erro'|'info')`, não `alert()`; fechar modal com
-  `fecharOverlay(el)`.
+  `fecharOverlay(el)`;
+- **não criar service worker**: o painel é instalável só pelo manifesto (`painel.webmanifest`), de propósito,
+  para não guardar dado de cliente nem prender versão antiga.
 
 ## Gerar, testar e publicar
 
 1. Edite só o `_template.html`. O `painel_clientes_apex.html` é gerado: `python build_painel.py`
-   (nunca edite o painel gerado à mão).
+   (nunca edite o painel gerado à mão). Ícones e `painel.webmanifest` são publicados junto, na mesma pasta.
 2. Rode os testes (precisam do `node_modules` com `jsdom`, `jspdf`, `jszip`, `xlsx`, `papaparse`). Durante
    um ajuste, bastam os testes da parte mexida. **Antes de publicar, rode a suíte inteira**
    (`bash run_tests.sh`). Não pode aparecer falha nova: só é aceitável a falha que já acontece na `main`

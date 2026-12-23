@@ -202,7 +202,7 @@ try{
     && fichaBt.includes('Ligar</a>') && fichaBt.includes('WhatsApp</a>'), 'ficha: Ligar e WhatsApp visíveis, com texto');
   assert(prospecCardHtml(L[1], { uid: 'u-a', agoraMs: AG, pegando: new Set() }).includes('kbCartAcoes'), 'cartão segue com os ícones de sempre');
   const cssTodo = [...document.querySelectorAll('style')].map(s => s.textContent).join('\\n');
-  assert(/#prospecOverlay,[^{]*\\{--ml-ink:/.test(cssTodo), 'tokens --ml-* valem no overlay da ficha');
+  assert(/:root\\{[^}]*--ml-ink:/.test(cssTodo), 'tokens --ml-* valem no overlay da ficha');
   // M-1: falha de rede fica visível, sem "0 livre(s)" enganoso
   kbEstado.prospecPode = true;
   window.__rpcRespostas.prospec_listar = { data: null, error: { message: 'Failed to fetch' } };

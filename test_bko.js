@@ -99,7 +99,7 @@ require('./renovacao_test_harness.js').rodar(`
   eq(vis(), ['|80000001'], 'abre em Sem região quando há pendente');
   assert(document.querySelector('#bkEsteira [data-bk-regiao="sem"]').textContent.includes('(1)'), 'aba mostra a contagem');
   eq([tab('capital'), tab('interior'), tab('sem')], [['8|'], ['7|80000002'], ['|80000001']], 'uma tabela, regiões em abas');
-  tab('capital'); assert(document.querySelector('#bkEsteira .bkChips').textContent.includes('Total NOVO'), 'totais da região no topo'); tab('sem');
+  tab('capital'); assert(document.querySelector('#bkEsteira .bkChips').textContent.includes('Total novo'), 'totais da região no topo'); tab('sem');
   assert(document.querySelector('#bkEsteira [data-bk-k="|80000001"] [data-bk-campo="regiao"] option[value=""]').textContent.includes('sugerido: Capital'), 'mostra a sugestão sem gravar');
   const rg = document.querySelector('#bkEsteira [data-bk-k="|80000001"] [data-bk-campo="regiao"]'); rg.value = 'capital'; rg.dispatchEvent(new window.Event('change', { bubbles: true })); await espera(40);
   const sv = window.__rpcCalls.filter(c => c.nome === 'bko_salvar').pop().args;
@@ -131,7 +131,7 @@ require('./renovacao_test_harness.js').rodar(`
   eq(window.__rpcCalls.filter(c => c.nome === 'bko_devolvidos').pop().args.p_mes, pbMesAtual(), 'carrega o mês atual');
   eq(document.querySelectorAll('#bkDevolvidos tbody tr[data-bk-k]').length, 2, 'uma linha por pedido');
   const qd = document.querySelector('#bkDevolvidos .bkChips').textContent;
-  assert(qd.includes('TOTAL DEVOLVIDOS GERAL') && qd.includes('Total REABERTO'), 'totais de devolvidos no topo');
+  assert(qd.includes('Total devolvidos geral') && qd.includes('Total reaberto'), 'totais de devolvidos no topo');
   document.querySelector('#bkDevolvidos [data-bk-chip="Total REABERTO"]').click();
   eq(document.querySelectorAll('#bkDevolvidos tbody tr[data-bk-k]').length, 1, 'cartão filtra os reabertos');
   document.querySelector('#bkDevolvidos [data-bk-chip="Total REABERTO"]').click();

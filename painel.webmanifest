@@ -1,0 +1,31 @@
+{
+  "id": "/painel_clientes_apex.html",
+  "name": "Painel de Clientes Apex",
+  "short_name": "Painel Apex",
+  "lang": "pt-BR",
+  "start_url": "painel_clientes_apex.html",
+  "scope": "./painel_clientes_apex.html",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#FFFFFF",
+  "icons": [
+    {
+      "src": "painel_icone_192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "painel_icone_512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "painel_icone_mascara_512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

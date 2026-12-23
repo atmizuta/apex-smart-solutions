@@ -24,43 +24,10 @@ const M = w.ApexMotion;
   if(!M){ console.log(`--- RESULTADO: ${ok} passaram, ${fail} falharam ---`); process.exitCode = 1; return; }
   assert(M.enabled === false, 'ApexMotion desligado em jsdom (testes leem o HTML final na hora)');
 
-  // parseNumero: formatos pt-BR
-  const casos = [['R$ 1.234,56', 1234.56], ['31%', 31], ['1.007', 1007], ['R$ 0,00', 0], ['128', 128], ['12,5%', 12.5]];
-  casos.forEach(([txt, v]) => {
-    const p = M.parseNumero(txt);
-    assert(p && Math.abs(p.valor - v) < 1e-9, `parseNumero("${txt}") = ${v} (deu ${p && p.valor})`);
-    assert(p && p.formatar(p.valor) === txt, `formatar devolve exatamente "${txt}" (deu "${p && p.formatar(p.valor)}")`);
-  });
-  ['—', 'Sem dados', '', '14:32', '25/09/2026'].forEach(txt => assert(M.parseNumero(txt) === null, `parseNumero("${txt}") = null (texto não numérico não é tocado)`));
-
-  // countUp com motion ligado termina no texto original
-  M.enabled = true;
-  const el = d.createElement('div'); el.className = 'kpiValue'; el.textContent = 'R$ 48.320,15'; d.body.appendChild(el);
-  M.countUp(el);
-  await new Promise(r => setTimeout(r, 1300));
-  assert(el.textContent === 'R$ 48.320,15', 'countUp termina com o texto idêntico ao original (' + el.textContent + ')');
-
-  // cascata só nas 20 primeiras linhas
-  const tb = d.createElement('table'); tb.className = 'tbl'; tb.innerHTML = '<tbody>' + Array.from({ length: 60 }, (_, i) => `<tr><td>${i}</td></tr>`).join('') + '</tbody>';
-  const root = d.createElement('div'); root.appendChild(tb); d.body.appendChild(root);
-  M.enter(root);
-  const rows = tb.querySelectorAll('tbody tr');
-  assert(rows[0].classList.contains('apxIn') && rows[19].classList.contains('apxIn'), 'linhas 1–20 entram em cascata');
-  assert(!rows[20].classList.contains('apxIn') && !rows[59].classList.contains('apxIn'), 'linhas depois da 20ª aparecem direto');
-
-  // teto do atraso da cascata: 60 cartões não podem deixar o 40º invisível por segundos
-  const lista = d.createElement('div');
-  lista.innerHTML = Array.from({ length: 60 }, (_, i) => `<div class="kanbanCard">c${i}</div>`).join('');
-  d.body.appendChild(lista);
-  M.enter(lista);
-  const indices = [...lista.querySelectorAll('.kanbanCard')].map(c => Number(c.style.getPropertyValue('--i') || 0));
-  assert(Math.max(...indices) <= 8, 'atraso da cascata tem teto (maior --i = ' + Math.max(...indices) + ')');
-  assert(lista.querySelectorAll('.kanbanCard.apxIn').length === 60, 'todos os cartões entram (nenhum fica de fora da cascata)');
-
-  // a animação de entrada não pode travar hover/arrastar depois de terminar (fill-mode backwards)
+  // §242: números e listas aparecem prontos, sem contagem animada nem cascata
+  assert(!M.countUp && !M.enter && !M.parseNumero, 'contagem animada e cascata saíram do módulo');
   const css = (html.match(/<style>([\s\S]*?)<\/style>/) || [])[1] || '';
-  const regraIn = (css.match(/\.motion \.apxIn\{[^}]*\}/) || [''])[0];
-  assert(/backwards/.test(regraIn) && !/\bboth\b/.test(regraIn), 'cascata usa fill-mode backwards (não both) — ' + regraIn);
+  assert(/@media \(prefers-reduced-motion:reduce\)/.test(css.replace(/: /g, ':')), 'CSS respeita "reduzir movimento"');
 
   // reduced-motion desliga
   const mmOriginal = w.matchMedia;
@@ -105,10 +72,9 @@ const M = w.ApexMotion;
   assert(alertsNoCodigo === 2, 'alert() só no fallback e no aviso de monitoramento (achou ' + alertsNoCodigo + ')');
   assert(/window\.alert\('Aviso: o uso desta plataforma é monitorado/.test(jsCode), 'aviso "uso monitorado" continua bloqueante (alert), não some num toast');
 
-  // celular: menu vira só ícones e o botão de recolher fica visível
-  const cssTodo = (html.match(/<style>([\s\S]*?)<\/style>/) || [])[1] || '';
-  const mq = (cssTodo.match(/@media \(max-width:768px\)\{[\s\S]*?\n  \}/) || [''])[0];
-  assert(/--sb-w:var\(--sb-w-collapsed\)/.test(mq) && /\.sbCollapse\{display:none/.test(mq), 'em tela estreita o menu lateral fica fixo só com ícones (sem botão de recolher)');
+  // §242 celular: barra de baixo no lugar do menu lateral
+  assert(!!d.querySelector('nav.barraBaixo'), 'barra de baixo existe');
+  assert(!!d.querySelector('.barraBaixo #btnMobileNav'), 'o Menu fica na barra de baixo');
 
   // esqueleto não fica preso quando a consulta dá erro; carregador da entrada não trava a tela
   const dom2 = new JSDOM(htmlNoScript, { runScripts: 'outside-only', url: 'http://localhost/', pretendToBeVisual: true });

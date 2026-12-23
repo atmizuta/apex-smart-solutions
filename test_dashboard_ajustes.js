@@ -126,20 +126,19 @@ assert(estilo.marginTop === '0px', 'margem superior da barra = 0 (antes era -3px
 assert(/\.comp-row\{grid-template-columns:minmax\(120px,190px\) minmax\(0,1fr\) minmax\(112px,auto\)/.test(finalCss), 'composição por vendedor: colunas que acomodam nome e valor');
 
 // ---------------------------------------------------------------- 6) fonte arredondada nos números + cards centralizados
-assert(tplRaw.includes('family=Nunito:wght@600;700;800'), 'a fonte Nunito (arredondada) é carregada');
-assert(/:root\{--font-num:'Nunito'/.test(finalCss), 'variável --font-num com a fonte arredondada');
+assert(!/Nunito|Barlow/.test(tplRaw), '§242: uma fonte só no Dashboard (sem Nunito nem Barlow)');
+assert(/--font-num:/.test(css), 'variável --font-num continua existindo (usada pelos números)');
 assert(/\.card \.value,\.uc-total,\.uc-value/.test(finalCss) && /font-family:var\(--font-num\)/.test(finalCss), 'valores dos cartões, totais e barras usam a fonte arredondada');
 assert(/#etapaTotalTable td:not\(:first-child\)/.test(finalCss), 'colunas numéricas das tabelas usam a fonte arredondada');
 assert(/#tabOverview \.user-cards\{grid-template-columns:repeat\(auto-fit,minmax\(310px,390px\)\);justify-content:center;\}/.test(finalCss), 'cartões por vendedor centralizados');
-assert(/#tabOverview \.cards\{grid-template-columns:repeat\(5,minmax\(0,1fr\)\);\}/.test(finalCss), 'os 5 cartões de resumo (com Em biometria) ficam SEMPRE numa linha (5 colunas iguais)');
-assert(/#tabOverview \.cards \.value\{font-size:clamp\(15px,2vw,24px\);\}/.test(finalCss), 'a fonte dos cartões de resumo diminui em tela estreita para caberem os 4 numa linha');
-assert(/@media \(max-width:560px\)\{ #tabOverview \.cards\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\);\} \}/.test(finalCss), 'só em celular bem estreito os cartões passam a 2 por linha');
+assert(/#tabOverview \.cards\{display:flex;flex-wrap:wrap;\}/.test(finalCss) && /\.cards > \.card:first-child\{flex:1\.7/.test(finalCss), '§242: faixa de números, com o primeiro maior');
+assert(/@media \(max-width:768px\)[\s\S]*#tabOverview \.cards,[^{]*\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/.test(finalCss), '§242: no celular, o principal em cima e os outros em 3 colunas');
 assert(/\.layout\{grid-template-columns:1fr;\}/.test(finalCss), 'a página tem coluna única (some a coluna vazia da esquerda)');
 assert(/\.layout > \.panel\{display:flex;flex-wrap:wrap;/.test(finalCss) && /\.layout > \.panel \.filter-group\{margin:0;flex:1 1 150px;/.test(finalCss), 'os filtros viram uma faixa horizontal no topo');
 // §189 (05/12/2026): dentro do painel o conteúdo ocupa a largura toda, alinhado com as abas e os cards da página
-assert(!/max-width:1240px/.test(finalCss) && !/max-width:1100px/.test(finalCss), 'sem bloco central de 1240/1100px (§189)');
+assert(!/max-width:1240px/.test(finalCss) && !/[{;]max-width:1100px/.test(finalCss), 'sem bloco central de 1240/1100px (§189)');
 assert(/body:not\(\.tv-mode\) \.wrap\{max-width:none;padding:0 0 24px;\}/.test(finalCss), 'fora do Modo TV o conteúdo encosta nas margens da página (§189)');
-assert(!/body\.tab-diaria/.test(finalCss), 'os ajustes de centralização não mexem na Visão Diária (só #tabOverview)');
+assert(!/body\.tab-diaria/.test(finalCss.slice(0, finalCss.indexOf('PAUTA'))), 'os ajustes de centralização não mexem na Visão Diária (só #tabOverview)');
 
 console.log('--- test_dashboard_ajustes RESULTADO:', ok, 'passaram,', fail, 'falharam ---');
 process.exit(fail > 0 ? 1 : 0);

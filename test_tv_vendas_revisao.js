@@ -41,11 +41,7 @@ rodar(`
   assert(!av.hidden && av.textContent.includes('Sessão expirou'), 'sessão vencida avisa para entrar de novo');
   tvParar();
 
-  // 3) o botão Vendi! não pode ficar por cima do Caderno nem das janelas
-  const css = document.getElementById('tvStyles').textContent;
-  const regra = (css.match(/\\.vdFab\\{([^}]*)\\}/) || [])[1] || '';
-  const z = Number((regra.match(/z-index:(\\d+)/) || [])[1]);
-  const fundo = Number((regra.match(/bottom:(\\d+)px/) || [])[1]);
-  assert(z < 50, 'Vendi! fica abaixo das janelas (.overlay z 50): z-index ' + z);
-  assert(fundo >= 96, 'Vendi! acima do botão do Caderno (bottom 32 + 56): bottom ' + fundo);
+  // 3) §242: o Vendi! deixou de flutuar: no topo da página (computador) e no meio da barra de baixo (celular), nunca por cima de janela
+  assert(document.getElementById('btnVendi').closest('.pageHead'), 'Vendi! mora no topo da página');
+  assert(!document.querySelector('.vdFab') && ![...document.querySelectorAll('style')].some(s => /#btnVendi\\{[^}]*position:fixed/.test(s.textContent)), 'Vendi! não flutua sobre a tela');
 `);

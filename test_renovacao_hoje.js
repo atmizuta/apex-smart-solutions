@@ -38,7 +38,7 @@ require('./renovacao_test_harness.js').rodar(`
   assert(/^21 clientes na carteira/.test(kpis[0]) && /^3 retornos atrasados/.test(kpis[1]) && /3 vencem hoje/.test(kpis[1]), 'cartões: carteira e atrasados: ' + kpis.join(' | '));
   assert(/^12 linhas ganhas no mês/.test(kpis[4]) && /1 cliente/.test(kpis[4]), 'cartão de linhas no mês');
   const grupos = [...document.querySelectorAll('#rnFilaLista .rnGrupoT')].map(g => g.textContent.replace(/\\s+/g, ' ').trim());
-  eq(grupos, ['⏱ Atrasados 3', '● Hoje 3', '★ Sugeridos 10'], 'três blocos com contagem');
+  eq(grupos, ['Atrasados 3', 'Hoje 3', 'Sugeridos 10'], 'três blocos com contagem');
   assert(/há 7 dias/.test(document.querySelector('#rnFilaLista [data-rn-abrir="2"]').textContent), 'atrasado diz há quanto tempo');
   assert(/17:30/.test(document.querySelector('#rnFilaLista [data-rn-abrir="4"]').textContent), 'hoje diz a hora');
   eq([rnEstado.fichaId, document.getElementById('rnFicha').parentElement.id], [2, 'rnHojeFicha'], 'abre sozinha o primeiro da fila, ao lado');

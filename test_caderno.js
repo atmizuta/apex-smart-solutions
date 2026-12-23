@@ -447,7 +447,7 @@ rodar(`
   assert(document.getElementById('apexMindBubble').querySelector('svg'), 'Apex Mind: SVG continua intacto');
   assert(document.getElementById('cdBotao').querySelector('svg'), 'botão do Caderno agora é um ícone (SVG)');
   eq(document.getElementById('cdBotao').getAttribute('aria-label'), 'Abrir Caderno de Ligação', 'botão do Caderno mantém o aria-label');
-  assert(!document.getElementById('cdBotao').textContent.includes('Caderno'), 'botão do Caderno não mostra mais o texto "Caderno"');
+  eq(document.getElementById('cdBotao').textContent.trim(), 'Caderno', '§242: botão do Caderno no topo da página, com ícone e nome');
 
   // ==== SEÇÃO 74: excluir anotação — confirmação DENTRO da gaveta (#cdExcluirConfirm, sem window.confirm
   // e sem overlay do documento principal — tem que funcionar também na janela flutuante), nunca ressuscita ====

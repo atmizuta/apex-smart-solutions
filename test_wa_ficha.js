@@ -64,13 +64,13 @@ try{
     documentos: [{ tipo: 'fatura', caminho: 'm/zzw1.jpg', mime: 'image/jpeg' }, { tipo: 'cnh', caminho: 'm/zzw2.pdf', mime: 'application/pdf' }] };
 
   // ==== funções puras ====
-  assert(kbWaSeloHtml('pronto').includes('badge apto') && kbWaSeloHtml('pronto').includes('📱 Pronto para subir'), 'selo pronto (verde de ganho)');
+  assert(kbWaSeloHtml('pronto').includes('badge apto') && kbWaSeloHtml('pronto').includes('</svg> Pronto para subir'), 'selo pronto (verde de ganho)');
   assert(kbWaSeloHtml('precisa_humano').includes('badge naoapto') && kbWaSeloHtml('precisa_humano').includes('Precisa de humano'), 'selo humano');
   assert(kbWaSeloHtml('em_andamento').includes('class="badge"') && kbWaSeloHtml('em_andamento').includes('Em andamento'), 'selo em andamento');
   eq([kbWaSeloHtml('encerrada'), kbWaSeloHtml(undefined)], ['', ''], 'sem selo para encerrada/sem conversa');
   const h = kbWaFichaHtml(W);
   ['Ficha do WhatsApp', 'Zz Teste Silva', '52998224725', '11222333000181', 'Linhas móveis, Internet fixa', '3 no total: 2 Portabilidade da Vivo (00900000001, 00900000002) · 1 Linha nova',
-   '1 Giga', 'CEP 00000000, nº 10', 'data-kb-wa-doc="m/zzw1.jpg"', '>Fatura<', '>CNH<', '⚠ Migração sem fatura'].forEach(t => assert(h.includes(t), 'bloco mostra: ' + t));
+   '1 Giga', 'CEP 00000000, nº 10', 'data-kb-wa-doc="m/zzw1.jpg"', '>Fatura<', '>CNH<', '</svg> Migração sem fatura'].forEach(t => assert(h.includes(t), 'bloco mostra: ' + t));
   eq(divs(h)[0], divs(h)[1], 'bloco com divs balanceadas');
   eq(kbWaFichaHtml(null), '', 'sem conversa: nada');
   const x = kbWaFichaHtml({ estado: 'precisa_humano', motivo: '<b>cancelar</b>', alertas: [], ficha: { nome: '<img src=x>' }, documentos: [] });
@@ -98,11 +98,11 @@ try{
   kbTrocarAba('quadro');
   await espera(60);
   const card = (id) => document.querySelector('.kbCard[data-id="' + id + '"]');
-  assert(card('c1') && card('c1').innerHTML.includes('📱 Pronto para subir'), 'cartão com selo');
-  assert(card('c2') && !card('c2').innerHTML.includes('📱'), 'cartão sem conversa: sem selo');
+  assert(card('c1') && card('c1').innerHTML.includes('</svg> Pronto para subir'), 'cartão com selo');
+  assert(card('c2') && !card('c2').innerHTML.includes('i-celular'), 'cartão sem conversa: sem selo');
   kbEstado.waSelos = { 'OUTUBRO|c9': 'em_andamento' };
   const livre = kbCard(Object.assign({}, F, { lead_id: 'c9', livre: true, dono_id: null, categoria: 'sem_contato', status: '' }), Date.now());
-  assert(livre.includes('📱 Em andamento'), 'selo também no cartão dos Livres');
+  assert(livre.includes('</svg> Em andamento'), 'selo também no cartão dos Livres');
 
   const fx = (sel) => document.querySelector('#kbFicha ' + sel);
   await kbAbrirFicha('OUTUBRO', 'c1', { forcar: true });

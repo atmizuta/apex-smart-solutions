@@ -38,7 +38,7 @@ require('./renovacao_test_harness.js').rodar(`
   const linhas = () => [...document.querySelectorAll('#rnTbody tr[data-rn-id]')].map(t => t.dataset.rnId);
   eq(linhas(), ['2', '3', '4', '1', '6'], 'tabela na ordem');
   assert(/Zzb Teste/.test(document.querySelector('#rnTbody tr[data-rn-id="3"]').textContent), 'gestor vê o consultor na linha');
-  assert(/⏱ era 15:00/.test(document.querySelector('#rnTbody tr[data-rn-id="1"]').textContent), 'próximo passo: atrasado');
+  assert(/era 15:00/.test(document.querySelector('#rnTbody tr[data-rn-id="1"]').textContent), 'próximo passo: atrasado');
   assert(/Retorno hoje 18:00/.test(document.querySelector('#rnTbody tr[data-rn-id="6"]').textContent), 'próximo passo: hoje');
   assert(/10\\/11 · WhatsApp/.test(document.querySelector('#rnTbody tr[data-rn-id="6"]').textContent), 'último contato');
   assert(/Primeiro contato/.test(document.querySelector('#rnTbody tr[data-rn-id="4"]').textContent), 'não contatado sem retorno');

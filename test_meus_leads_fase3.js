@@ -256,7 +256,7 @@ try{
   kbEstado.equipeLista = null; kbRenderEquipe();
   eq(kbEstado.loteSel.size, 0, 'sem lista aberta, sem seleção');
   // tabela cabe em 1366/1440 (cabeçalho quebra em duas linhas) e o hover da barra escura não apaga o texto
-  assert(cssR.includes('.kbEqTabela th{') && /\\.kbEqTabela th\\{[^}]*white-space:normal/.test(cssR) && cssR.includes('.kbLoteBarra .kbBtnG:hover{'), 'cabeçalho da tabela quebra linha; hover na barra escura');
+  assert(/\\.kbEqTabela table th\\{white-space:normal/.test(cssR) && cssR.includes('.kbLoteBarra .kbBtnG:hover{'), 'cabeçalho da tabela da Equipe pode quebrar linha; hover na barra escura');
   // ==== §133: Livres na Equipe com seleção em lote ====
   eq(kbListaDoCartao('livres', [
     { aba: 'O', lead_id: 'n2', nome: 'Zz Novo', livre: true, criado_em_lead: isoE(-5) },

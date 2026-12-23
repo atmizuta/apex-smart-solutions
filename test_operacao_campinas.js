@@ -119,7 +119,7 @@ try{
   assert(funilDaOperacao(PROPS, PERFIS).length === 4, 'admin: funil inteiro');
 
   // seletor na tela: no topo do Dashboard e do Fechamento, só para admin
-  const selDash = document.querySelector('#panel-producao [data-operacao-seletor]');
+  const selDash = document.querySelector('#cabRegiao [data-operacao-seletor]');
   const selFech = document.querySelector('#panel-fechamento [data-operacao-seletor]');
   assert(!!selDash && !!selFech, 'seletor existe no Dashboard e no Fechamento');
   assert(selDash && selDash.querySelectorAll('button[data-operacao]').length === 3, 'três opções (Apex, Campinas e Apex + Campinas)');

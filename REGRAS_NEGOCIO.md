@@ -6337,3 +6337,12 @@ Ajustes na §219, pedidos depois do primeiro uso:
 - **Chip físico fora de SP (completa a §237):** continua eSIM por padrão. Aparelho sem eSIM ou cliente que prefere chip físico: o agente diz que depende da confirmação do consultor, marca `chip_fisico`, segue a ficha com todas as linhas e o painel mostra o alerta.
 - **Claro Monitor:** se o cliente perguntar por R$ 34,99 (20GB), R$ 44,99 (30GB) ou R$ 54,99 (80GB), o agente confirma: é o mesmo plano sem o Claro Monitor.
 - **Sem promessa de retorno:** o prompt ganhou exemplos do certo e do errado (§237 ainda deixava passar "fala com você hoje a partir das 8h30").
+
+## §242 Visual "Pauta" e painel no celular como app (22/12/2026, pedido do Rafael)
+- **O que mudou:** visual único no painel inteiro (branco, linhas finas, uma fonte, menu das abas vermelho); substitui o "Sinal de Ápice" da §44. Cores, letras, espaços, raios e tempos ficam só na seção 1 do `<style>` principal. Regras de negócio, permissões, consultas e números não mudaram.
+- **Ordem de toda tela:** título e ações, abas, uma linha de filtros, faixa de números (o primeiro é o maior), conteúdo. Blocos se separam por linha e espaço, não por caixa. O segundo nível de abas usa `.segmento`; o resto dos filtros abre em "Filtros"; explicação longa fica em "Como funciona".
+- **Velocidade:** estilo que depende da aba usa `body[data-aba="…"]` (o clique da aba preenche) ou classe marcada no JS, nunca `body:has(…)`, que o navegador recalcula a cada mudança da página inteira.
+- **Celular (até 768px):** barra de baixo com Leads, WhatsApp, Vendi!, Renovação e Menu (sem acesso à aba, entra a próxima da `BARRA_ORDEM`); modal, ficha, Caderno e filtros sobem de baixo; o voltar do aparelho fecha a camada aberta; tabela vira lista com o nome da coluna; toque de 44px e campo com letra de 16px (o iPhone não dá zoom).
+- **Instalável:** `painel.webmanifest` e `painel_icone_*.png`, na mesma pasta do painel. **Sem service worker, de propósito:** nenhum dado de cliente fica guardado no aparelho e a versão nova nunca fica presa.
+- **Movimento:** 150 a 280 ms, só transform e opacity, desligado com "reduzir movimento". Saíram a contagem animada dos números e a entrada em cascata.
+- **Mantido como estava, para decidir depois:** na ficha da Renovação, os campos de "Ganho" e "Perdido" aparecem em todas as etapas, embora o código mande esconder; no BKO, "Lançar à mão" aparece em todas as sub-abas. Para corrigir, apagar a linha `.rnCampos[data-rn-grupo][hidden]…#bkLancar[hidden]…` do `<style>`.

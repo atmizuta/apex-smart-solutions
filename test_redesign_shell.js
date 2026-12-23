@@ -102,15 +102,15 @@ function montar(role){
   // --- Dashboard de Produção (Task 6) ---
   const dashB64 = (jsCode.match(/const PRODUCAO_DASHBOARD_TPL_B64 = "([A-Za-z0-9+/=]+)"/) || [])[1] || '';
   const dash = Buffer.from(dashB64, 'base64').toString('utf8');
-  assert(/--accent:#E30613/.test(dash), 'dashboard usa o Vermelho Sinal do manual');
-  assert(/family=Barlow\+Condensed/.test(dash), 'dashboard carrega as fontes Barlow');
-  assert(/Sinal de Ápice \(redesign 25\/09\/2026\)/.test(dash), 'dashboard tem a camada da marca');
+  assert(/--accent:#D1050F/.test(dash), 'dashboard usa o mesmo vermelho do painel');
+  assert(/family=Hanken\+Grotesk/.test(dash) && !/Barlow|Nunito/.test(dash), 'dashboard usa a mesma fonte do painel, sem as antigas');
+  assert(/Pauta/.test(dash), 'dashboard tem a camada visual Pauta (§242)');
   assert(/\/jsdom\/i\.test\(navigator\.userAgent/.test(dash) && /prefers-reduced-motion/.test(dash), 'movimento do dashboard desliga em jsdom e com reduced-motion');
   // 28/09/2026 (versão publicada, pedido do usuário): "Em andamento" voltou a amarelo (#EAB308) e
   // "Devolvido" a laranja (#F97316) pra não confundir com "Perdido" (vermelho) — só o verde/vermelho
   // antigos continuam proibidos.
   assert(!/#16a34a|#dc2626/i.test(dash), 'dashboard sem as cores de status antigas (verde/vermelho pré-redesign)');
-  assert(/--andamento:#EAB308; --devolvido:#F97316;/.test(dash), 'dashboard com andamento amarelo e devolvido laranja (28/09/2026)');
+  assert(/--andamento:#E0A526; --devolvido:#D9702B;/.test(dash), 'dashboard com andamento amarelo e devolvido laranja (28/09/2026; tons da §242)');
 
   console.log(`--- RESULTADO: ${ok} passaram, ${fail} falharam ---`);
   if(fail) process.exitCode = 1;
