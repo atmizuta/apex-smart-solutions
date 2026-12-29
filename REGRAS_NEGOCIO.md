@@ -6355,3 +6355,13 @@ Ajustes na §219, pedidos depois do primeiro uso:
 - **Limites:** no recesso, o contador de 40 respostas por conversa e o de falhas zeram às 8h (antes só zeravam no expediente). Quem bateu o limite volta a ser atendido na manhã seguinte.
 - **Data no texto:** volta a mais de 3 dias mostra o dia e o mês; fim de semana comum continua "segunda-feira".
 - **Banco:** migration `20261223150000_wa_recesso.sql`; conferência em `supabase/tests/wa_recesso_check.sql`.
+
+## §244 Agente do WhatsApp: correções da revisão das conversas do recesso (26/12/2026, pedido do Rafael)
+- **Selo no painel:** sumia 3 dias depois da última atualização da conversa, e no recesso ninguém olha o painel. Durante o recesso e até 7 dias depois, a janela conta a partir de 3 dias antes do começo dele; fora disso continua 3 dias.
+- **Encerrar:** venda pronta ou conversa que precisa de uma pessoa não vira mais "encerrada" quando o cliente se despede. Se ele desistir do pedido, passa para uma pessoa.
+- **Sem resposta:** quando o cliente toca numa opção que o agente mandou (ex.: "Outra"), o silêncio é recusado uma vez, como já era com foto e PDF.
+- **Nota interna:** linha em inglês escrita pelo modelo é tirada antes do envio (3 palavras inglesas diferentes na mesma linha). Nota interna em português depende só do prompt.
+- **Preço mais baixo:** quem pede o plano mais barato ou um valor abaixo da tabela ouve o 20GB sem Claro Monitor por R$ 34,99. Reclamação do anúncio passa para uma pessoa.
+- **CNPJ primeiro:** é o primeiro dado pedido depois da escolha do plano; número com 11 dígitos é CPF.
+- **Aparelho:** nunca está incluso no valor da linha. O agente guarda o modelo e o consultor confirma disponibilidade e preço.
+- **Banco:** migration `20261226190000_wa_selos_recesso.sql`.

@@ -163,6 +163,19 @@ export function soConfirmacao(ctx: Contexto): boolean {
     .replace(/[\u0300-\u036f\ufe0f\p{Emoji_Modifier}]/gu, "").replace(/[👍👌🙏🤝✅]/gu, " ok ").replace(/[.,!;\s]+/g, " ").trim()));
 }
 
+// §244: o cliente tocou numa opção que nós mandamos ("Outra", "Concordo"): é resposta de verdade, nunca automática
+function tocouOpcao(ctx: Contexto): boolean {
+  const { lote, nossas } = fimDaConversa(ctx);
+  return lote.some((m) => !!m.texto?.trim() && nossas.some((n) => n.texto?.includes(`[${m.texto!.trim()}]`)));
+}
+
+// §244: anotação interna que o modelo escreveu em inglês junto da resposta não sai para o cliente.
+// shortcut: só reconhece inglês (3 palavras diferentes na mesma linha); nota interna em português depende do prompt.
+const INGLES = /\b(?:the|is|are|was|with|without|should|needs?|ask|asked|asking|tapped|customer|client|user|they|this|that|what|let|will|have|has|already|and|for|not|then|now|respond|reply|send|says?|said|wants?)\b/gi;
+export function semNotaInterna(texto: string): string {
+  return texto.split("\n").filter((l) => new Set(l.toLowerCase().match(INGLES)).size < 3).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
 export function midiasDoLote(ctx: Contexto): Msg[] {
   let i = ctx.mensagens.length;
   while (i > 0 && ctx.mensagens[i - 1].autor === "cliente") i--;
@@ -372,6 +385,7 @@ async function executar(u: Bloco, ctx: Contexto, d: DepsAgente, ficha: Ficha): P
     case "pedir_humano": {
       const motivo = String(inp.motivo ?? "").trim().slice(0, 200) || "pedido do cliente";
       await d.salvar(conversa, { estado: "precisa_humano", motivo });
+      ctx.conversa.estado = "precisa_humano";
       const avisado = !!ctx.recesso && jaAvisouRecesso(ctx);   // repetir a data irrita o cliente
       return { ficha, recesso: !avisado, conteudo: `Anotado. Diga ao cliente, numa mensagem curta, que ficou anotado para ${nomeDono(ctx) ?? "a equipe"}${avisado ? ". Ele já sabe do recesso: não repita a data" : ctx.recesso ? `. Diga também: "${avisoRecesso(ctx)}"` : ` e que o atendimento volta ${ctx.proximo_expediente}`}. Não prometa que vão chamar nem a hora do retorno, e não pergunte mais nada.` };
     }
@@ -383,6 +397,7 @@ async function executar(u: Bloco, ctx: Contexto, d: DepsAgente, ficha: Ficha): P
       if (docs.length && inp.com_pendencia !== true) return { ficha, conteudo: `Falta ${docs.join("; ")}. Peça ao cliente; se ele não conseguir mandar agora, chame ficha_completa com com_pendencia: true.`, erro: true };
       const f = limpar(docs.length ? { ...ficha, com_pendencia: true } : ficha);
       await d.salvar(conversa, { ficha: f, alertas: alertas(f), estado: "pronto" });
+      ctx.conversa.estado = "pronto";
       const pend = docs.length ? ` Diga também que o consultor vai pedir ${docs.join(" e ")} para subir o pedido.` : "";
       return { ficha: f, recesso: true, conteudo: `Ficha pronta. Diga numa frase que o pedido ficou com ${nomeDono(ctx) ?? "a equipe"} para confirmar os valores e finalizar${ctx.recesso ? `. Diga também: "${avisoRecesso(ctx)}"` : `, e que o atendimento volta ${ctx.proximo_expediente}`}. Não prometa a hora do retorno.${pend} Não repita isso depois.` };
     }
@@ -415,6 +430,10 @@ async function executar(u: Bloco, ctx: Contexto, d: DepsAgente, ficha: Ficha): P
         : "Não tem fibra nesse endereço. Diga com cuidado e, se fizer sentido, ofereça as linhas móveis." };
     }
     case "encerrar": {
+      // §244: venda pronta ou conversa que espera uma pessoa não vira "encerrada" (sumia o selo do painel)
+      if (ctx.conversa.estado === "pronto" || ctx.conversa.estado === "precisa_humano") {
+        return { ficha, conteudo: "O atendimento já está com a equipe e continua assim. Se o cliente desistiu do pedido, chame pedir_humano com esse motivo. Se só se despediu, despeça-se numa frase curta, sem pergunta; se você já se despediu, chame nao_responder." };
+      }
       await d.salvar(conversa, { estado: "encerrada" });
       return { ficha, conteudo: "Encerrada. Se ainda não se despediu, despeça-se numa frase curta, sem pergunta; se já se despediu, chame nao_responder." };
     }
@@ -464,7 +483,9 @@ async function rodar(ctx: Contexto, d: DepsAgente, ultimaId: string, extra?: str
   let pergunta: Pergunta | undefined;
   let silencio: string | undefined;
   let recesso = false;
-  let docSemResposta = fimDaConversa(ctx).lote.some((m) => m.formato === "imagem" || m.formato === "documento");
+  let semResposta = fimDaConversa(ctx).lote.some((m) => m.formato === "imagem" || m.formato === "documento")
+    ? "O cliente mandou foto ou PDF e ainda não teve resposta: diga que recebeu e o próximo passo."
+    : tocouOpcao(ctx) ? "O cliente tocou numa opção que você mandou e espera resposta: responda agora. Se a opção não diz o que ele precisa (ex.: Outra), peça para ele escrever." : "";
   for (let volta = 0; ; volta++) {
     if (volta >= MAX_VOLTAS || d.ms() - inicio > PRAZO_MS) return await falhar(ctx, d, "voltas");
     let r: RespostaClaude;
@@ -491,9 +512,9 @@ async function rodar(ctx: Contexto, d: DepsAgente, ultimaId: string, extra?: str
     let erroNaVolta = false;
     for (const u of usos) {
       let s = await executar(u, ctx, d, ficha);
-      if (s.silencio && docSemResposta) {   // §237: foto ou PDF não fica sem resposta; recusa uma vez só, para não virar laço
-        docSemResposta = false;
-        s = { ficha, erro: true, conteudo: "O cliente mandou foto ou PDF e ainda não teve resposta: diga que recebeu e o próximo passo. Se for mesmo resposta automática, chame nao_responder de novo." };
+      if (s.silencio && semResposta) {   // §237/§244: foto, PDF e opção tocada não ficam sem resposta; recusa uma vez só, para não virar laço
+        s = { ficha, erro: true, conteudo: `${semResposta} Se for mesmo resposta automática, chame nao_responder de novo.` };
+        semResposta = "";
       }
       ficha = s.ficha;
       if (s.pergunta) pergunta = s.pergunta;
@@ -509,6 +530,8 @@ async function rodar(ctx: Contexto, d: DepsAgente, ultimaId: string, extra?: str
   }
   if (silencio && !pergunta) return await calar(conversa, d, ultimaId, silencio);
   if (pergunta) texto = pergunta.texto;   // v19: a mensagem com opções é a resposta inteira
+  const limpo = semNotaInterna(texto);
+  if (limpo !== texto) { d.log("nota interna tirada da resposta"); texto = limpo; }
   if (!texto) { await d.adiar(conversa); return "sem_texto"; }
   if (recesso && ctx.recesso && !/recesso/i.test(texto)) texto += `\n\n${avisoRecesso(ctx)}`;
   if ((await d.ultimaDoCliente(conversa)) !== ultimaId) return "nova_mensagem";   // o tick responde a mais nova

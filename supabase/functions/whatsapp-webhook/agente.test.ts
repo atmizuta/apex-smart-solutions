@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { atender, atrasadasNoFim, avisoRetomada, corpoMensagem, estadoTexto, FERRAMENTAS, montarMensagens, MODELO, seguir, soConfirmacao } from "./agente.ts";
+import { atender, atrasadasNoFim, avisoRetomada, corpoMensagem, estadoTexto, FERRAMENTAS, montarMensagens, MODELO, seguir, semNotaInterna, soConfirmacao } from "./agente.ts";
 import type { Contexto, DepsAgente, Msg, RespostaClaude, Salvar } from "./agente.ts";
 
 const CNPJ = "11222333000181";
@@ -696,4 +696,36 @@ test("§243 recesso: avisa ao fechar a venda e, uma vez só, ao passar para uma 
   assert.doesNotMatch(c(true), /JÁ FOI AVISADO/);
   assert.match(c(true, jaDito), /JÁ FOI AVISADO/);
   assert.doesNotMatch(c(false), /RECESSO/);
+});
+
+test("§244 nota interna em inglês não sai para o cliente; português com nome de produto sai inteiro", async () => {
+  const nota = 'Cliente tapped "Outra" without text. Ask what the doubt is, short, no options needed (open question).';
+  const a = montar({ roteiro: [texto(`${nota}\n\nSem problema. Pode escrever sua dúvida aqui.`)] });
+  assert.equal(await atender("c1", a.d), "respondeu");
+  assert.equal(a.log.enviados[0].texto, "Sem problema. Pode escrever sua dúvida aqui.");
+  const b = montar({ roteiro: [texto(nota)] });
+  assert.equal(await atender("c1", b.d), "sem_texto");
+  assert.equal(b.log.enviados.length, 0);
+  const pt = "Temos o Apps for Business por R$ 51,55.\n\nE o Mesh Wi-Fi 7.\nQuer incluir?";
+  assert.equal(semNotaInterna(pt), pt);
+});
+
+test("§244 cliente tocou numa opção: o silêncio é recusado uma vez", async () => {
+  const mensagens = [msg("w1", "cliente", "Tenho uma dúvida"), msg("a1", "agente", "Sobre o quê?\n[Valor] [Outra]"), msg("w2", "cliente", "Outra")];
+  const a = montar({ ctx: { mensagens }, roteiro: [ferramenta("nao_responder", { motivo: "placeholder" }), texto("Pode escrever sua dúvida.")] });
+  assert.equal(await atender("c1", a.d), "respondeu");
+  const auto = [...mensagens.slice(0, 2), msg("w2", "cliente", "No momento não estou disponível")];
+  const b = montar({ ctx: { mensagens: auto }, roteiro: [ferramenta("nao_responder", { motivo: "automática" })] });
+  assert.equal(await atender("c1", b.d), "silencio");
+});
+
+test("§244 encerrar não tira a venda pronta nem o 'precisa de humano'", async () => {
+  for (const estado of ["pronto", "precisa_humano"] as const) {
+    const a = montar({ conversa: { estado }, roteiro: [ferramenta("encerrar", { motivo: "despedida" }), texto("Até logo!")] });
+    assert.equal(await atender("c1", a.d), "respondeu");
+    assert.equal(a.log.salvos.some((s) => s.estado), false);
+  }
+  const b = montar({ roteiro: [ferramenta("pedir_humano", { motivo: "x" }), ferramenta("encerrar", { motivo: "despedida" }), texto("Ficou anotado.")] });
+  await atender("c1", b.d);
+  assert.deepEqual(b.log.salvos.map((s) => s.estado).filter(Boolean), ["precisa_humano"]);
 });
